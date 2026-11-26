@@ -1,0 +1,85 @@
+package ru.nyxsed.combobreaker.core.data.mapper
+
+import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckCardRow
+import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
+import ru.nyxsed.combobreaker.core.database.entity.DeckSummaryRow
+import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
+import ru.nyxsed.combobreaker.core.database.entity.SideboardChangeWithCard
+import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.Deck
+import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.DeckSource
+import ru.nyxsed.combobreaker.core.model.DeckSummary
+import ru.nyxsed.combobreaker.core.model.Matchup
+import ru.nyxsed.combobreaker.core.model.MatchupSideboardChange
+import ru.nyxsed.combobreaker.core.model.MtgColor
+
+fun DeckEntity.toModel(): Deck = Deck(
+    id = id,
+    name = name,
+    format = format,
+    description = description,
+    source = source.toModel(),
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun DeckSourceEmbedded.toModel(): DeckSource = DeckSource(
+    type = type,
+    externalUrl = externalUrl,
+    externalId = externalId,
+    lastSyncedAt = lastSyncedAt,
+)
+
+fun DeckSource.toEmbedded(): DeckSourceEmbedded = DeckSourceEmbedded(
+    type = type,
+    externalUrl = externalUrl,
+    externalId = externalId,
+    lastSyncedAt = lastSyncedAt,
+)
+
+fun DeckSummaryRow.toModel(): DeckSummary = DeckSummary(
+    deck = deck.toModel(),
+    mainboardCardCount = mainboardCount,
+)
+
+fun CardEntity.toModel(): Card = Card(
+    id = id,
+    name = name,
+    manaCost = manaCost,
+    typeLine = typeLine,
+    oracleText = oracleText,
+    colorIdentity = colorIdentity.toColorSet(),
+)
+
+fun DeckCardRow.toModel(): DeckCard = DeckCard(
+    card = card.toModel(),
+    quantity = quantity,
+    board = board,
+)
+
+fun MatchupEntity.toModel(): Matchup = Matchup(
+    id = id,
+    deckId = deckId,
+    opponentName = opponentName,
+    notes = notes,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun SideboardChangeWithCard.toModel(): MatchupSideboardChange = MatchupSideboardChange(
+    id = change.id,
+    matchupId = change.matchupId,
+    card = card.toModel(),
+    action = change.action,
+    quantity = change.quantity,
+)
+
+/** `"UG"` -> {BLUE, GREEN}; unknown symbols are ignored. */
+fun String.toColorSet(): Set<MtgColor> = mapNotNull(MtgColor::fromSymbol).toSet()
+
+/** Colors as symbols in canonical WUBRG order, e.g. {GREEN, BLUE} -> `"UG"`. */
+fun Set<MtgColor>.toColorString(): String =
+    MtgColor.entries.filter { it in this }.joinToString(separator = "") { it.symbol.toString() }

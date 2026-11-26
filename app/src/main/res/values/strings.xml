@@ -1,7 +1,96 @@
 <resources>
     <string name="app_name">ComboBreaker</string>
 
-    <!-- feature/decks -->
-    <string name="decks_title">Колоды</string>
-    <string name="decks_not_available_yet">Управление колодами пока не реализовано и появится в одном из следующих обновлений.</string>
+    <!-- Common actions and statuses -->
+    <string name="action_back">Назад</string>
+    <string name="action_retry">Повторить</string>
+    <string name="status_in_development">В разработке</string>
+
+    <!-- Errors -->
+    <string name="error_network">Нет соединения с сервером. Проверьте подключение к интернету.</string>
+    <string name="error_remote">Внешний сервис вернул ошибку. Попробуйте позже.</string>
+    <string name="error_not_found">Запись не найдена. Возможно, она была удалена.</string>
+    <string name="error_storage">Не удалось прочитать или сохранить данные на устройстве.</string>
+    <string name="error_invalid_data">Данные имеют неожиданный формат.</string>
+    <string name="error_unknown">Произошла непредвиденная ошибка.</string>
+
+    <!-- Navigation -->
+    <string name="nav_decks">Колоды</string>
+    <string name="nav_play_mode">Игра</string>
+    <string name="nav_card_pool">Пул карт</string>
+    <string name="nav_combos">Комбо</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Deck formats -->
+    <string name="format_standard">Standard</string>
+    <string name="format_pioneer">Pioneer</string>
+    <string name="format_modern">Modern</string>
+    <string name="format_legacy">Legacy</string>
+    <string name="format_vintage">Vintage</string>
+    <string name="format_pauper">Pauper</string>
+    <string name="format_commander">Commander</string>
+    <string name="format_other">Другой формат</string>
+
+    <!-- Deck boards -->
+    <string name="board_main">Основная колода</string>
+    <string name="board_sideboard">Сайдборд</string>
+    <string name="board_commander">Командир</string>
+    <string name="board_maybeboard">Кандидаты</string>
+
+    <!-- Deck sources -->
+    <string name="source_manual">Создана вручную</string>
+    <string name="source_text">Импорт из текста</string>
+    <string name="source_moxfield">Импорт из Moxfield</string>
+
+    <plurals name="cards_count">
+        <item quantity="one">%d карта</item>
+        <item quantity="few">%d карты</item>
+        <item quantity="many">%d карт</item>
+        <item quantity="other">%d карты</item>
+    </plurals>
+
+    <!-- feature/decks: library -->
+    <string name="deck_library_title">Колоды</string>
+    <string name="deck_library_empty_title">Колод пока нет</string>
+    <string name="deck_library_empty_message">Импорт и создание колод появятся на следующих этапах разработки. Колоды хранятся только на этом устройстве.</string>
+
+    <!-- feature/decks: details -->
+    <string name="deck_details_title">Колода</string>
+    <string name="deck_details_format_and_source">%1$s · %2$s</string>
+    <string name="deck_details_section_with_count">%1$s · %2$d</string>
+    <string name="deck_details_no_cards">В колоде пока нет карт.</string>
+    <string name="deck_details_card_line">%1$d × %2$s</string>
+    <string name="deck_details_matchups">Матчапы</string>
+    <string name="deck_details_no_matchups">Матчапов пока нет.</string>
+    <string name="deck_details_add_matchup">Добавить матчап</string>
+
+    <!-- feature/matchups -->
+    <string name="matchup_editor_title_new">Новый матчап</string>
+    <string name="matchup_editor_title_edit">Матчап</string>
+    <string name="matchup_editor_stub">Редактор матчапов: противник, заметки и план сайдборда (какие карты убрать и добавить). Будет реализован на одном из следующих этапов.</string>
+
+    <!-- feature/playmode -->
+    <string name="play_mode_title">Режим игры</string>
+    <string name="play_mode_stub">Режим игры: работа с колодой во время партии. Будет реализован на одном из следующих этапов.</string>
+
+    <!-- feature/cardpool -->
+    <string name="card_pool_title">Пул карт</string>
+    <string name="card_pool_stub">Пул карт: все карты из ваших колод в одном месте. Будет реализован на одном из следующих этапов.</string>
+
+    <!-- feature/combos -->
+    <string name="combos_title">Комбинации</string>
+    <string name="combos_stub">Поиск комбинаций для карт ваших колод через внешний сервис (Commander Spellbook). Будет реализован на одном из следующих этапов.</string>
+
+    <!-- feature/settings -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_section_appearance">Оформление</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="settings_dynamic_color">Цвета обоев</string>
+    <string name="settings_dynamic_color_description">Material You: цвета интерфейса подстраиваются под обои</string>
+    <string name="settings_section_about">О приложении</string>
+    <string name="settings_local_data">Все данные хранятся только на этом устройстве. Регистрация и облачный аккаунт не нужны.</string>
+    <string name="settings_version">Версия %1$s</string>
 </resources>

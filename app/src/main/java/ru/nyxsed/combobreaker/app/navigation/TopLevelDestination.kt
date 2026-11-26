@@ -3,25 +3,29 @@ package ru.nyxsed.combobreaker.app.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 import ru.nyxsed.combobreaker.R
-import ru.nyxsed.combobreaker.feature.decks.navigation.DecksRoute
+import ru.nyxsed.combobreaker.feature.cardpool.CardPoolRoute
+import ru.nyxsed.combobreaker.feature.combos.CombosRoute
+import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
+import ru.nyxsed.combobreaker.feature.playmode.PlayModeRoute
+import ru.nyxsed.combobreaker.feature.settings.SettingsRoute
 import kotlin.reflect.KClass
 
-/**
- * Sections reachable from the bottom navigation bar.
- * A section is added here only once its feature has a working screen.
- */
+/** Sections of the bottom navigation bar. */
 enum class TopLevelDestination(
     val route: Any,
     val routeClass: KClass<*>,
     val icon: ImageVector,
     @param:StringRes val labelRes: Int,
 ) {
-    DECKS(
-        route = DecksRoute,
-        routeClass = DecksRoute::class,
-        icon = Icons.AutoMirrored.Filled.List,
-        labelRes = R.string.decks_title,
-    ),
+    DECKS(DecksGraph, DecksGraph::class, Icons.AutoMirrored.Filled.List, R.string.nav_decks),
+    PLAY_MODE(PlayModeRoute, PlayModeRoute::class, Icons.Filled.PlayArrow, R.string.nav_play_mode),
+    CARD_POOL(CardPoolRoute, CardPoolRoute::class, Icons.Filled.Search, R.string.nav_card_pool),
+    COMBOS(CombosRoute, CombosRoute::class, Icons.Filled.Star, R.string.nav_combos),
+    SETTINGS(SettingsRoute, SettingsRoute::class, Icons.Filled.Settings, R.string.nav_settings),
 }

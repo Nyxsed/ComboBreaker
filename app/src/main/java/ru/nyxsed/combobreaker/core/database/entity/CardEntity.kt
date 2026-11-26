@@ -1,0 +1,30 @@
+package ru.nyxsed.combobreaker.core.database.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Card shared by all decks. The name is unique (case-insensitive): deck lists reference
+ * cards by name, so the same card from different imports maps to one row.
+ */
+@Entity(
+    tableName = "cards",
+    indices = [Index(value = ["name"], unique = true)],
+)
+data class CardEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE)
+    val name: String,
+    @ColumnInfo(name = "mana_cost")
+    val manaCost: String? = null,
+    @ColumnInfo(name = "type_line")
+    val typeLine: String? = null,
+    @ColumnInfo(name = "oracle_text")
+    val oracleText: String? = null,
+    /** Color identity as mana symbols in WUBRG order, e.g. `"UG"`; empty for colorless. */
+    @ColumnInfo(name = "color_identity", defaultValue = "")
+    val colorIdentity: String = "",
+)

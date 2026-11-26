@@ -1,0 +1,31 @@
+package ru.nyxsed.combobreaker.core.data.di
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import ru.nyxsed.combobreaker.core.data.repository.DefaultSettingsRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
+import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
+import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
+import javax.inject.Singleton
+
+/** Binds domain repository interfaces to their data-layer implementations. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class DataModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindDeckRepository(impl: OfflineDeckRepository): DeckRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMatchupRepository(impl: OfflineMatchupRepository): MatchupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSettingsRepository(impl: DefaultSettingsRepository): SettingsRepository
+}

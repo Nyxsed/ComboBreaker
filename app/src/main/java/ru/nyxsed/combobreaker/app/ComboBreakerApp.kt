@@ -8,7 +8,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination
@@ -20,43 +19,56 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
-import ru.nyxsed.combobreaker.feature.decks.navigation.DecksRoute
-import ru.nyxsed.combobreaker.feature.decks.navigation.decksScreen
+import ru.nyxsed.combobreaker.feature.cardpool.cardPoolScreen
+import ru.nyxsed.combobreaker.feature.combos.combosScreen
+import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
+import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
+import ru.nyxsed.combobreaker.feature.decks.navigation.navigateToDeckDetails
+import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
+import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToMatchupEditor
+import ru.nyxsed.combobreaker.feature.playmode.playModeScreen
+import ru.nyxsed.combobreaker.feature.settings.settingsScreen
 
-/** Root composable: app scaffold with the navigation graph of all features. */
+/** Root composable: bottom navigation + navigation graph of all features. */
 @Composable
 fun ComboBreakerApp(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
     val currentDestination = navController.currentBackStackEntryAsState().value?.destination
-    // A bottom bar with a single item is useless, so it appears once there are 2+ sections.
-    val destinations = TopLevelDestination.entries
-    val showBottomBar = destinations.size > 1
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    destinations.forEach { destination ->
-                        NavigationBarItem(
-                            selected = currentDestination.isOnTopLevel(destination),
-                            onClick = { navController.navigateToTopLevel(destination) },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(stringResource(destination.labelRes)) },
-                        )
-                    }
+            NavigationBar {
+                TopLevelDestination.entries.forEach { destination ->
+                    NavigationBarItem(
+                        selected = currentDestination.isOnTopLevel(destination),
+                        onClick = { navController.navigateToTopLevel(destination) },
+                        icon = { Icon(destination.icon, contentDescription = null) },
+                        label = { Text(stringResource(destination.labelRes)) },
+                    )
                 }
             }
         },
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = DecksRoute,
+            startDestination = DecksGraph,
             modifier = Modifier.padding(innerPadding),
         ) {
-            decksScreen()
+            decksGraph(
+                onDeckClick = navController::navigateToDeckDetails,
+                onOpenMatchup = navController::navigateToMatchupEditor,
+                onNavigateBack = navController::popBackStack,
+                nestedDestinations = {
+                    matchupEditorScreen(onNavigateBack = navController::popBackStack)
+                },
+            )
+            playModeScreen()
+            cardPoolScreen()
+            combosScreen()
+            settingsScreen()
         }
     }
 }

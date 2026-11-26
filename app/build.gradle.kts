@@ -39,6 +39,14 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // Robolectric needs merged Android resources for JVM tests (Room, DataStore, Context).
+        unitTests.isIncludeAndroidResources = true
+    }
+    sourceSets {
+        // Exported Room schemas are needed by MigrationTestHelper in instrumented tests.
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    }
 }
 
 room {
@@ -84,6 +92,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.navigation.testing)
 
     // Instrumented tests
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -92,6 +104,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.hilt.android.testing)
+    androidTestImplementation(libs.androidx.room.testing)
     kspAndroidTest(libs.hilt.compiler)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
