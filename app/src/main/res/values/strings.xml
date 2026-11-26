@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">ComboBreaker</string>
+
+    <!-- feature/decks -->
+    <string name="decks_title">Колоды</string>
+    <string name="decks_not_available_yet">Управление колодами пока не реализовано и появится в одном из следующих обновлений.</string>
+</resources>
