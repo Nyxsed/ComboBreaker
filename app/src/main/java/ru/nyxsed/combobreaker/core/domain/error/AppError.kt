@@ -20,6 +20,18 @@ sealed interface AppError {
     /** Input data could not be understood (e.g. malformed deck list or response). */
     data object InvalidData : AppError
 
+    /** The link does not point to a supported deck-building site. */
+    data object UnsupportedLink : AppError
+
+    /** The linked deck does not exist or is not public. */
+    data object DeckNotAvailable : AppError
+
+    /** The deck list contains no recognizable cards. */
+    data object EmptyDeckList : AppError
+
+    /** Neither the user nor the source gave the deck a name. */
+    data object DeckNameRequired : AppError
+
     data object Unknown : AppError
 }
 

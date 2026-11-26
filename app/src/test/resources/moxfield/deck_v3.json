@@ -1,0 +1,120 @@
+{
+  "id": "intId1",
+  "name": "Synthetic Test Deck",
+  "description": "  Built for tests  ",
+  "format": "paupercommander",
+  "visibility": "public",
+  "publicUrl": "https://moxfield.com/decks/TestDeck_01",
+  "publicId": "TestDeck_01",
+  "likeCount": 3,
+  "createdByUser": { "userName": "test_user", "displayName": "Test User", "badges": [] },
+  "authors": [],
+  "lastUpdatedAtUtc": "2026-11-25T18:30:40.707Z",
+  "boards": {
+    "mainboard": {
+      "count": 9,
+      "cards": {
+        "u1": {
+          "quantity": 8,
+          "boardType": "mainboard",
+          "finish": "nonFoil",
+          "isFoil": false,
+          "card": {
+            "id": "mox-forest",
+            "uniqueCardId": "u1",
+            "scryfall_id": "sf-forest",
+            "set": "j25",
+            "set_name": "Foundations Jumpstart",
+            "name": "Forest",
+            "cn": "95",
+            "layout": "normal",
+            "cmc": 0,
+            "type_line": "Basic Land — Forest",
+            "oracle_text": "({T}: Add {G}.)",
+            "mana_cost": "",
+            "colors": [],
+            "color_identity": ["G"],
+            "rarity": "common",
+            "card_faces": [],
+            "prices": { "usd": 0.1 }
+          }
+        },
+        "u2": {
+          "quantity": 1,
+          "boardType": "mainboard",
+          "finish": "foil",
+          "card": {
+            "id": "mox-sagu",
+            "uniqueCardId": "u2",
+            "scryfall_id": "sf-sagu",
+            "set": "tdm",
+            "set_name": "Tarkir: Dragonstorm",
+            "name": "Sagu Wildling // Roost Seek",
+            "cn": "160",
+            "layout": "adventure",
+            "cmc": 5.0,
+            "type_line": "Creature — Dog // Sorcery — Omen",
+            "oracle_text": "",
+            "mana_cost": "",
+            "colors": ["G"],
+            "color_identity": ["G"],
+            "rarity": "common",
+            "card_faces": [
+              { "id": "f1", "name": "Sagu Wildling", "mana_cost": "{4}{G}", "type_line": "Creature — Dog", "oracle_text": "Trample" },
+              { "id": "f2", "name": "Roost Seek", "mana_cost": "{G}", "type_line": "Sorcery — Omen", "oracle_text": "Search your library for a basic land card." }
+            ]
+          }
+        }
+      }
+    },
+    "sideboard": {
+      "count": 2,
+      "cards": {
+        "u3": {
+          "quantity": 2,
+          "finish": "etched",
+          "card": { "id": "mox-faerie", "name": "Faerie Macabre", "set": "mh2", "cn": "84", "cmc": 3.0, "mana_cost": "{1}{B}{B}", "colors": ["B"], "color_identity": ["B"], "rarity": "common" }
+        }
+      }
+    },
+    "maybeboard": { "count": 0, "cards": {} },
+    "commanders": {
+      "count": 1,
+      "cards": {
+        "u4": {
+          "quantity": 1,
+          "card": { "id": "mox-cmdr", "name": "Myr Battlesphere", "set": "som", "cn": "176", "cmc": 7.0, "mana_cost": "{7}", "type_line": "Artifact Creature — Myr Construct", "colors": [], "color_identity": [] }
+        }
+      }
+    },
+    "companions": {
+      "count": 1,
+      "cards": {
+        "u5": { "quantity": 1, "card": { "id": "mox-comp", "name": "Jegantha, the Wellspring" } }
+      }
+    },
+    "tokens": {
+      "count": 1,
+      "cards": {
+        "u6": { "quantity": 3, "card": { "id": "mox-myr", "name": "Myr", "layout": "token" } }
+      }
+    },
+    "contraptions": { "count": 0, "cards": {} },
+    "futureBoard": {
+      "count": 1,
+      "cards": {
+        "u7": { "quantity": 1, "card": { "id": "mox-x", "name": "Unknown Board Card" } }
+      }
+    }
+  },
+  "tokens": [
+    { "id": "tok-myr", "name": "Myr", "layout": "token" },
+    { "id": "tok-food", "name": "Food", "set": "teld", "cn": "18", "layout": "token", "type_line": "Token Artifact — Food", "oracle_text": "{2}, {T}, Sacrifice this token: You gain 3 life." },
+    { "id": "tok-food-2", "name": "Food", "set": "tfdn", "cn": "14", "layout": "token", "isToken": true },
+    { "id": "rel-alchemy", "name": "Related Alchemy Card", "layout": "normal", "isToken": false, "set_type": "alchemy", "type_line": "Creature — Elf Druid" },
+    { "id": "rel-spell", "name": "Related Alchemy Sorcery", "layout": "normal", "isToken": false, "set_type": "alchemy", "type_line": "Sorcery" },
+    { "id": "tok-dungeon", "name": "Undercity // The Initiative", "layout": "double_faced_token", "isToken": true, "type_line": "Dungeon — Undercity // Card" }
+  ],
+  "colors": ["G"],
+  "bracket": 2
+}

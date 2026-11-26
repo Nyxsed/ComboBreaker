@@ -4,14 +4,14 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Migration safety net. For every new schema version add a test that creates the previous
- * version with [MigrationTestHelper.createDatabase], fills it with data, runs the migration
- * via [MigrationTestHelper.runMigrationsAndValidate] and checks the data survived.
+ * Migration safety net: every schema version must upgrade to the latest one without data loss.
+ * Exported schemas (`app/schemas`) are packaged as androidTest assets.
  */
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
@@ -24,9 +24,92 @@ class DatabaseMigrationTest {
         ComboBreakerDatabase::class.java,
     )
 
-    /** The exported schema v1 must match the entities, otherwise Room fails on open. */
     @Test
-    fun exportedSchemaMatchesEntities() {
+    fun migrate1To2_keepsDataAndAddsDefaults() {
+        helper.createDatabase(testDbName, 1).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, description, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'MODERN', NULL, 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, color_identity) VALUES (1, 'Lightning Bolt', 'R')")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAIN', 4)")
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, notes, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'be fast', 10, 10)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 2, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT name, is_active, notes FROM decks WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Burn", it.getString(0))
+            assertEquals(0, it.getInt(1))
+            assertEquals(true, it.isNull(2))
+        }
+        db.query("SELECT quantity, board, printing_id, set_code FROM deck_cards").use {
+            it.moveToFirst()
+            assertEquals(4, it.getInt(0))
+            assertEquals("MAIN", it.getString(1))
+            assertEquals(true, it.isNull(2))
+            assertEquals(true, it.isNull(3))
+        }
+        db.query("SELECT oracle_id FROM cards WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals(true, it.isNull(0))
+        }
+        db.query("SELECT opponent_name FROM matchups WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Tron", it.getString(0))
+        }
+    }
+
+    @Test
+    fun migrate2To3_keepsDataAndAddsMoxfieldColumns() {
+        helper.createDatabase(testDbName, 2).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, description, notes, is_active, source_type, " +
+                    "source_external_url, source_external_id, created_at, updated_at) " +
+                    "VALUES (1, 'Elves', 'PAUPER', NULL, 'my notes', 1, 'MOXFIELD', 'https://moxfield.com/decks/a', 'a', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, oracle_id, color_identity) VALUES (1, 'Llanowar Elves', NULL, 'G')")
+            execSQL(
+                "INSERT INTO deck_cards (deck_id, card_id, board, quantity, set_code, collector_number) " +
+                    "VALUES (1, 1, 'MAIN', 4, 'DOM', '168')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 3, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT notes, is_active, source_author, source_external_updated_at FROM decks WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("my notes", it.getString(0))
+            assertEquals(1, it.getInt(1))
+            assertEquals(true, it.isNull(2))
+            assertEquals(true, it.isNull(3))
+        }
+        db.query("SELECT colors, mana_value, layout, color_identity FROM cards WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("", it.getString(0))
+            assertEquals(true, it.isNull(1))
+            assertEquals(true, it.isNull(2))
+            assertEquals("G", it.getString(3))
+        }
+        db.query("SELECT quantity, set_code, set_name, rarity, finish FROM deck_cards").use {
+            it.moveToFirst()
+            assertEquals(4, it.getInt(0))
+            assertEquals("DOM", it.getString(1))
+            assertEquals(true, it.isNull(2))
+            assertEquals(true, it.isNull(3))
+            assertEquals(true, it.isNull(4))
+        }
+    }
+
+    /** The latest exported schema must match the entities, otherwise Room fails on open. */
+    @Test
+    fun allMigrations_openWithCurrentEntities() {
         helper.createDatabase(testDbName, 1).close()
 
         Room.databaseBuilder(

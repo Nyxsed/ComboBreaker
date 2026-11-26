@@ -1,38 +1,92 @@
 package ru.nyxsed.combobreaker.core.domain.integration
 
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.MtgColor
 
 /**
- * Contract of a deck import integration (text list, Moxfield, ...).
+ * Contract of a deck import integration (text list, Moxfield link, ...).
  *
- * Implementations will be bound into a Hilt `Set<DeckImportSource>` (`@IntoSet`); the import
- * feature picks a source by [type] or [canHandle], so adding a source touches neither screens
- * nor use cases. No implementations exist yet: import is a separate stage.
+ * Implementations are bound into a Hilt `Set<DeckImportSource>` (`@IntoSet`).
+ * [ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase] picks a source by [kind] and
+ * [canHandle], so adding a source touches neither screens nor use cases.
  */
 interface DeckImportSource {
     val type: DeckSourceType
 
-    /** Quick check whether [input] (a URL, a pasted list, ...) looks like something this source understands. */
+    val kind: ImportInputKind
+
+    /** Quick offline check whether [input] looks like something this source understands. */
     fun canHandle(input: String): Boolean
 
     suspend fun import(input: String): AppResult<ImportedDeck>
 }
 
+/** What the user gives to the importer. */
+enum class ImportInputKind {
+    /** A link to a deck on an external service. Name and format come from the service. */
+    LINK,
+
+    /** A pasted deck list. Name and format are entered by the user. */
+    TEXT,
+}
+
 /** Deck data produced by an import source, before it is saved to the local library. */
 data class ImportedDeck(
-    val name: String,
-    val format: DeckFormat,
     val source: DeckSource,
     val cards: List<ImportedDeckCard>,
+    /**
+     * Sections this source reports authoritatively. On re-import only these sections are replaced;
+     * sections the source could not provide (e.g. after a fallback) are kept.
+     */
+    val providedBoards: Set<DeckBoard>,
+    /** Deck name, if the source provides one. */
+    val name: String? = null,
+    /** Deck format, if the source provides one. */
+    val format: DeckFormat? = null,
     val description: String? = null,
+    /** Non-fatal problems the user should know about. */
+    val warnings: List<ImportWarning> = emptyList(),
 )
 
 data class ImportedDeckCard(
     val cardName: String,
     val quantity: Int,
     val board: DeckBoard,
+    val printing: CardPrinting = CardPrinting.Unknown,
+    /** Printing-independent card data, if the source provides it. */
+    val cardData: ImportedCardData? = null,
 )
+
+/** Printing-independent card data from a source; stored on the shared card row. */
+data class ImportedCardData(
+    val oracleId: String? = null,
+    val manaCost: String? = null,
+    val manaValue: Double? = null,
+    val typeLine: String? = null,
+    val oracleText: String? = null,
+    val colors: Set<MtgColor> = emptySet(),
+    val colorIdentity: Set<MtgColor> = emptySet(),
+    val layout: String? = null,
+)
+
+sealed interface ImportWarning {
+    /** Lines of a text list that could not be understood and were skipped. */
+    data class UnrecognizedLines(val lines: List<String>) : ImportWarning
+
+    /** The source could not provide these sections; existing ones are kept on re-import. */
+    data class SectionsUnavailable(val boards: Set<DeckBoard>) : ImportWarning
+
+    /** The source returned sections the app does not know; they were skipped. */
+    data class UnsupportedSections(val names: List<String>) : ImportWarning
+
+    /** The primary source refused the request; a reduced fallback source was used. */
+    data object LimitedFallbackUsed : ImportWarning
+
+    /** The source returns the companion mixed into the main deck. */
+    data object CompanionMergedIntoMain : ImportWarning
+}

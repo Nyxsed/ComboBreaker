@@ -37,7 +37,7 @@ class DeckDetailsViewModelTest {
     @Test
     fun `missing deck is reported as NotFound`() = runTest {
         createViewModel(deckId = 42).uiState.test {
-            assertEquals(UiState.Error(AppError.NotFound), awaitItem())
+            assertEquals(UiState.Error(AppError.NotFound), awaitItem().content)
         }
     }
 
@@ -55,7 +55,7 @@ class DeckDetailsViewModelTest {
         matchupRepository.matchups.value = listOf(TestData.matchup(id = 5, deckId = 1), TestData.matchup(id = 6, deckId = 2))
 
         createViewModel(deckId = 1).uiState.test {
-            val details = (awaitItem() as UiState.Success).data
+            val details = (awaitItem().content as UiState.Success).data
 
             assertEquals(deck, details.deck)
             assertEquals(listOf(DeckBoard.MAIN, DeckBoard.SIDEBOARD), details.boards.map { it.board })
@@ -69,9 +69,42 @@ class DeckDetailsViewModelTest {
         deckRepository.decks.value = mapOf(1L to TestData.deck(1))
 
         createViewModel(deckId = 1).uiState.test {
-            assert(awaitItem() is UiState.Success)
+            assert(awaitItem().content is UiState.Success)
             deckRepository.decks.value = emptyMap()
-            assertEquals(UiState.Error(AppError.NotFound), awaitItem())
+            assertEquals(UiState.Error(AppError.NotFound), awaitItem().content)
+        }
+    }
+
+    @Test
+    fun `notes are edited through a draft and saved`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1).copy(notes = "old"))
+        val viewModel = createViewModel(deckId = 1)
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.onEditNotes()
+            assertEquals(NotesDraft("old"), awaitItem().notesDraft)
+            viewModel.onNotesDraftChange("new plan")
+            awaitItem()
+            viewModel.onNotesSave()
+            val settled = expectMostRecentItem()
+            assertEquals(null, settled.notesDraft)
+            assertEquals("new plan", (settled.content as UiState.Success).data.deck.notes)
+        }
+    }
+
+    @Test
+    fun `confirmed delete closes the screen`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1))
+        val viewModel = createViewModel(deckId = 1)
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.onDeleteRequest()
+            assert(awaitItem().isConfirmingDelete)
+            viewModel.onDeleteConfirm()
+            assert(expectMostRecentItem().isDeleted)
+            assertEquals(listOf(1L), deckRepository.deleted)
         }
     }
 }

@@ -6,8 +6,13 @@ data class Deck(
     val id: Long,
     val name: String,
     val format: DeckFormat,
+    /** Description provided by the source; replaced on re-import. */
     val description: String? = null,
+    /** User's own notes; never touched by re-import. */
+    val notes: String? = null,
     val source: DeckSource = DeckSource.Manual,
+    /** The deck the user currently plays with. At most one deck is active. */
+    val isActive: Boolean = false,
     val createdAt: Instant,
     val updatedAt: Instant,
 )
@@ -15,7 +20,10 @@ data class Deck(
 /** A deck with aggregated data for list screens. */
 data class DeckSummary(
     val deck: Deck,
-    val mainboardCardCount: Int,
+    /** Cards of the playing deck: main deck plus commanders. */
+    val deckCardCount: Int,
+    val sideboardCardCount: Int,
+    val commanderNames: List<String>,
 )
 
 /**
@@ -30,5 +38,19 @@ enum class DeckFormat {
     VINTAGE,
     PAUPER,
     COMMANDER,
+    PAUPER_COMMANDER,
+    DUEL_COMMANDER,
+    OATHBREAKER,
+    PREDH,
+    BRAWL,
+    STANDARD_BRAWL,
+    HISTORIC,
+    TIMELESS,
+    ALCHEMY,
+    EXPLORER,
+    GLADIATOR,
+    PREMODERN,
+    OLD_SCHOOL,
+    PENNY_DREADFUL,
     OTHER,
 }

@@ -3,9 +3,11 @@ package ru.nyxsed.combobreaker.feature.decks.library
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
@@ -18,24 +20,71 @@ class DeckLibraryViewModelTest {
 
     private val repository = FakeDeckRepository()
 
+    private fun DeckLibraryUiState.deckIds() = ((content as UiState.Success).data.decks).map { it.deck.id }
+
     @Test
     fun `empty library produces Empty state`() = runTest {
-        val viewModel = DeckLibraryViewModel(repository)
-
-        viewModel.uiState.test {
-            assertEquals(UiState.Empty, awaitItem())
+        DeckLibraryViewModel(repository).uiState.test {
+            assertEquals(UiState.Empty, awaitItem().content)
         }
     }
 
     @Test
-    fun `decks are shown and updated`() = runTest {
+    fun `search and format filter narrow the list`() = runTest {
+        repository.summaries.value = listOf(
+            TestData.summary(1, "Izzet Murktide", DeckFormat.MODERN),
+            TestData.summary(2, "Atraxa", DeckFormat.COMMANDER),
+        )
         val viewModel = DeckLibraryViewModel(repository)
 
         viewModel.uiState.test {
-            assertEquals(UiState.Empty, awaitItem())
-            val decks = listOf(TestData.summary(1), TestData.summary(2))
-            repository.summaries.value = decks
-            assertEquals(UiState.Success(decks), awaitItem())
+            val initial = awaitItem()
+            assertEquals(listOf(1L, 2L), initial.deckIds())
+            assertEquals(
+                listOf(DeckFormat.MODERN, DeckFormat.COMMANDER),
+                (initial.content as UiState.Success).data.availableFormats,
+            )
+
+            viewModel.onFormatFilterChange(DeckFormat.COMMANDER)
+            assertEquals(listOf(2L), awaitItem().deckIds())
+
+            viewModel.onFormatFilterChange(null)
+            awaitItem()
+            viewModel.onQueryChange("izz")
+            assertEquals(listOf(1L), awaitItem().deckIds())
+        }
+    }
+
+    @Test
+    fun `delete asks for confirmation first`() = runTest {
+        val deck = TestData.summary(1)
+        repository.summaries.value = listOf(deck)
+        val viewModel = DeckLibraryViewModel(repository)
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.onDeleteRequest(deck)
+            assertEquals(deck, awaitItem().deckPendingDeletion)
+            assertEquals(emptyList<Long>(), repository.deleted)
+
+            viewModel.onDeleteConfirm()
+            assertEquals(listOf(1L), repository.deleted)
+            val settled = expectMostRecentItem()
+            assertNull(settled.deckPendingDeletion)
+            assertEquals(UiState.Empty, settled.content)
+        }
+    }
+
+    @Test
+    fun `set active failure is reported`() = runTest {
+        repository.summaries.value = listOf(TestData.summary(1))
+        repository.writeFailure = AppError.Storage
+        val viewModel = DeckLibraryViewModel(repository)
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.onSetActive(1)
+            assertEquals(AppError.Storage, awaitItem().actionError)
         }
     }
 
@@ -45,14 +94,14 @@ class DeckLibraryViewModelTest {
         val viewModel = DeckLibraryViewModel(repository)
 
         viewModel.uiState.test {
-            assertEquals(UiState.Error(AppError.Storage), awaitItem())
+            assertEquals(UiState.Error(AppError.Storage), awaitItem().content)
 
             repository.failure = null
             repository.summaries.value = listOf(TestData.summary(1))
             viewModel.onRetry()
 
             // Loading may be conflated by StateFlow, so only the settled state is asserted.
-            assertEquals(UiState.Success(listOf(TestData.summary(1))), expectMostRecentItem())
+            assertEquals(listOf(1L), expectMostRecentItem().deckIds())
         }
     }
 }

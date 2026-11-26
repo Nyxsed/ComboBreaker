@@ -5,20 +5,27 @@ import androidx.room.Embedded
 import androidx.room.Relation
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 
-/** Deck row plus the number of cards in its main deck. */
+/** Deck row plus aggregates for the library list. */
 data class DeckSummaryRow(
     @Embedded
     val deck: DeckEntity,
-    @ColumnInfo(name = "mainboard_count")
-    val mainboardCount: Int,
+    @ColumnInfo(name = "deck_card_count")
+    val deckCardCount: Int,
+    @ColumnInfo(name = "sideboard_count")
+    val sideboardCount: Int,
+    /** Commander names separated by a line feed, or `null` if there is no commander. */
+    @ColumnInfo(name = "commander_names")
+    val commanderNames: String?,
 )
 
-/** Card joined with its quantity and board inside one deck. */
+/** Card joined with its quantity, board and printing inside one deck. */
 data class DeckCardRow(
     @Embedded
     val card: CardEntity,
     val quantity: Int,
     val board: DeckBoard,
+    @Embedded
+    val printing: PrintingEmbedded,
 )
 
 data class SideboardChangeWithCard(

@@ -18,8 +18,13 @@ data class CardEntity(
     val id: Long = 0,
     @ColumnInfo(collate = ColumnInfo.NOCASE)
     val name: String,
+    /** Scryfall Oracle ID, if a source provided it. */
+    @ColumnInfo(name = "oracle_id")
+    val oracleId: String? = null,
     @ColumnInfo(name = "mana_cost")
     val manaCost: String? = null,
+    @ColumnInfo(name = "mana_value")
+    val manaValue: Double? = null,
     @ColumnInfo(name = "type_line")
     val typeLine: String? = null,
     @ColumnInfo(name = "oracle_text")
@@ -27,4 +32,9 @@ data class CardEntity(
     /** Color identity as mana symbols in WUBRG order, e.g. `"UG"`; empty for colorless. */
     @ColumnInfo(name = "color_identity", defaultValue = "")
     val colorIdentity: String = "",
+    /** Colors as mana symbols in WUBRG order. */
+    @ColumnInfo(defaultValue = "")
+    val colors: String = "",
+    /** Scryfall layout, e.g. `normal`, `transform`. */
+    val layout: String? = null,
 )

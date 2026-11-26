@@ -10,8 +10,12 @@ data class DeckSource(
     val type: DeckSourceType,
     /** Link to the deck on an external service, if any. */
     val externalUrl: String? = null,
-    /** Identifier of the deck on an external service, if any. */
+    /** Identifier of the deck on an external service, if any (Moxfield public id). */
     val externalId: String? = null,
+    /** Author of the deck on the external service, if known. */
+    val author: String? = null,
+    /** When the deck was last changed on the external service, if known. */
+    val externalUpdatedAt: Instant? = null,
     /** When the deck was last imported/synced from the source. */
     val lastSyncedAt: Instant? = null,
 ) {

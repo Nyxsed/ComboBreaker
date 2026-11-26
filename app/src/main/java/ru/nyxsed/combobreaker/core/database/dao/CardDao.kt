@@ -20,6 +20,36 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE name = :name")
     suspend fun getByName(name: String): CardEntity?
 
+    /**
+     * Refreshes printing-independent data from a source that provides it.
+     * `null` arguments keep the stored value (a source may know only part of the data).
+     */
+    @Query(
+        """
+        UPDATE cards SET
+            oracle_id = COALESCE(:oracleId, oracle_id),
+            mana_cost = COALESCE(:manaCost, mana_cost),
+            mana_value = COALESCE(:manaValue, mana_value),
+            type_line = COALESCE(:typeLine, type_line),
+            oracle_text = COALESCE(:oracleText, oracle_text),
+            colors = COALESCE(:colors, colors),
+            color_identity = COALESCE(:colorIdentity, color_identity),
+            layout = COALESCE(:layout, layout)
+        WHERE id = :cardId
+        """,
+    )
+    suspend fun updateCardData(
+        cardId: Long,
+        oracleId: String?,
+        manaCost: String?,
+        manaValue: Double?,
+        typeLine: String?,
+        oracleText: String?,
+        colors: String?,
+        colorIdentity: String?,
+        layout: String?,
+    )
+
     @Query("DELETE FROM cards WHERE id = :cardId")
     suspend fun delete(cardId: Long)
 }

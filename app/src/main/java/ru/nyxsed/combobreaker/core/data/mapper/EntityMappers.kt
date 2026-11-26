@@ -6,8 +6,10 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.DeckSummaryRow
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
+import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.SideboardChangeWithCard
 import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckSource
@@ -21,7 +23,9 @@ fun DeckEntity.toModel(): Deck = Deck(
     name = name,
     format = format,
     description = description,
+    notes = notes,
     source = source.toModel(),
+    isActive = isActive,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -30,6 +34,8 @@ fun DeckSourceEmbedded.toModel(): DeckSource = DeckSource(
     type = type,
     externalUrl = externalUrl,
     externalId = externalId,
+    author = author,
+    externalUpdatedAt = externalUpdatedAt,
     lastSyncedAt = lastSyncedAt,
 )
 
@@ -37,27 +43,56 @@ fun DeckSource.toEmbedded(): DeckSourceEmbedded = DeckSourceEmbedded(
     type = type,
     externalUrl = externalUrl,
     externalId = externalId,
+    author = author,
+    externalUpdatedAt = externalUpdatedAt,
     lastSyncedAt = lastSyncedAt,
 )
 
 fun DeckSummaryRow.toModel(): DeckSummary = DeckSummary(
     deck = deck.toModel(),
-    mainboardCardCount = mainboardCount,
+    deckCardCount = deckCardCount,
+    sideboardCardCount = sideboardCount,
+    commanderNames = commanderNames?.split('\n')?.filter { it.isNotBlank() }?.sorted().orEmpty(),
 )
 
 fun CardEntity.toModel(): Card = Card(
     id = id,
     name = name,
+    oracleId = oracleId,
     manaCost = manaCost,
+    manaValue = manaValue,
     typeLine = typeLine,
     oracleText = oracleText,
+    colors = colors.toColorSet(),
     colorIdentity = colorIdentity.toColorSet(),
+    layout = layout,
 )
 
 fun DeckCardRow.toModel(): DeckCard = DeckCard(
     card = card.toModel(),
     quantity = quantity,
     board = board,
+    printing = printing.toModel(),
+)
+
+fun PrintingEmbedded.toModel(): CardPrinting = CardPrinting(
+    sourceCardId = sourceCardId,
+    printingId = printingId,
+    setCode = setCode,
+    setName = setName,
+    collectorNumber = collectorNumber,
+    rarity = rarity,
+    finish = finish,
+)
+
+fun CardPrinting.toEmbedded(): PrintingEmbedded = PrintingEmbedded(
+    sourceCardId = sourceCardId,
+    printingId = printingId,
+    setCode = setCode,
+    setName = setName,
+    collectorNumber = collectorNumber,
+    rarity = rarity,
+    finish = finish,
 )
 
 fun MatchupEntity.toModel(): Matchup = Matchup(

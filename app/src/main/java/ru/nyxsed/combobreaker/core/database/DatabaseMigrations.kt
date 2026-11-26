@@ -4,7 +4,7 @@ import androidx.room.migration.Migration
 
 /**
  * Manual migrations between schema versions, registered in the database builder.
- * Currently empty: the schema is at version 1.
+ * Simple schema additions use `@AutoMigration` in [ComboBreakerDatabase] instead.
  */
 object DatabaseMigrations {
     val ALL: Array<Migration> = emptyArray()

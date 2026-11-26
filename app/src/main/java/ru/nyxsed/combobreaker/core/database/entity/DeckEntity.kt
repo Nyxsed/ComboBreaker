@@ -15,6 +15,10 @@ data class DeckEntity(
     val name: String,
     val format: DeckFormat,
     val description: String? = null,
+    /** User's own notes, never overwritten by re-import. */
+    val notes: String? = null,
+    @ColumnInfo(name = "is_active", defaultValue = "0")
+    val isActive: Boolean = false,
     @Embedded(prefix = "source_")
     val source: DeckSourceEmbedded,
     @ColumnInfo(name = "created_at")
@@ -30,6 +34,9 @@ data class DeckSourceEmbedded(
     val externalUrl: String? = null,
     @ColumnInfo(name = "external_id")
     val externalId: String? = null,
+    val author: String? = null,
+    @ColumnInfo(name = "external_updated_at")
+    val externalUpdatedAt: Instant? = null,
     @ColumnInfo(name = "last_synced_at")
     val lastSyncedAt: Instant? = null,
 )

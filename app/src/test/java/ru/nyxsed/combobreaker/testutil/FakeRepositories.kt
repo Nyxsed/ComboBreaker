@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
@@ -27,6 +28,13 @@ class FakeDeckRepository : DeckRepository {
     val decks = MutableStateFlow<Map<Long, Deck>>(emptyMap())
     val cards = MutableStateFlow<Map<Long, List<DeckCard>>>(emptyMap())
     var failure: AppError? = null
+    var writeFailure: AppError? = null
+
+    val created = mutableListOf<DeckContent>()
+    val updated = mutableListOf<Pair<Long, DeckContent>>()
+    val deleted = mutableListOf<Long>()
+    val activated = mutableListOf<Long>()
+    var nextId = 100L
 
     override fun observeDeckSummaries(): Flow<List<DeckSummary>> = failingOr(summaries)
 
@@ -34,6 +42,31 @@ class FakeDeckRepository : DeckRepository {
 
     override fun observeDeckCards(deckId: Long): Flow<List<DeckCard>> =
         failingOr(cards.map { it[deckId].orEmpty() })
+
+    override suspend fun createDeck(content: DeckContent): AppResult<Long> = write {
+        created += content
+        nextId++
+    }
+
+    override suspend fun updateDeckContent(deckId: Long, content: DeckContent): AppResult<Unit> = write {
+        updated += deckId to content
+    }
+
+    override suspend fun deleteDeck(deckId: Long): AppResult<Unit> = write {
+        deleted += deckId
+        summaries.update { list -> list.filterNot { it.deck.id == deckId } }
+    }
+
+    override suspend fun setActiveDeck(deckId: Long): AppResult<Unit> = write { activated += deckId }
+
+    override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = write {
+        decks.update { map -> map[deckId]?.let { map + (deckId to it.copy(notes = notes)) } ?: map }
+    }
+
+    private fun <T> write(block: () -> T): AppResult<T> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        return AppResult.Success(block())
+    }
 
     private fun <T> failingOr(source: Flow<T>): Flow<T> = flow {
         failure?.let { throw AppException(it) }

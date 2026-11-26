@@ -21,11 +21,23 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
+import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
+import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
+import ru.nyxsed.combobreaker.core.model.CardFinish
+import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.MtgColor
 import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.testutil.TestData
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * Integration test of the Room schema (relations, constraints, queries) and of the
@@ -35,6 +47,7 @@ import java.time.Instant
 class ComboBreakerDatabaseTest {
 
     private lateinit var db: ComboBreakerDatabase
+    private lateinit var repository: OfflineDeckRepository
 
     @Before
     fun setUp() {
@@ -42,6 +55,7 @@ class ComboBreakerDatabaseTest {
             ApplicationProvider.getApplicationContext(),
             ComboBreakerDatabase::class.java,
         ).allowMainThreadQueries().build()
+        repository = OfflineDeckRepository(db, TestData.CLOCK)
     }
 
     @After
@@ -59,24 +73,183 @@ class ComboBreakerDatabaseTest {
 
     private suspend fun insertCard(name: String): Long = db.cardDao().insertOrIgnore(CardEntity(name = name))
 
+    private suspend fun insertMatchup(deckId: Long, opponent: String = "Opponent"): Long = db.matchupDao().insert(
+        MatchupEntity(deckId = deckId, opponentName = opponent, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH),
+    )
+
+    private fun content(
+        cards: List<ImportedDeckCard>,
+        boards: Set<DeckBoard> = DeckBoard.entries.toSet(),
+        name: String = "Deck",
+        source: DeckSource = DeckSource(DeckSourceType.TEXT),
+    ) = DeckContent(
+        name = name,
+        format = DeckFormat.COMMANDER,
+        description = null,
+        source = source,
+        cards = cards,
+        replacedBoards = boards,
+    )
+
+    private fun AppResult<Long>.id() = (this as AppResult.Success).data
+
     @Test
-    fun deckSummaries_countOnlyMainboardAndAreSortedByUpdate() = runTest {
+    fun importedDeck_isStoredWithAllSectionsAndIdentifiers() = runTest {
+        val deckId = repository.createDeck(
+            content(
+                listOf(
+                    ImportedDeckCard(
+                        "Omnath, Locus of Creation", 1, DeckBoard.COMMANDER,
+                        cardData = ImportedCardData(
+                            oracleId = "oracle-1",
+                            manaCost = "{R}{G}{W}{U}",
+                            manaValue = 4.0,
+                            typeLine = "Legendary Creature — Elemental",
+                            oracleText = "Landfall",
+                            colors = setOf(MtgColor.RED, MtgColor.GREEN, MtgColor.WHITE, MtgColor.BLUE),
+                            colorIdentity = setOf(MtgColor.RED, MtgColor.GREEN, MtgColor.WHITE, MtgColor.BLUE),
+                            layout = "normal",
+                        ),
+                    ),
+                    ImportedDeckCard("Lurrus of the Dream-Den", 1, DeckBoard.COMPANION),
+                    ImportedDeckCard(
+                        "Sol Ring", 1, DeckBoard.MAIN,
+                        CardPrinting(
+                            sourceCardId = "src-1", printingId = "print-1", setCode = "CMM", setName = "Commander Masters",
+                            collectorNumber = "400", rarity = "uncommon", finish = CardFinish.FOIL,
+                        ),
+                    ),
+                    ImportedDeckCard("Pyroblast", 2, DeckBoard.SIDEBOARD),
+                    ImportedDeckCard("Sol Ring", 1, DeckBoard.MAYBEBOARD),
+                    ImportedDeckCard("Treasure", 1, DeckBoard.TOKENS),
+                ),
+            ),
+        ).id()
+
+        val cards = repository.observeDeckCards(deckId).first()
+        assertEquals(6, cards.size)
+        val solRingMain = cards.single { it.card.name == "Sol Ring" && it.board == DeckBoard.MAIN }
+        assertEquals(
+            CardPrinting("src-1", "print-1", "CMM", "Commander Masters", "400", "uncommon", CardFinish.FOIL),
+            solRingMain.printing,
+        )
+        val omnath = cards.single { it.board == DeckBoard.COMMANDER }.card
+        assertEquals("oracle-1", omnath.oracleId)
+        assertEquals("{R}{G}{W}{U}", omnath.manaCost)
+        assertEquals(4.0, omnath.manaValue)
+        assertEquals("Legendary Creature — Elemental", omnath.typeLine)
+        assertEquals(setOf(MtgColor.RED, MtgColor.GREEN, MtgColor.WHITE, MtgColor.BLUE), omnath.colors)
+        assertEquals("normal", omnath.layout)
+        // The same card in two sections is one card row.
+        assertEquals(1, cards.filter { it.card.name == "Sol Ring" }.map { it.card.id }.distinct().size)
+
+        val deck = repository.observeDeck(deckId).first()!!
+        assertEquals(TestData.NOW, deck.createdAt)
+        assertEquals(DeckSourceType.TEXT, deck.source.type)
+    }
+
+    @Test
+    fun summaries_countDeckAndSideboardAndListCommanders() = runTest {
         val older = insertDeck("Older", updatedAt = 1)
         val newer = insertDeck("Newer", updatedAt = 2)
         val bolt = insertCard("Lightning Bolt")
         val duress = insertCard("Duress")
+        val commander = insertCard("Zada, Hedron Grinder")
         db.deckCardDao().upsert(
             listOf(
                 DeckCardEntity(older, bolt, DeckBoard.MAIN, 4),
                 DeckCardEntity(older, duress, DeckBoard.SIDEBOARD, 2),
                 DeckCardEntity(older, duress, DeckBoard.MAIN, 1),
+                DeckCardEntity(older, commander, DeckBoard.COMMANDER, 1),
             ),
         )
 
-        val summaries = OfflineDeckRepository(db.deckDao(), db.deckCardDao()).observeDeckSummaries().first()
+        val summaries = repository.observeDeckSummaries().first()
 
         assertEquals(listOf(newer, older), summaries.map { it.deck.id })
-        assertEquals(listOf(0, 5), summaries.map { it.mainboardCardCount })
+        val olderSummary = summaries.last()
+        assertEquals(6, olderSummary.deckCardCount)
+        assertEquals(2, olderSummary.sideboardCardCount)
+        assertEquals(listOf("Zada, Hedron Grinder"), olderSummary.commanderNames)
+    }
+
+    @Test
+    fun activeDeck_isExclusiveAndListedFirst() = runTest {
+        val first = insertDeck("First", updatedAt = 2)
+        val second = insertDeck("Second", updatedAt = 1)
+
+        repository.setActiveDeck(first)
+        repository.setActiveDeck(second)
+
+        val summaries = repository.observeDeckSummaries().first()
+        assertEquals(listOf(second, first), summaries.map { it.deck.id })
+        assertEquals(listOf(true, false), summaries.map { it.deck.isActive })
+        assertEquals(AppResult.Failure(AppError.NotFound), repository.setActiveDeck(999))
+    }
+
+    @Test
+    fun reimport_replacesOnlyProvidedSections_andKeepsNotesMatchupsAndActiveFlag() = runTest {
+        val deckId = repository.createDeck(
+            content(
+                listOf(
+                    ImportedDeckCard("Old Commander", 1, DeckBoard.COMMANDER),
+                    ImportedDeckCard("Old Main Card", 4, DeckBoard.MAIN),
+                    ImportedDeckCard("Hand-made Sideboard Card", 2, DeckBoard.SIDEBOARD),
+                ),
+            ),
+        ).id()
+        repository.updateNotes(deckId, "Mulligan aggressively")
+        repository.setActiveDeck(deckId)
+        val matchupId = insertMatchup(deckId)
+        val sbCard = db.cardDao().getByName("Hand-made Sideboard Card")!!.id
+        db.matchupDao().upsertSideboardChanges(
+            listOf(MatchupSideboardChangeEntity(matchupId = matchupId, cardId = sbCard, action = SideboardAction.IN, quantity = 2)),
+        )
+
+        val later = Instant.parse("2026-02-01T00:00:00Z")
+        val laterRepository = OfflineDeckRepository(db, Clock.fixed(later, ZoneOffset.UTC))
+        val moxfield = DeckSource(DeckSourceType.MOXFIELD, "https://moxfield.com/decks/x", "x", lastSyncedAt = later)
+        laterRepository.updateDeckContent(
+            deckId,
+            content(
+                listOf(
+                    ImportedDeckCard("New Commander", 1, DeckBoard.COMMANDER),
+                    ImportedDeckCard("New Main Card", 3, DeckBoard.MAIN),
+                ),
+                boards = setOf(DeckBoard.COMMANDER, DeckBoard.MAIN),
+                name = "Renamed",
+                source = moxfield,
+            ),
+        )
+
+        val deck = repository.observeDeck(deckId).first()!!
+        assertEquals("Renamed", deck.name)
+        assertEquals("Mulligan aggressively", deck.notes)
+        assertTrue(deck.isActive)
+        assertEquals(TestData.NOW, deck.createdAt)
+        assertEquals(later, deck.updatedAt)
+        assertEquals(moxfield, deck.source)
+
+        val cards = repository.observeDeckCards(deckId).first().map { it.card.name to it.board }.toSet()
+        assertEquals(
+            setOf(
+                "New Commander" to DeckBoard.COMMANDER,
+                "New Main Card" to DeckBoard.MAIN,
+                "Hand-made Sideboard Card" to DeckBoard.SIDEBOARD,
+            ),
+            cards,
+        )
+        assertEquals("Opponent", db.matchupDao().observeMatchup(matchupId).first()?.opponentName)
+        assertEquals(1, db.matchupDao().observeSideboardChanges(matchupId).first().size)
+    }
+
+    @Test
+    fun updateOfMissingDeck_isNotFound() = runTest {
+        assertEquals(
+            AppResult.Failure(AppError.NotFound),
+            repository.updateDeckContent(42, content(listOf(ImportedDeckCard("Opt", 1, DeckBoard.MAIN)))),
+        )
+        assertEquals(AppResult.Failure(AppError.NotFound), repository.deleteDeck(42))
     }
 
     @Test
@@ -84,19 +257,12 @@ class ComboBreakerDatabaseTest {
         val deckId = insertDeck("Deck", updatedAt = 1)
         val cardId = insertCard("Abrade")
         db.deckCardDao().upsert(listOf(DeckCardEntity(deckId, cardId, DeckBoard.SIDEBOARD, 2)))
-        val matchupId = db.matchupDao().insert(
-            MatchupEntity(
-                deckId = deckId,
-                opponentName = "Opponent",
-                createdAt = Instant.ofEpochMilli(0),
-                updatedAt = Instant.ofEpochMilli(0),
-            ),
-        )
+        val matchupId = insertMatchup(deckId)
         db.matchupDao().upsertSideboardChanges(
             listOf(MatchupSideboardChangeEntity(matchupId = matchupId, cardId = cardId, action = SideboardAction.IN, quantity = 2)),
         )
 
-        db.deckDao().delete(deckId)
+        assertEquals(AppResult.Success(Unit), repository.deleteDeck(deckId))
 
         assertTrue(db.deckCardDao().observeDeckCards(deckId).first().isEmpty())
         assertNull(db.matchupDao().observeMatchup(matchupId).first())
@@ -117,10 +283,65 @@ class ComboBreakerDatabaseTest {
     @Test
     fun cardNames_areUniqueCaseInsensitive() = runTest {
         val first = insertCard("Sol Ring")
-        val duplicate = insertCard("sol ring")
+        assertEquals(-1L, insertCard("sol ring"))
+        assertEquals(first, db.cardDao().getByName("SOL RING")!!.id)
+    }
 
-        assertEquals(-1L, duplicate)
-        assertEquals(first, db.cardDao().getByName("SOL RING")?.id)
+    @Test
+    fun cardData_isRefreshedByRicherSource_andNotErasedByNamesOnlySource() = runTest {
+        // A text import knows only the name.
+        val textDeck = repository.createDeck(content(listOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN)))).id()
+        assertNull(repository.observeDeckCards(textDeck).first().single().card.typeLine)
+
+        // A Moxfield import of another deck brings the card data for the shared card row.
+        repository.createDeck(
+            content(
+                listOf(
+                    ImportedDeckCard(
+                        "opt", 1, DeckBoard.MAIN,
+                        cardData = ImportedCardData(manaCost = "{U}", manaValue = 1.0, typeLine = "Instant", colors = setOf(MtgColor.BLUE)),
+                    ),
+                ),
+            ),
+        )
+        val enriched = repository.observeDeckCards(textDeck).first().single().card
+        assertEquals("Instant", enriched.typeLine)
+        assertEquals("{U}", enriched.manaCost)
+        assertEquals(setOf(MtgColor.BLUE), enriched.colors)
+
+        // Another names-only import does not erase it.
+        repository.createDeck(content(listOf(ImportedDeckCard("Opt", 2, DeckBoard.MAIN))))
+        assertEquals("Instant", repository.observeDeckCards(textDeck).first().single().card.typeLine)
+    }
+
+    @Test
+    fun deckSource_metadataIsStored() = runTest {
+        val source = DeckSource(
+            type = DeckSourceType.MOXFIELD,
+            externalUrl = "https://moxfield.com/decks/abc",
+            externalId = "abc",
+            author = "Someone",
+            externalUpdatedAt = Instant.parse("2026-11-25T18:30:40.707Z"),
+            lastSyncedAt = TestData.NOW,
+        )
+        val deckId = repository.createDeck(content(listOf(ImportedDeckCard("Opt", 1, DeckBoard.MAIN)), source = source)).id()
+
+        assertEquals(source, repository.observeDeck(deckId).first()!!.source)
+    }
+
+    @Test
+    fun updateWithoutNameAndFormat_keepsStoredOnes() = runTest {
+        val deckId = repository.createDeck(content(listOf(ImportedDeckCard("Opt", 1, DeckBoard.MAIN)), name = "Kept")).id()
+
+        repository.updateDeckContent(
+            deckId,
+            content(listOf(ImportedDeckCard("Opt", 2, DeckBoard.MAIN)), boards = setOf(DeckBoard.MAIN)).copy(name = null, format = null),
+        )
+
+        val deck = repository.observeDeck(deckId).first()!!
+        assertEquals("Kept", deck.name)
+        assertEquals(DeckFormat.COMMANDER, deck.format)
+        assertEquals(2, repository.observeDeckCards(deckId).first().single().quantity)
     }
 
     @Test
@@ -128,14 +349,7 @@ class ComboBreakerDatabaseTest {
         val deckId = insertDeck("Deck", updatedAt = 1)
         val inCard = insertCard("Pyroblast")
         val outCard = insertCard("Brainstorm")
-        val matchupId = db.matchupDao().insert(
-            MatchupEntity(
-                deckId = deckId,
-                opponentName = "Blue deck",
-                createdAt = Instant.ofEpochMilli(0),
-                updatedAt = Instant.ofEpochMilli(0),
-            ),
-        )
+        val matchupId = insertMatchup(deckId, "Blue deck")
         db.matchupDao().upsertSideboardChanges(
             listOf(
                 MatchupSideboardChangeEntity(matchupId = matchupId, cardId = outCard, action = SideboardAction.OUT, quantity = 1),

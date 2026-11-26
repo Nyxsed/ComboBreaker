@@ -2,16 +2,16 @@
 
 Android-приложение-помощник для игроков Magic: The Gathering.
 
-Приложение полностью локальное. Регистрация и собственный облачный сервис не нужны, все данные пользователя хранятся на устройстве (Room + DataStore).
-Сеть понадобится только для внешних интеграций — импорта колод и поиска комбо.
+Приложение полностью локальное: регистрация и собственный облачный сервис не нужны, все данные пользователя хранятся на устройстве (Room + DataStore).
+Интернет нужен только для импорта колоды по ссылке.
 
-> **Статус: этап 1 — архитектурная основа.**
+> **Статус: MVP — библиотека колод, импорт и активная колода.**
 >
-> Готово: слои UI / Domain / Data, Room-схема всех сущностей, настройки в DataStore, навигация по 7 экранам, обработка ошибок, общий UI State, дизайн-система и тесты.
+> - **Библиотека.** Работают поиск по названию, фильтр по формату, просмотр, удаление, обновление из источника и выбор активной колоды.
+> - **Импорт.** Можно импортировать текстовый список (MTG Arena / MTGO / Moxfield / Archidekt) или публичную ссылку Moxfield через Commander Spellbook.
+> - **Офлайн.** Колода, все её разделы и данные отдельных карт доступны без интернета.
 >
-> Работают экраны «Колоды», «Колода» и «Настройки». Остальные экраны — заглушки с явной плашкой «В разработке».
->
-> Импорт колод и бизнес-функции ещё не реализованы, поэтому библиотека колод пока пустая.
+> Экраны «Матчап», «Игра», «Пул карт» и «Комбо» пока остаются заглушками с плашкой «В разработке».
 
 ## Запуск
 
@@ -21,14 +21,92 @@ Android-приложение-помощник для игроков Magic: The G
 | Android SDK Platform | `android-37.0` (compileSdk/targetSdk 37), minSdk 28 |
 | Gradle | 9.6.0 (wrapper) |
 
-Путь к SDK задаётся в `local.properties` (`sdk.dir=...`), файл не коммитится.
+Путь к SDK задаётся в `local.properties` (`sdk.dir=...`), этот файл не коммитится. Ключи API и настройка внешних сервисов не нужны.
 
 ```powershell
 ./gradlew assembleDebug                # сборка debug APK
-./gradlew installDebug                 # установка на подключённое устройство/эмулятор
+./gradlew installDebug                 # установка на устройство/эмулятор
 ./gradlew testDebugUnitTest            # JVM-тесты, включая Robolectric (Room, навигационные аргументы)
 ./gradlew connectedDebugAndroidTest    # инструментальные тесты (нужен эмулятор/устройство)
 ```
+
+## Импорт колод
+
+### Источники и их ограничения
+
+| Источник | Как работает | Что передаёт | Сеть |
+|---|---|---|---|
+| **Текстовый список** (`TextDeckImportSource`) | Разбор вставленного текста (`DeckListTextParser`) | Все разделы: Commander, Companion, Main, Sideboard, Maybeboard, Tokens. Количество, издание (`SET` + номер), название колоды (Arena `Name …`) | нет |
+| **Ссылка Moxfield** (`MoxfieldDeckImportSource`) | `GET https://api2.moxfield.com/v3/decks/all/{publicId}`; запасной путь — Commander Spellbook | Вся колода: название, формат, описание, автор, дата изменения на Moxfield, все разделы, у каждой карты — id Moxfield, Scryfall id издания, сет, номер, редкость, отделка (foil/etched) и данные карты (мана, тип, текст, цвета) | да |
+
+Как работает ссылка Moxfield:
+
+1. **Основной путь — Moxfield deck API v3** (`api2.moxfield.com/v3/decks/all/{publicId}`). Этим API пользуется сам сайт Moxfield. Официально он **не документирован**, поэтому DTO в `core/network/moxfield/MoxfieldApi.kt` описывают только поля, которые наблюдались в реальных ответах, и все они необязательны.
+   Наблюдаемое поведение:
+   - 200 — публичная колода или колода, доступная по ссылке;
+   - 404 — закрытая или несуществующая колода;
+   - 403 — запрос без User-Agent.
+
+   Приложение представляется честным User-Agent `ComboBreaker-Android/<версия>` и не выдаёт себя за браузер.
+   Moxfield может в любой момент изменить или ограничить этот API. Условия использования Moxfield автоматически прочитать не удалось: страницы правил отдают 403. Перед публикацией приложения их стоит проверить вручную или запросить у Moxfield разрешение на доступ к API.
+2. **Запасной путь — Commander Spellbook `/card-list-from-url`.** Срабатывает, если Moxfield ответил 403, 429 или 5xx, либо прислал ответ в незнакомом формате.
+   Это публичный документированный API с OpenAPI-схемой на `/schema/`. Он передаёт только командира и основную колоду (компаньон попадает в основную), без названия, формата, изданий и данных карт.
+   Пользователь видит предупреждение. При обновлении такие данные заменяют только эти два раздела, а название и формат сохраняются прежними.
+3. **Текстовый импорт** работает без интернета.
+
+Ответ Moxfield раскладывается так:
+
+| Moxfield | Приложение |
+|---|---|
+| `boards.commanders/companions/signatureSpells/mainboard/sideboard/maybeboard/attractions/contraptions/stickers/planes/schemes/tokens` | соответствующий `DeckBoard`; незнакомые разделы пропускаются с предупреждением и не попадают в другие разделы |
+| корневой `tokens` — связанные с колодой карты (Scryfall `all_parts`): токены **и** не-токены, например Alchemy-версии карт | в раздел `TOKENS` попадают только настоящие токены: `isToken: true`, а если флага нет — layout `token`, `double_faced_token` или `emblem`. Количество 1, дубли изданий схлопываются, токены из `boards.tokens` не дублируются |
+| `format` (`commander`, `paupercommander`, `duel`, …) | `DeckFormat` (незнакомый формат превращается в `OTHER`) |
+| `card.id` / `scryfall_id` / `set` / `set_name` / `cn` / `rarity`, `entry.finish` | `CardPrinting` конкретной записи колоды |
+| `mana_cost`, `cmc`, `type_line`, `oracle_text` (у многосторонних карт — тексты `card_faces`), `colors`, `color_identity`, `layout` | данные карты `Card` (общие для всех колод, обновляются последним источником, который их передал) |
+
+Чего приложение **не делает**:
+- не парсит HTML-страницы Moxfield;
+- не запрашивает пароль Moxfield;
+- не извлекает токены из браузера или WebView;
+- не подменяет User-Agent под браузер.
+
+### Формат текстового списка
+
+```
+About
+Name Atraxa Superfriends        ← необязательно, название колоды (MTG Arena)
+
+Commander
+1 Atraxa, Praetors' Voice (2X2) 190
+
+Deck                            ← также Main / Mainboard
+4 Lightning Bolt
+4x Counterspell
+1 Sol Ring (CMM) 400 *F*        ← издание и номер сохраняются, пометки *F* отбрасываются
+
+Sideboard                       ← также «// Sideboard:», «Sideboard (15)», префикс «SB: 2 Card»
+2 Pyroblast
+
+Maybeboard
+Companion
+Tokens
+```
+
+Без заголовков действует правило MTGO: пустая строка отделяет основную колоду от сайдборда.
+Нераспознанные строки не превращаются в карты, а показываются пользователю списком.
+
+### Обновление (повторный импорт)
+
+`ImportDeckUseCase` с `targetDeckId` вызывает `DeckRepository.updateDeckContent` и выполняет всё в одной транзакции Room.
+
+| Обновляется | Сохраняется |
+|---|---|
+| название, формат, описание, автор, источник и время синхронизации, `updated_at` | заметки, отметка активной колоды, `created_at`, матчапы и планы сайдборда |
+| карты **только тех разделов, которые передал источник** (`ImportedDeck.providedBoards`): у Moxfield v3 и у текста это все разделы | при запасном пути через Spellbook — всё, кроме командира и основной колоды, а также прежние название и формат |
+
+На экране импорта по ссылке нет полей «Название» и «Формат»: их передаёт Moxfield. Для текстового импорта эти поля есть.
+
+Обновление идёт тем же способом, каким колода была создана: колоду из Moxfield обновляют по ссылке, колоду из текста — новым текстом.
 
 ## Стек
 
@@ -36,26 +114,24 @@ Android-приложение-помощник для игроков Magic: The G
 - MVVM + Unidirectional Data Flow, иммутабельный UI State в `StateFlow`
 - Kotlin Coroutines / Flow
 - Hilt (KSP)
-- Room 2.8: схема экспортируется в `app/schemas`, миграции явные
+- Room 2.8: схемы экспортируются в `app/schemas`, миграции явные или `@AutoMigration`
 - DataStore Preferences
 - Retrofit 3 + OkHttp 5 + kotlinx.serialization
 - Navigation Compose 2.10 с типобезопасными `@Serializable`-маршрутами
-- Тесты: JUnit4, kotlinx-coroutines-test, Turbine, Robolectric, Compose UI Test, Hilt testing, Room MigrationTestHelper
+- Тесты: JUnit4, kotlinx-coroutines-test, Turbine, Robolectric, MockWebServer, Compose UI Test, Hilt testing, Room MigrationTestHelper
 - Зависимости собраны в Gradle Version Catalog: `gradle/libs.versions.toml`
 
 ### Заметки о версиях
 
 - **Kotlin.** AGP 9.4.1 приносит встроенный Kotlin на KGP 2.2.10, а `kotlinx-serialization` 1.13 требует Kotlin ≥ 2.4.10.
-  Поэтому в корневом `build.gradle.kts` KGP добавлен в `buildscript.classpath`; версия `kotlin` в каталоге общая с плагинами compose и serialization.
-  Плагин `org.jetbrains.kotlin.android` в AGP 9 не нужен и не применяется.
+  Поэтому в корневом `build.gradle.kts` KGP добавлен в `buildscript.classpath`.
 - **Compose BOM** закреплён на `2026.09.00` (Compose 1.12): BOM 2026.11.x требует `compileSdk` 37.1.
-  Для обновления установите SDK Platform 37.1 и поднимите `compileSdk` вместе с BOM.
-- **Navigation Compose 2.x вместо Navigation 3**: он из коробки сохраняет back stack каждой вкладки нижней навигации.
-- **Robolectric** запускается на API 35 (`app/src/test/resources/robolectric.properties`): targetSdk 37 он пока не поддерживает.
+- **Navigation Compose 2.x вместо Navigation 3**: он из коробки сохраняет back stack каждой вкладки.
+- **Robolectric** запускается на API 35 (`app/src/test/resources/robolectric.properties`).
 
 ## Архитектура
 
-Один Gradle-модуль `:app`. Слои разделены пакетами (feature-first), поэтому позже любой пакет `core/*` или `feature/*` можно вынести в отдельный модуль, не меняя зависимостей.
+Один Gradle-модуль `:app`. Слои разделены пакетами (feature-first), поэтому позже любой пакет `core/*` или `feature/*` можно вынести в отдельный модуль.
 
 ```mermaid
 flowchart LR
@@ -64,139 +140,114 @@ flowchart LR
         VM -- "StateFlow&lt;UiState&gt;" --> Screen
     end
     subgraph Domain["Domain (core/domain, core/model)"]
-        UC["Use cases"]
+        UC["ImportDeckUseCase, ObserveAppSettingsUseCase, DeckLibraryFilter"]
         RepoI["Интерфейсы репозиториев"]
-        Integr["DeckImportSource / ComboProvider"]
+        Integr["DeckImportSource, ComboProvider"]
     end
     subgraph Data["Data (core/data, core/database, core/datastore, core/network)"]
-        Repo["Реализации репозиториев"]
+        Repo["OfflineDeckRepository, ..."]
+        Src["TextDeckImportSource, MoxfieldDeckImportSource"]
         Room[("Room")]
         DS[("DataStore")]
-        Net["OkHttp / Retrofit"]
+        Net["Commander Spellbook API"]
     end
     VM --> UC --> RepoI
+    UC --> Integr
     VM --> RepoI
     Repo -. реализует .-> RepoI
+    Src -. реализует .-> Integr
     Repo --> Room
     Repo --> DS
-    Integr -. реализации в будущем .-> Net
+    Src --> Net
 ```
 
 ### Структура проекта
 
 ```
 app/src/main/java/ru/nyxsed/combobreaker/
-├── ComboBreakerApplication.kt      # @HiltAndroidApp
-├── MainActivity.kt                 # @AndroidEntryPoint, применяет тему из настроек
-├── app/
-│   ├── ComboBreakerApp.kt          # корневой Scaffold, нижняя навигация, NavHost
-│   ├── MainViewModel.kt            # настройки, влияющие на всё приложение (тема)
-│   └── navigation/TopLevelDestination.kt
+├── ComboBreakerApplication.kt, MainActivity.kt
+├── app/                            # корневой Scaffold, нижняя навигация, MainViewModel (тема)
 ├── core/
-│   ├── model/                      # чистые доменные модели: Deck, Card, DeckCard, Matchup, ...
+│   ├── model/                      # Deck, Card, DeckCard, CardPrinting, DeckSource, Matchup, AppSettings, ...
 │   ├── domain/
 │   │   ├── error/                  # AppError, AppException, AppResult
-│   │   ├── repository/             # DeckRepository, MatchupRepository, SettingsRepository
-│   │   ├── usecase/                # ObserveAppSettingsUseCase
-│   │   └── integration/            # DeckImportSource, ComboProvider (контракты интеграций)
+│   │   ├── repository/             # DeckRepository (+DeckContent), MatchupRepository, SettingsRepository
+│   │   ├── usecase/                # ImportDeckUseCase, ObserveAppSettingsUseCase
+│   │   ├── deck/                   # DeckLibraryFilter — правила поиска/фильтрации
+│   │   └── integration/            # DeckImportSource, ImportedDeck, ImportWarning; ComboProvider
 │   ├── data/
-│   │   ├── error/                  # исключения → AppError (localCall, remoteCall, mapLocalErrors)
-│   │   ├── mapper/                 # Entity ↔ модель
-│   │   ├── repository/             # OfflineDeckRepository, OfflineMatchupRepository, DefaultSettingsRepository
-│   │   └── di/DataModule.kt        # @Binds интерфейс → реализация
-│   ├── database/                   # Room: entity/, dao/, ComboBreakerDatabase, миграции, di/
-│   ├── datastore/                  # SettingsDataSource + реализация на Preferences DataStore, di/
-│   ├── network/                    # общие OkHttpClient и Json, di/
-│   ├── ui/                         # UiState, RetryTrigger, UiStateContent, тексты ошибок и enum'ов
-│   └── designsystem/
-│       ├── theme/                  # ComboBreakerTheme, цвета, типографика, Spacing
-│       └── component/              # ScreenScaffold, Loading/Empty/ErrorState, FeatureStub, SectionHeader
+│   │   ├── importer/text/          # DeckListTextParser, TextDeckImportSource
+│   │   ├── importer/moxfield/      # MoxfieldDeckImportSource (через Commander Spellbook)
+│   │   ├── repository/             # OfflineDeckRepository (транзакции импорта), ...
+│   │   ├── error/, mapper/
+│   │   └── di/                     # DataModule, ImportModule (Set<DeckImportSource>), TimeModule (Clock)
+│   ├── database/                   # Room: entity/, dao/, ComboBreakerDatabase (v2), миграции
+│   ├── datastore/                  # настройки
+│   ├── network/                    # OkHttp/Json, spellbook/CommanderSpellbookApi
+│   ├── ui/                         # UiState, RetryTrigger, UiStateContent, тексты, даты
+│   └── designsystem/               # тема, ScreenScaffold, состояния, FeatureStub, StatusBadge
 └── feature/
-    ├── decks/       library/ (Deck Library), details/ (Deck Details), navigation/
-    ├── matchups/    editor/ (Matchup Editor — заглушка), navigation/
-    ├── playmode/    Play Mode — заглушка
-    ├── cardpool/    Card Pool — заглушка
-    ├── combos/      Combos — заглушка
-    └── settings/    Settings
+    ├── decks/       library/ importdeck/ details/ card/ navigation/
+    ├── matchups/    editor/ (заглушка)
+    ├── playmode/, cardpool/, combos/   (заглушки)
+    └── settings/
 ```
 
 ### Правила слоёв
 
-- **Composable** только отрисовывает состояние и передаёт события во ViewModel. Каждый экран разделён на две части:
-  - `XxxScreen` получает ViewModel через Hilt;
-  - `XxxContent` — stateless, используется в превью и UI-тестах.
-- **ViewModel** обращается только к use case'ам и интерфейсам репозиториев, Room, DataStore и Retrofit ей не видны. Состояние она отдаёт как иммутабельный `StateFlow`.
-- **Use case** заводится, когда логику используют несколько экранов или она выражает правило предметной области.
-  Пример — `ObserveAppSettingsUseCase`: его используют и корень приложения (тема), и экран настроек.
-- **Репозитории** объявлены интерфейсами в `core/domain`, реализации лежат в `core/data`. Источники данных тоже скрыты за интерфейсами: DAO Room и `SettingsDataSource`.
-- **Офлайн-first:** UI всегда читает данные из локального хранилища. Будущие сетевые интеграции будут только записывать в него.
+- Composable только отрисовывает состояние и передаёт события. Экран разделён на `XxxScreen` (получает ViewModel через Hilt) и stateless `XxxContent` для превью и UI-тестов.
+- ViewModel обращается только к use case'ам и интерфейсам репозиториев.
+- Бизнес-правила вынесены в domain-слой и покрыты unit-тестами:
+  - нормализация импортированных карт: дубли складываются внутри раздела, разделы не смешиваются;
+  - выбор источника импорта;
+  - правило «обновлять только переданные разделы»;
+  - поиск и фильтрация библиотеки.
+- Репозитории — интерфейсы в `core/domain`, реализации в `core/data`. Источники данных тоже скрыты за интерфейсами.
 
-### Расширяемость: новые источники и сервисы
+### Новый источник импорта
 
-Контракты лежат в `core/domain/integration`, реализаций пока нет: импорт и поиск комбо относятся к следующим этапам.
+1. Добавить значение в `DeckSourceType`. Значения хранятся по имени, поэтому переименовывать существующие нельзя.
+2. Реализовать `DeckImportSource`: указать `kind` (LINK или TEXT), `canHandle`, `import`. Метод `import` возвращает `ImportedDeck` с честными `providedBoards` и `warnings`, сетевые ошибки оборачиваются в `remoteCall {}`.
+3. Добавить строку `@Binds @IntoSet` в `ImportModule`.
 
-```kotlin
-interface DeckImportSource {
-    val type: DeckSourceType
-    fun canHandle(input: String): Boolean
-    suspend fun import(input: String): AppResult<ImportedDeck>
-}
-
-interface ComboProvider {
-    val providerName: String
-    suspend fun findCombos(cardNames: List<String>): AppResult<List<Combo>>
-}
-```
-
-Подключение новой интеграции, например `MoxfieldDeckImportSource`:
-1. Добавить значение в `DeckSourceType`. Если меняется схема БД, нужна миграция Room.
-2. Реализовать интерфейс в data-слое: свой Retrofit-сервис поверх общих `OkHttpClient` и `Json`, ошибки обернуть в `remoteCall {}`.
-3. Добавить Hilt-биндинг `@Binds @IntoSet`. Экран импорта получит `Set<DeckImportSource>` и выберет источник по `canHandle`.
-
-Экраны и use case'ы при этом не меняются.
+`ImportDeckUseCase`, экраны и схема БД при этом не меняются.
 
 ### UI State и обработка ошибок
 
-```kotlin
-sealed interface UiState<out T> {
-    data object Loading : UiState<Nothing>
-    data object Empty : UiState<Nothing>
-    data class Success<out T>(val data: T) : UiState<T>
-    data class Error(val error: AppError) : UiState<Nothing>
-}
-```
+Общий `UiState` (Loading / Empty / Success / Error), перезапуск через `RetryTrigger`, отрисовка через `UiStateContent`.
+Data-слой переводит исключения в `AppError`. Для импорта добавлены отдельные ошибки, у каждой понятный текст на экране:
 
-Как ошибка проходит по слоям:
-1. **Data-слой** переводит технические исключения в `AppError`:
-   - для локального хранилища `SQLException` и `IOException` дают `Storage`;
-   - для сети `HttpException` даёт `Remote(code)`, `SerializationException` — `InvalidData`, `IOException` — `Network`.
-   - Потоки данных пробрасывают `AppException(error)`, разовые операции возвращают `AppResult`.
-   - `CancellationException` всегда пробрасывается дальше, не превращаясь в ошибку.
-2. **ViewModel** получает `StateFlow<UiState<T>>` через `flow.asUiState(isEmpty)`. Кнопка «Повторить» перезапускает поток через `RetryTrigger`.
-   Ошибки действий пользователя (например, запись настроек) хранятся в состоянии экрана и показываются один раз в Snackbar.
-3. **UI** рисует все четыре состояния общим `UiStateContent`. Тексты ошибок берутся из `AppError.messageRes()`.
-   «Повторить» показывается только для ошибок, которые повтор может исправить, — не для `NotFound` и `InvalidData`.
-4. **DataStore** не роняет приложение:
-   - повреждённый файл заменяется настройками по умолчанию (`ReplaceFileCorruptionHandler`);
-   - `IOException` при чтении тоже даёт значения по умолчанию;
-   - незнакомые сохранённые значения игнорируются.
+| Ошибка | Когда возникает |
+|---|---|
+| `UnsupportedLink` | ссылка не на колоду Moxfield |
+| `DeckNotAvailable` | колода закрыта или не существует |
+| `EmptyDeckList` | в списке нет ни одной распознанной карты |
+| `DeckNameRequired` | у колоды нет названия ни от пользователя, ни от источника |
+| `Network`, `Remote(code)`, `InvalidData` | сбои сети и внешнего сервиса |
+
+Ошибки действий (удаление, отметка активной колоды, заметки) показываются один раз в Snackbar.
 
 ### Навигация
 
-| Экран | Маршрут | Вкладка | Статус |
-|---|---|---|---|
-| Deck Library | `DeckLibraryRoute` (в графе `DecksGraph`) | Колоды | работает: список колод из Room, Empty/Error |
-| Deck Details | `DeckDetailsRoute(deckId)` | Колоды | работает: карты по разделам, матчапы, NotFound |
-| Matchup Editor | `MatchupEditorRoute(deckId, matchupId?)` | Колоды | заглушка; открывается из Deck Details |
-| Play Mode | `PlayModeRoute` | Игра | заглушка |
-| Card Pool | `CardPoolRoute` | Пул карт | заглушка |
-| Combos | `CombosRoute` | Комбо | заглушка |
-| Settings | `SettingsRoute` | Настройки | работает: тема, цвета обоев (DataStore) |
+| Экран | Маршрут | Статус |
+|---|---|---|
+| Deck Library | `DeckLibraryRoute` (граф `DecksGraph`) | поиск, фильтр по формату, меню колоды: открыть / сделать активной / обновить / удалить |
+| Import Deck | `ImportDeckRoute(deckId?)` | новая колода (`deckId = null`) или обновление существующей |
+| Deck Details | `DeckDetailsRoute(deckId)` | разделы с количеством, заметки, активная колода, ссылка на источник, обновление, удаление |
+| Card Details | `CardDetailsRoute(deckId, cardId)` | вхождения карты в колоду, издание и идентификаторы |
+| Matchup Editor | `MatchupEditorRoute(deckId, matchupId?)` | заглушка |
+| Play Mode / Card Pool / Combos | `PlayModeRoute` / `CardPoolRoute` / `CombosRoute` | заглушки |
+| Settings | `SettingsRoute` | тема, цвета обоев |
 
-Каждая фича объявляет свои `@Serializable`-маршруты и расширения `NavGraphBuilder` у себя в пакете, `ComboBreakerApp` только собирает их в `NavHost`.
-Matchup Editor вложен в граф вкладки «Колоды». Поэтому вкладка остаётся выбранной и её back stack сохраняется при переключении вкладок.
+## Схема базы данных (Room, версия 3)
 
-## Схема базы данных (Room, версия 1)
+Версия 3 добавила поля Moxfield:
+- `decks`: `source_author`, `source_external_updated_at`;
+- `cards`: `colors`, `mana_value`, `layout`;
+- `deck_cards`: `set_name`, `rarity`, `finish`.
+
+Это `@AutoMigration(2, 3)`, её проверяет `DatabaseMigrationTest.migrate2To3_keepsDataAndAddsMoxfieldColumns`.
+Новые значения `DeckFormat` и `DeckBoard` хранятся как TEXT и миграции не требуют. Ниже показана схема версии 2.
 
 ```mermaid
 erDiagram
@@ -210,27 +261,34 @@ erDiagram
         INTEGER id PK
         TEXT name
         TEXT format "DeckFormat"
-        TEXT description "nullable"
-        TEXT source_type "DeckSourceType"
+        TEXT description "nullable, от источника"
+        TEXT notes "nullable, заметки пользователя (v2)"
+        INTEGER is_active "0/1, не более одной активной (v2)"
+        TEXT source_type "TEXT / MOXFIELD / MANUAL"
         TEXT source_external_url "nullable"
-        TEXT source_external_id "nullable"
+        TEXT source_external_id "nullable, id колоды во внешнем сервисе"
         INTEGER source_last_synced_at "nullable, epoch ms"
-        INTEGER created_at "epoch ms"
-        INTEGER updated_at "epoch ms"
+        INTEGER created_at
+        INTEGER updated_at
     }
     cards {
         INTEGER id PK
         TEXT name "UNIQUE, COLLATE NOCASE"
+        TEXT oracle_id "nullable, Scryfall Oracle ID (v2)"
         TEXT mana_cost "nullable"
         TEXT type_line "nullable"
         TEXT oracle_text "nullable"
-        TEXT color_identity "WUBRG, например UG"
+        TEXT color_identity "WUBRG"
     }
     deck_cards {
         INTEGER deck_id PK,FK
         INTEGER card_id PK,FK
-        TEXT board PK "MAIN/SIDEBOARD/COMMANDER/MAYBEBOARD"
+        TEXT board PK "COMMANDER/COMPANION/MAIN/SIDEBOARD/MAYBEBOARD/TOKENS"
         INTEGER quantity
+        TEXT source_card_id "nullable, id карты в источнике (v2)"
+        TEXT printing_id "nullable, id издания (v2)"
+        TEXT set_code "nullable (v2)"
+        TEXT collector_number "nullable (v2)"
     }
     matchups {
         INTEGER id PK
@@ -249,32 +307,26 @@ erDiagram
     }
 ```
 
-- **Card** хранится один раз и используется во всех колодах и планах сайдборда. Имя уникально без учёта регистра, потому что списки колод ссылаются на карты по имени.
-- **DeckCard** — это связь колода × карта × раздел с количеством. Одна карта может одновременно лежать и в основной колоде, и в сайдборде.
-- **DeckSource** не вынесен в отдельную таблицу: у колоды ровно один источник, поэтому он встроен в `decks` колонками `source_*`.
-- **MatchupSideboardChange** — один шаг плана «убрать N копий / добавить N копий». В рамках матчапа пара (карта, действие) уникальна.
-- Удаление колоды каскадно удаляет её карты-связи, матчапы и планы сайдборда. Карту, которая используется где-либо, удалить нельзя (`RESTRICT`).
-- Enum'ы хранятся по имени, поэтому **переименование значения требует миграции**.
-- **AppSettings** лежит не в Room, а в DataStore (`app_settings.preferences_pb`): ключи `theme_mode`, `use_dynamic_color`.
-
-**Миграции.** `fallbackToDestructiveMigration` намеренно не включён: данные пользователя должны переживать обновления. Изменение схемы делается так:
-1. Поднять `version`.
-2. Room экспортирует новый JSON в `app/schemas` — его нужно закоммитить.
-3. Добавить `Migration` в `DatabaseMigrations.ALL` или `@AutoMigration`.
-4. Написать тест в `DatabaseMigrationTest` на `MigrationTestHelper`.
+- **Card** — одна строка на название карты. Устойчивый идентификатор `oracle_id` заполняется, если источник его передал, и никогда не перезаписывается.
+- **DeckCard** — колода × карта × раздел. Сюда же входят идентификаторы конкретной записи: id в источнике, id издания, код сета и номер.
+- Активная колода хранится флагом `is_active` и переключается одним `UPDATE`. Удалённая колода не может остаться активной.
+- Карты используются колодами совместно, поэтому при обновлении колоды строки `cards` не удаляются. Планы сайдборда в матчапах продолжают ссылаться на свои карты.
+- **Миграция 1→2** — `@AutoMigration`: только добавление колонок со значениями по умолчанию. Её проверяет `DatabaseMigrationTest.migrate1To2_keepsDataAndAddsDefaults`.
+  `fallbackToDestructiveMigration` не используется.
 
 ## Тесты
 
 | Где | Что проверяется |
 |---|---|
-| `test/core/ui/UiStateTest` | Loading/Success/Empty/Error, `RetryTrigger`, какие ошибки можно повторить |
-| `test/core/data/error/ErrorHandlingTest` | перевод исключений в `AppError`, проброс отмены |
-| `test/core/data/mapper/EntityMappersTest` | маппинг сущностей, цвета WUBRG |
-| `test/core/database/ComboBreakerDatabaseTest` (Robolectric) | реальная SQLite: каскады, RESTRICT, NOCASE-уникальность, агрегаты, репозитории |
-| `test/core/datastore/PreferencesSettingsDataSourceTest` | реальный файл DataStore: значения по умолчанию, запись, незнакомые значения |
-| `test/feature/**/…ViewModelTest` | состояния экранов, NotFound, повтор, ошибки действий (фейковые репозитории) |
-| `test/core/network/di/NetworkJsonTest` | толерантность `Json` к новым полям внешних API |
-| `androidTest/AppLaunchTest` (Hilt) | запуск, пустая библиотека, вкладки, плашки «В разработке», настройки |
-| `androidTest/core/database/DatabaseMigrationTest` | экспортированная схема v1 совпадает с сущностями; база для будущих тестов миграций |
+| `test/.../importer/text/DeckListTextParserTest` | форматы Arena/MTGO/Moxfield, все разделы, издания, `SB:`, нераспознанные строки |
+| `test/.../importer/moxfield/MoxfieldDeckImportSourceTest` (MockWebServer) | распознавание ссылок, запрос к Spellbook, маппинг `main`/`commanders`, предупреждения, ошибки 400/503, битый ответ |
+| `test/.../usecase/ImportDeckUseCaseTest` | нормализация, выбор источника, название, создание и обновление, ошибки хранилища |
+| `test/.../deck/DeckLibraryFilterTest` | поиск и фильтр |
+| `test/.../database/ComboBreakerDatabaseTest` (Robolectric, реальная SQLite) | сохранение всех разделов и идентификаторов, сводки, единственная активная колода, обновление без потери заметок, матчапов и непереданных разделов, каскады |
+| `test/feature/**/…ViewModelTest` | библиотека (фильтр, удаление с подтверждением, ошибки), импорт (создание, предупреждения, предзаполнение при обновлении), детали (заметки, удаление) |
+| прочие `test/core/**` | UiState, обработка ошибок, мапперы, DataStore, Json |
+| `androidTest/DeckImportFlowTest` (Hilt, in-memory БД) | сквозной офлайн-сценарий: импорт текста → колода → карта → активная → заметки → библиотека; предупреждения; поиск |
+| `androidTest/AppLaunchTest` | запуск, вкладки, заглушки, настройки |
+| `androidTest/core/database/DatabaseMigrationTest` | миграция 1→2 с данными, открытие актуальной схемой |
 
-Фейки репозиториев и тестовые данные лежат в `test/testutil`.
+Инструментальные тесты подменяют базу на in-memory (`androidTest/.../di/TestDatabaseModule`), поэтому данные на устройстве не затрагиваются.

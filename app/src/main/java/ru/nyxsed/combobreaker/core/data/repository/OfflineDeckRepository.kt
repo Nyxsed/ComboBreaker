@@ -1,22 +1,39 @@
 package ru.nyxsed.combobreaker.core.data.repository
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import ru.nyxsed.combobreaker.core.data.error.localCall
 import ru.nyxsed.combobreaker.core.data.error.mapLocalErrors
+import ru.nyxsed.combobreaker.core.data.mapper.toColorString
+import ru.nyxsed.combobreaker.core.data.mapper.toEmbedded
 import ru.nyxsed.combobreaker.core.data.mapper.toModel
-import ru.nyxsed.combobreaker.core.database.dao.DeckCardDao
-import ru.nyxsed.combobreaker.core.database.dao.DeckDao
+import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
+import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
+import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
+import java.time.Clock
 import javax.inject.Inject
 
 /** [DeckRepository] working only with the local Room database. */
 class OfflineDeckRepository @Inject constructor(
-    private val deckDao: DeckDao,
-    private val deckCardDao: DeckCardDao,
+    private val db: ComboBreakerDatabase,
+    private val clock: Clock,
 ) : DeckRepository {
+
+    private val deckDao = db.deckDao()
+    private val deckCardDao = db.deckCardDao()
+    private val cardDao = db.cardDao()
 
     override fun observeDeckSummaries(): Flow<List<DeckSummary>> =
         deckDao.observeDeckSummaries()
@@ -32,4 +49,97 @@ class OfflineDeckRepository @Inject constructor(
         deckCardDao.observeDeckCards(deckId)
             .map { rows -> rows.map { it.toModel() } }
             .mapLocalErrors()
+
+    override suspend fun createDeck(content: DeckContent): AppResult<Long> = localCall {
+        val name = content.name ?: throw AppException(AppError.DeckNameRequired)
+        db.withTransaction {
+            val now = clock.instant()
+            val deckId = deckDao.insert(
+                DeckEntity(
+                    name = name,
+                    format = content.format ?: DeckFormat.OTHER,
+                    description = content.description,
+                    source = content.source.toEmbedded(),
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+            insertCards(deckId, content.cards)
+            deckId
+        }
+    }
+
+    override suspend fun updateDeckContent(deckId: Long, content: DeckContent): AppResult<Unit> = localCall {
+        db.withTransaction {
+            val existing = deckDao.getDeck(deckId) ?: throw AppException(AppError.NotFound)
+            deckDao.update(
+                existing.copy(
+                    name = content.name ?: existing.name,
+                    format = content.format ?: existing.format,
+                    description = content.description,
+                    source = content.source.toEmbedded(),
+                    updatedAt = clock.instant(),
+                    // notes, isActive and createdAt are kept as they are.
+                ),
+            )
+            if (content.replacedBoards.isNotEmpty()) {
+                deckCardDao.deleteBoards(deckId, content.replacedBoards)
+            }
+            insertCards(deckId, content.cards.filter { it.board in content.replacedBoards })
+        }
+    }
+
+    override suspend fun deleteDeck(deckId: Long): AppResult<Unit> = localCall {
+        if (deckDao.delete(deckId) == 0) throw AppException(AppError.NotFound)
+    }
+
+    override suspend fun setActiveDeck(deckId: Long): AppResult<Unit> = localCall {
+        db.withTransaction {
+            deckDao.getDeck(deckId) ?: throw AppException(AppError.NotFound)
+            deckDao.setActive(deckId)
+        }
+    }
+
+    override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = localCall {
+        if (deckDao.updateNotes(deckId, notes?.takeIf { it.isNotBlank() }) == 0) {
+            throw AppException(AppError.NotFound)
+        }
+    }
+
+    /** Must be called inside a transaction. Cards are shared by name and created on demand. */
+    private suspend fun insertCards(deckId: Long, cards: List<ImportedDeckCard>) {
+        val entities = cards.map { imported ->
+            DeckCardEntity(
+                deckId = deckId,
+                cardId = resolveCardId(imported),
+                board = imported.board,
+                quantity = imported.quantity,
+                printing = imported.printing.toEmbedded(),
+            )
+        }
+        deckCardDao.upsert(entities)
+    }
+
+    private suspend fun resolveCardId(imported: ImportedDeckCard): Long {
+        val name = imported.cardName.trim()
+        val cardId = cardDao.getByName(name)?.id
+            ?: cardDao.insertOrIgnore(CardEntity(name = name)).takeIf { it > 0 }
+            ?: cardDao.getByName(name)?.id
+            ?: throw AppException(AppError.Storage)
+        imported.cardData?.let { data ->
+            // The latest source with real data wins; missing values keep what is stored.
+            cardDao.updateCardData(
+                cardId = cardId,
+                oracleId = data.oracleId,
+                manaCost = data.manaCost,
+                manaValue = data.manaValue,
+                typeLine = data.typeLine,
+                oracleText = data.oracleText,
+                colors = data.colors.takeIf { it.isNotEmpty() }?.toColorString(),
+                colorIdentity = data.colorIdentity.takeIf { it.isNotEmpty() }?.toColorString(),
+                layout = data.layout,
+            )
+        }
+        return cardId
+    }
 }

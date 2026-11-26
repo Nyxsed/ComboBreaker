@@ -3,10 +3,15 @@ package ru.nyxsed.combobreaker.core.ui
 import androidx.annotation.StringRes
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.model.CardFinish
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.ThemeMode
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** User-facing texts for domain values. */
 
@@ -17,6 +22,10 @@ fun AppError.messageRes(): Int = when (this) {
     AppError.NotFound -> R.string.error_not_found
     AppError.Storage -> R.string.error_storage
     AppError.InvalidData -> R.string.error_invalid_data
+    AppError.UnsupportedLink -> R.string.error_unsupported_link
+    AppError.DeckNotAvailable -> R.string.error_deck_not_available
+    AppError.EmptyDeckList -> R.string.error_empty_deck_list
+    AppError.DeckNameRequired -> R.string.error_deck_name_required
     AppError.Unknown -> R.string.error_unknown
 }
 
@@ -29,15 +38,44 @@ fun DeckFormat.labelRes(): Int = when (this) {
     DeckFormat.VINTAGE -> R.string.format_vintage
     DeckFormat.PAUPER -> R.string.format_pauper
     DeckFormat.COMMANDER -> R.string.format_commander
+    DeckFormat.PAUPER_COMMANDER -> R.string.format_pauper_commander
+    DeckFormat.DUEL_COMMANDER -> R.string.format_duel_commander
+    DeckFormat.OATHBREAKER -> R.string.format_oathbreaker
+    DeckFormat.PREDH -> R.string.format_predh
+    DeckFormat.BRAWL -> R.string.format_brawl
+    DeckFormat.STANDARD_BRAWL -> R.string.format_standard_brawl
+    DeckFormat.HISTORIC -> R.string.format_historic
+    DeckFormat.TIMELESS -> R.string.format_timeless
+    DeckFormat.ALCHEMY -> R.string.format_alchemy
+    DeckFormat.EXPLORER -> R.string.format_explorer
+    DeckFormat.GLADIATOR -> R.string.format_gladiator
+    DeckFormat.PREMODERN -> R.string.format_premodern
+    DeckFormat.OLD_SCHOOL -> R.string.format_old_school
+    DeckFormat.PENNY_DREADFUL -> R.string.format_penny_dreadful
     DeckFormat.OTHER -> R.string.format_other
 }
 
 @StringRes
 fun DeckBoard.labelRes(): Int = when (this) {
+    DeckBoard.COMMANDER -> R.string.board_commander
+    DeckBoard.COMPANION -> R.string.board_companion
+    DeckBoard.SIGNATURE_SPELLS -> R.string.board_signature_spells
     DeckBoard.MAIN -> R.string.board_main
     DeckBoard.SIDEBOARD -> R.string.board_sideboard
-    DeckBoard.COMMANDER -> R.string.board_commander
     DeckBoard.MAYBEBOARD -> R.string.board_maybeboard
+    DeckBoard.ATTRACTIONS -> R.string.board_attractions
+    DeckBoard.CONTRAPTIONS -> R.string.board_contraptions
+    DeckBoard.STICKERS -> R.string.board_stickers
+    DeckBoard.PLANES -> R.string.board_planes
+    DeckBoard.SCHEMES -> R.string.board_schemes
+    DeckBoard.TOKENS -> R.string.board_tokens
+}
+
+@StringRes
+fun CardFinish.labelRes(): Int = when (this) {
+    CardFinish.NONFOIL -> R.string.finish_nonfoil
+    CardFinish.FOIL -> R.string.finish_foil
+    CardFinish.ETCHED -> R.string.finish_etched
 }
 
 @StringRes
@@ -53,3 +91,9 @@ fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.LIGHT -> R.string.theme_light
     ThemeMode.DARK -> R.string.theme_dark
 }
+
+private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+/** Date in the device locale and time zone, e.g. "12 мая 2026 г.". */
+fun Instant.formatAsLocalDate(zone: ZoneId = ZoneId.systemDefault()): String =
+    dateFormatter.format(atZone(zone))

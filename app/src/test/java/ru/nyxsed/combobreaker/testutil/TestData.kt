@@ -7,21 +7,35 @@ import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.model.Matchup
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 
 /** Fixtures for tests only. */
 object TestData {
     val NOW: Instant = Instant.parse("2026-01-01T10:00:00Z")
+    val CLOCK: Clock = Clock.fixed(NOW, ZoneOffset.UTC)
 
-    fun deck(id: Long = 1, name: String = "Test deck $id") = Deck(
+    fun deck(
+        id: Long = 1,
+        name: String = "Test deck $id",
+        format: DeckFormat = DeckFormat.MODERN,
+        isActive: Boolean = false,
+    ) = Deck(
         id = id,
         name = name,
-        format = DeckFormat.MODERN,
+        format = format,
+        isActive = isActive,
         createdAt = NOW,
         updatedAt = NOW,
     )
 
-    fun summary(id: Long = 1, cards: Int = 60) = DeckSummary(deck(id), cards)
+    fun summary(
+        id: Long = 1,
+        name: String = "Test deck $id",
+        format: DeckFormat = DeckFormat.MODERN,
+        cards: Int = 60,
+    ) = DeckSummary(deck(id, name, format), deckCardCount = cards, sideboardCardCount = 0, commanderNames = emptyList())
 
     fun deckCard(cardId: Long, name: String, quantity: Int, board: DeckBoard) =
         DeckCard(Card(id = cardId, name = name), quantity, board)

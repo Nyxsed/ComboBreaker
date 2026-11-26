@@ -1,18 +1,27 @@
 package ru.nyxsed.combobreaker.core.model
 
 /**
- * A Magic: The Gathering card known to the app.
+ * A Magic: The Gathering card known to the app (one row per card name, i.e. printing-independent data).
  *
- * Cards are stored once and shared between decks and matchups. Only [name] is required:
- * text deck lists contain nothing but names, richer data can be filled in by later integrations.
+ * Only [name] is required: some sources (text lists) provide nothing but names. Sources with full
+ * card data (Moxfield) fill the rest; the latest import wins.
  */
 data class Card(
     val id: Long,
     val name: String,
+    /** Stable cross-printing identifier (Scryfall Oracle ID), if a source provided it. */
+    val oracleId: String? = null,
+    /** Mana cost in Scryfall notation, e.g. `{2}{G}{G}`. */
     val manaCost: String? = null,
+    /** Mana value (converted mana cost). */
+    val manaValue: Double? = null,
     val typeLine: String? = null,
+    /** Rules text; for multi-faced cards the texts of all faces. */
     val oracleText: String? = null,
+    val colors: Set<MtgColor> = emptySet(),
     val colorIdentity: Set<MtgColor> = emptySet(),
+    /** Scryfall layout, e.g. `normal`, `transform`, `modal_dfc`, `token`. */
+    val layout: String? = null,
 )
 
 /** The five colors of Magic. [symbol] is the standard single-letter mana symbol. */

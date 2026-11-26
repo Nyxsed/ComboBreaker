@@ -23,7 +23,6 @@ import ru.nyxsed.combobreaker.feature.cardpool.cardPoolScreen
 import ru.nyxsed.combobreaker.feature.combos.combosScreen
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
-import ru.nyxsed.combobreaker.feature.decks.navigation.navigateToDeckDetails
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
 import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToMatchupEditor
 import ru.nyxsed.combobreaker.feature.playmode.playModeScreen
@@ -58,9 +57,8 @@ fun ComboBreakerApp(
             modifier = Modifier.padding(innerPadding),
         ) {
             decksGraph(
-                onDeckClick = navController::navigateToDeckDetails,
+                navController = navController,
                 onOpenMatchup = navController::navigateToMatchupEditor,
-                onNavigateBack = navController::popBackStack,
                 nestedDestinations = {
                     matchupEditorScreen(onNavigateBack = navController::popBackStack)
                 },

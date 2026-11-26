@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Only for deck import by link (Commander Spellbook). Everything else works offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".ComboBreakerApplication"
         android:allowBackup="true"

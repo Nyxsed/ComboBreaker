@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -16,8 +17,9 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 /**
  * Local database with all user data.
  *
- * Schema changes: bump [version], let Room export the new schema to `app/schemas`, add a
- * migration to [DatabaseMigrations.ALL] (or an `@AutoMigration`) and cover it with a test.
+ * Schema changes: bump [version], let Room export the new schema to `app/schemas`, add an
+ * `@AutoMigration` (simple additions) or a manual migration to [DatabaseMigrations.ALL],
+ * and cover it with a test in `DatabaseMigrationTest`.
  * Destructive migration is deliberately not enabled — user data must survive app updates.
  */
 @Database(
@@ -28,8 +30,15 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupEntity::class,
         MatchupSideboardChangeEntity::class,
     ],
-    version = 1,
+    version = 3,
     exportSchema = true,
+    autoMigrations = [
+        // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
+        AutoMigration(from = 1, to = 2),
+        // v3: Moxfield data — deck author and remote update time, card colors/mana value/layout,
+        // printing set name, rarity and finish.
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 @TypeConverters(InstantConverter::class)
 abstract class ComboBreakerDatabase : RoomDatabase() {

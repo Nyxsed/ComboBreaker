@@ -4,6 +4,10 @@
     <!-- Common actions and statuses -->
     <string name="action_back">Назад</string>
     <string name="action_retry">Повторить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_more">Ещё</string>
     <string name="status_in_development">В разработке</string>
 
     <!-- Errors -->
@@ -13,6 +17,10 @@
     <string name="error_storage">Не удалось прочитать или сохранить данные на устройстве.</string>
     <string name="error_invalid_data">Данные имеют неожиданный формат.</string>
     <string name="error_unknown">Произошла непредвиденная ошибка.</string>
+    <string name="error_unsupported_link">Ссылка не поддерживается. Вставьте ссылку на колоду Moxfield вида https://moxfield.com/decks/….</string>
+    <string name="error_deck_not_available">Колода не найдена или не является публичной. Откройте к ней доступ на Moxfield или используйте импорт текстом.</string>
+    <string name="error_empty_deck_list">В списке не найдено ни одной карты. Проверьте формат: «4 Lightning Bolt».</string>
+    <string name="error_deck_name_required">Укажите название колоды.</string>
 
     <!-- Navigation -->
     <string name="nav_decks">Колоды</string>
@@ -29,18 +37,45 @@
     <string name="format_vintage">Vintage</string>
     <string name="format_pauper">Pauper</string>
     <string name="format_commander">Commander</string>
+    <string name="format_pauper_commander">Pauper Commander</string>
+    <string name="format_duel_commander">Duel Commander</string>
+    <string name="format_oathbreaker">Oathbreaker</string>
+    <string name="format_predh">PreDH</string>
+    <string name="format_brawl">Brawl</string>
+    <string name="format_standard_brawl">Standard Brawl</string>
+    <string name="format_historic">Historic</string>
+    <string name="format_timeless">Timeless</string>
+    <string name="format_alchemy">Alchemy</string>
+    <string name="format_explorer">Explorer</string>
+    <string name="format_gladiator">Gladiator</string>
+    <string name="format_premodern">Premodern</string>
+    <string name="format_old_school">Old School</string>
+    <string name="format_penny_dreadful">Penny Dreadful</string>
     <string name="format_other">Другой формат</string>
 
     <!-- Deck boards -->
+    <string name="board_commander">Командир</string>
+    <string name="board_companion">Компаньон</string>
     <string name="board_main">Основная колода</string>
     <string name="board_sideboard">Сайдборд</string>
-    <string name="board_commander">Командир</string>
-    <string name="board_maybeboard">Кандидаты</string>
+    <string name="board_maybeboard">Кандидаты (maybeboard)</string>
+    <string name="board_signature_spells">Фирменные заклинания</string>
+    <string name="board_attractions">Аттракционы</string>
+    <string name="board_contraptions">Механизмы (Contraptions)</string>
+    <string name="board_stickers">Стикеры</string>
+    <string name="board_planes">Планы (Planechase)</string>
+    <string name="board_schemes">Схемы (Archenemy)</string>
+    <string name="board_tokens">Токены</string>
+
+    <!-- Card finishes -->
+    <string name="finish_nonfoil">Обычная</string>
+    <string name="finish_foil">Фольга</string>
+    <string name="finish_etched">Etched-фольга</string>
 
     <!-- Deck sources -->
     <string name="source_manual">Создана вручную</string>
-    <string name="source_text">Импорт из текста</string>
-    <string name="source_moxfield">Импорт из Moxfield</string>
+    <string name="source_text">Текстовый список</string>
+    <string name="source_moxfield">Moxfield</string>
 
     <plurals name="cards_count">
         <item quantity="one">%d карта</item>
@@ -52,17 +87,83 @@
     <!-- feature/decks: library -->
     <string name="deck_library_title">Колоды</string>
     <string name="deck_library_empty_title">Колод пока нет</string>
-    <string name="deck_library_empty_message">Импорт и создание колод появятся на следующих этапах разработки. Колоды хранятся только на этом устройстве.</string>
+    <string name="deck_library_empty_message">Импортируйте колоду по ссылке Moxfield или из текстового списка. Колоды хранятся только на этом устройстве и доступны без интернета.</string>
+    <string name="deck_library_add">Добавить колоду</string>
+    <string name="deck_library_search">Поиск по названию</string>
+    <string name="deck_library_clear_search">Очистить поиск</string>
+    <string name="deck_library_all_formats">Все форматы</string>
+    <string name="deck_library_no_matches">Нет колод, подходящих под поиск и фильтр.</string>
+    <string name="deck_library_counts">%1$s · %2$s · сайдборд %3$d</string>
+    <string name="deck_library_commanders">Командир: %1$s</string>
+    <string name="deck_library_source_and_date">%1$s · обновлено %2$s</string>
+    <string name="deck_active">Активная</string>
+    <string name="deck_action_open">Открыть</string>
+    <string name="deck_action_make_active">Сделать активной</string>
+    <string name="deck_action_reimport">Обновить из источника</string>
+    <string name="deck_delete_title">Удалить колоду?</string>
+    <string name="deck_delete_message">Колода «%1$s» будет удалена вместе с матчапами и заметками. Это действие нельзя отменить.</string>
+
+    <!-- feature/decks: import -->
+    <string name="import_title_new">Добавить колоду</string>
+    <string name="import_title_update">Обновить колоду</string>
+    <string name="import_mode_link">Ссылка</string>
+    <string name="import_mode_text">Текст</string>
+    <string name="import_link_label">Ссылка на публичную колоду Moxfield</string>
+    <string name="import_link_info">Название, формат, все разделы (командир, компаньон, основная колода, сайдборд, maybeboard, токены и др.), издания и данные карт берутся из Moxfield. Колода должна быть публичной или доступной по ссылке. Пароль Moxfield не нужен.
+
+Модель данных Moxfield не является официально документированным публичным API: если Moxfield откажет в запросе, будет использован Commander Spellbook — он передаёт только командира и основную колоду.</string>
+    <string name="import_text_label">Список карт</string>
+    <string name="import_text_hint">Commander\n1 Atraxa, Praetors\' Voice\n\nDeck\n4 Lightning Bolt\n1 Sol Ring (CMM) 400\n\nSideboard\n2 Pyroblast</string>
+    <string name="import_text_info">Поддерживаются экспорты MTG Arena, MTGO, Moxfield и Archidekt: строки «4 Название» или «4x Название (SET) 123», разделы Commander, Companion, Deck, Sideboard, Maybeboard, Tokens, префикс «SB:». Работает без интернета.</string>
+    <string name="import_name_label">Название колоды</string>
+    <string name="import_name_supporting">Можно оставить пустым, если название есть в тексте (Arena: «Name …»)</string>
+    <string name="import_format_label">Формат</string>
+    <string name="import_submit_new">Импортировать</string>
+    <string name="import_submit_update">Обновить</string>
+    <string name="import_update_info">Заметки, матчапы и отметка активной колоды сохранятся. Будут заменены только разделы, которые передаёт источник.</string>
+    <string name="import_done_title">Колода сохранена</string>
+    <string name="import_done_open">Открыть колоду</string>
+    <string name="import_warning_unrecognized">Пропущены нераспознанные строки (%1$d): %2$s</string>
+    <string name="import_warning_sections">Источник не передаёт разделы: %1$s. Уже сохранённые карты этих разделов не изменяются; добавить их можно импортом текстом.</string>
+    <string name="import_warning_fallback">Moxfield отклонил запрос, поэтому колода получена через Commander Spellbook с неполными данными: без названия, формата, изданий и данных карт.</string>
+    <string name="import_warning_unsupported_sections">Пропущены разделы, которые приложение пока не поддерживает: %1$s.</string>
+    <string name="import_warning_companion">Компаньон, если он есть, передаётся источником в составе основной колоды.</string>
 
     <!-- feature/decks: details -->
     <string name="deck_details_title">Колода</string>
     <string name="deck_details_format_and_source">%1$s · %2$s</string>
+    <string name="deck_details_updated">Обновлено %1$s</string>
+    <string name="deck_details_author">Автор: %1$s</string>
+    <string name="deck_details_open_source">Открыть в источнике</string>
     <string name="deck_details_section_with_count">%1$s · %2$d</string>
     <string name="deck_details_no_cards">В колоде пока нет карт.</string>
     <string name="deck_details_card_line">%1$d × %2$s</string>
+    <string name="deck_details_notes">Заметки</string>
+    <string name="deck_details_no_notes">Заметок нет. Они сохраняются при обновлении колоды.</string>
+    <string name="deck_details_edit_notes">Изменить заметки</string>
     <string name="deck_details_matchups">Матчапы</string>
     <string name="deck_details_no_matchups">Матчапов пока нет.</string>
     <string name="deck_details_add_matchup">Добавить матчап</string>
+    <string name="printing_set_and_number">%1$s #%2$s</string>
+
+    <!-- feature/decks: card details -->
+    <string name="card_details_title">Карта</string>
+    <string name="card_details_in_deck">В колоде</string>
+    <string name="card_details_quantity">%1$s: %2$d</string>
+    <string name="card_details_data">Данные карты</string>
+    <string name="card_details_no_data">Источник импорта передал только название карты. Данные карты появятся после импорта колоды из Moxfield, где она есть.</string>
+    <string name="card_details_mana_cost">Мана-стоимость</string>
+    <string name="card_details_mana_value">Мана-ценность</string>
+    <string name="card_details_colors">Цвета</string>
+    <string name="card_details_color_identity">Цветовая идентичность</string>
+    <string name="card_details_printings">Издание и отделка</string>
+    <string name="card_details_type">Тип</string>
+    <string name="card_details_text">Текст</string>
+    <string name="card_details_identifiers">Идентификаторы</string>
+    <string name="card_details_no_identifiers">Источник не передал идентификаторы карты.</string>
+    <string name="card_details_oracle_id">Oracle ID</string>
+    <string name="card_details_source_card_id">ID карты в источнике</string>
+    <string name="card_details_printing_id">ID издания</string>
 
     <!-- feature/matchups -->
     <string name="matchup_editor_title_new">Новый матчап</string>

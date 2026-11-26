@@ -27,7 +27,12 @@ sealed interface UiState<out T> {
 
 /** Whether repeating the same operation may succeed. */
 val AppError.isRetryable: Boolean
-    get() = this != AppError.NotFound && this != AppError.InvalidData
+    get() = when (this) {
+        AppError.Network, is AppError.Remote, AppError.Storage, AppError.Unknown -> true
+        AppError.NotFound, AppError.InvalidData, AppError.UnsupportedLink,
+        AppError.DeckNotAvailable, AppError.EmptyDeckList, AppError.DeckNameRequired,
+        -> false
+    }
 
 /**
  * Converts a data stream into [UiState]: `Loading` first, then `Success`/`Empty` for each value,
