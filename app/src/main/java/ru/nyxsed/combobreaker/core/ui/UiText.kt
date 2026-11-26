@@ -26,6 +26,8 @@ fun AppError.messageRes(): Int = when (this) {
     AppError.DeckNotAvailable -> R.string.error_deck_not_available
     AppError.EmptyDeckList -> R.string.error_empty_deck_list
     AppError.DeckNameRequired -> R.string.error_deck_name_required
+    AppError.OpponentNameRequired -> R.string.error_opponent_name_required
+    AppError.InvalidSideboardPlan -> R.string.error_invalid_sideboard_plan
     AppError.Unknown -> R.string.error_unknown
 }
 

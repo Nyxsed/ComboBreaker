@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import java.time.Instant
 
 @Entity(
@@ -26,6 +27,8 @@ data class MatchupEntity(
     val deckId: Long,
     @ColumnInfo(name = "opponent_name")
     val opponentName: String,
+    @ColumnInfo(defaultValue = "OTHER")
+    val format: DeckFormat,
     val notes: String? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: Instant,

@@ -15,11 +15,13 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
 import ru.nyxsed.combobreaker.core.domain.integration.ImportWarning
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.feature.decks.navigation.ImportDeckRoute
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
@@ -31,7 +33,11 @@ class ImportDeckViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeDeckRepository()
-    private val useCase = ImportDeckUseCase(setOf(TextDeckImportSource(TestData.CLOCK)), repository)
+    private val useCase = ImportDeckUseCase(
+        setOf(TextDeckImportSource(TestData.CLOCK)),
+        repository,
+        ObserveMatchupOverviewsUseCase(repository, FakeMatchupRepository()),
+    )
 
     private fun createViewModel(deckId: Long? = null) =
         ImportDeckViewModel(SavedStateHandle(route = ImportDeckRoute(deckId)), useCase, repository)

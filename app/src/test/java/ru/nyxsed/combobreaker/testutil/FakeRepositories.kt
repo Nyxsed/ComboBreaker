@@ -11,14 +11,14 @@ import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
 import ru.nyxsed.combobreaker.core.model.AppSettings
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckSummary
-import ru.nyxsed.combobreaker.core.model.Matchup
-import ru.nyxsed.combobreaker.core.model.MatchupSideboardChange
+import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.ThemeMode
 
 /** In-memory test doubles of domain repositories. Set [failure] to make the next collection fail. */
@@ -75,16 +75,45 @@ class FakeDeckRepository : DeckRepository {
 }
 
 class FakeMatchupRepository : MatchupRepository {
-    val matchups = MutableStateFlow<List<Matchup>>(emptyList())
+    val plans = MutableStateFlow<List<MatchupPlan>>(emptyList())
+    var writeFailure: AppError? = null
 
-    override fun observeMatchups(deckId: Long): Flow<List<Matchup>> =
-        matchups.map { list -> list.filter { it.deckId == deckId } }
+    val created = mutableListOf<MatchupContent>()
+    val updated = mutableListOf<Pair<Long, MatchupContent>>()
+    val copied = mutableListOf<Pair<Long, String>>()
+    val deleted = mutableListOf<Long>()
+    var nextId = 500L
 
-    override fun observeMatchup(matchupId: Long): Flow<Matchup?> =
-        matchups.map { list -> list.firstOrNull { it.id == matchupId } }
+    override fun observeDeckMatchups(deckId: Long): Flow<List<MatchupPlan>> =
+        plans.map { list -> list.filter { it.matchup.deckId == deckId } }
 
-    override fun observeSideboardChanges(matchupId: Long): Flow<List<MatchupSideboardChange>> =
-        MutableStateFlow(emptyList())
+    override suspend fun getMatchup(matchupId: Long): AppResult<MatchupPlan> =
+        plans.value.firstOrNull { it.matchup.id == matchupId }?.let { AppResult.Success(it) }
+            ?: AppResult.Failure(AppError.NotFound)
+
+    override suspend fun createMatchup(content: MatchupContent): AppResult<Long> = write {
+        created += content
+        nextId++
+    }
+
+    override suspend fun updateMatchup(matchupId: Long, content: MatchupContent): AppResult<Unit> = write {
+        updated += matchupId to content
+    }
+
+    override suspend fun copyMatchup(matchupId: Long, newOpponentName: String): AppResult<Long> = write {
+        copied += matchupId to newOpponentName
+        nextId++
+    }
+
+    override suspend fun deleteMatchup(matchupId: Long): AppResult<Unit> = write {
+        deleted += matchupId
+        plans.update { list -> list.filterNot { it.matchup.id == matchupId } }
+    }
+
+    private fun <T> write(block: () -> T): AppResult<T> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        return AppResult.Success(block())
+    }
 }
 
 class FakeSettingsRepository : SettingsRepository {

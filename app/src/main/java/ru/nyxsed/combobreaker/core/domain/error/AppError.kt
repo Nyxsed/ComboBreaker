@@ -32,6 +32,12 @@ sealed interface AppError {
     /** Neither the user nor the source gave the deck a name. */
     data object DeckNameRequired : AppError
 
+    /** A matchup has no opponent name. */
+    data object OpponentNameRequired : AppError
+
+    /** A sideboard plan does not fit the current deck. */
+    data object InvalidSideboardPlan : AppError
+
     data object Unknown : AppError
 }
 

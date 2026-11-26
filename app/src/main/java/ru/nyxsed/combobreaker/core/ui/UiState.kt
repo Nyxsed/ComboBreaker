@@ -31,6 +31,7 @@ val AppError.isRetryable: Boolean
         AppError.Network, is AppError.Remote, AppError.Storage, AppError.Unknown -> true
         AppError.NotFound, AppError.InvalidData, AppError.UnsupportedLink,
         AppError.DeckNotAvailable, AppError.EmptyDeckList, AppError.DeckNameRequired,
+        AppError.OpponentNameRequired, AppError.InvalidSideboardPlan,
         -> false
     }
 

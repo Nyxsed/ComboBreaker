@@ -1,26 +1,495 @@
 package ru.nyxsed.combobreaker.feature.matchups.editor
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
-import ru.nyxsed.combobreaker.core.designsystem.component.FeatureStub
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
+import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardValidation
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.core.ui.DeckFormatDropdown
+import ru.nyxsed.combobreaker.core.ui.UiState
+import ru.nyxsed.combobreaker.core.ui.UiStateContent
+import ru.nyxsed.combobreaker.core.ui.messageRes
 
-/** Placeholder: the matchup editor is implemented in a later stage. */
+object MatchupEditorTestTags {
+    const val LIST = "matchup_editor_list"
+    const val NAME = "matchup_editor_name"
+    const val NOTES = "matchup_editor_notes"
+    const val SAVE = "matchup_editor_save"
+    const val MENU = "matchup_editor_menu"
+    const val BALANCE_WARNING = "matchup_editor_balance_warning"
+    fun action(action: SideboardAction) = "matchup_editor_action_$action"
+    fun increment(action: SideboardAction, cardName: String) = "matchup_editor_plus_${action}_$cardName"
+    fun decrement(action: SideboardAction, cardName: String) = "matchup_editor_minus_${action}_$cardName"
+    fun quantity(action: SideboardAction, cardName: String) = "matchup_editor_quantity_${action}_$cardName"
+}
+
+data class MatchupEditorActions(
+    val onBack: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onOpponentNameChange: (String) -> Unit = {},
+    val onFormatChange: (DeckFormat) -> Unit = {},
+    val onNotesChange: (String) -> Unit = {},
+    val onActionSelected: (SideboardAction) -> Unit = {},
+    val onIncrement: (SideboardRow) -> Unit = {},
+    val onDecrement: (SideboardRow) -> Unit = {},
+    val onFitToDeck: () -> Unit = {},
+    val onSave: () -> Unit = {},
+    val onCopy: () -> Unit = {},
+    val onDeleteRequest: () -> Unit = {},
+    val onDeleteConfirm: () -> Unit = {},
+    val onDeleteDismiss: () -> Unit = {},
+    val onDiscardConfirm: () -> Unit = {},
+    val onDiscardDismiss: () -> Unit = {},
+    val onErrorShown: () -> Unit = {},
+)
+
 @Composable
 fun MatchupEditorScreen(
-    isNewMatchup: Boolean,
-    onNavigateBack: () -> Unit,
+    onClose: () -> Unit,
+    onOpenCopy: (deckId: Long, matchupId: Long) -> Unit,
+    viewModel: MatchupEditorViewModel = hiltViewModel(),
 ) {
-    val title = stringResource(
-        if (isNewMatchup) R.string.matchup_editor_title_new else R.string.matchup_editor_title_edit,
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val resources = LocalResources.current
+    LaunchedEffect(state.isFinished) {
+        if (state.isFinished) onClose()
+    }
+    LaunchedEffect(state.copiedMatchupId) {
+        state.copiedMatchupId?.let { onOpenCopy(viewModel.deckId, it) }
+    }
+    // The system back button must not silently drop unsaved changes.
+    val isDirty = (state.content as? UiState.Success)?.data?.isDirty == true
+    BackHandler(enabled = isDirty, onBack = viewModel::onBack)
+
+    MatchupEditorContent(
+        state = state,
+        actions = MatchupEditorActions(
+            onBack = viewModel::onBack,
+            onRetry = viewModel::onRetry,
+            onOpponentNameChange = viewModel::onOpponentNameChange,
+            onFormatChange = viewModel::onFormatChange,
+            onNotesChange = viewModel::onNotesChange,
+            onActionSelected = viewModel::onActionSelected,
+            onIncrement = viewModel::onIncrement,
+            onDecrement = viewModel::onDecrement,
+            onFitToDeck = viewModel::onFitToDeck,
+            onSave = viewModel::onSave,
+            onCopy = {
+                val name = (state.content as? UiState.Success)?.data?.draft?.opponentName.orEmpty()
+                viewModel.onCopy(resources.getString(R.string.matchups_copy_name, name))
+            },
+            onDeleteRequest = viewModel::onDeleteRequest,
+            onDeleteConfirm = viewModel::onDeleteConfirm,
+            onDeleteDismiss = viewModel::onDeleteDismiss,
+            onDiscardConfirm = viewModel::onDiscardConfirm,
+            onDiscardDismiss = viewModel::onDiscardDismiss,
+            onErrorShown = viewModel::onErrorShown,
+        ),
     )
-    ScreenScaffold(title = title, onNavigateBack = onNavigateBack) { padding ->
-        FeatureStub(
-            description = stringResource(R.string.matchup_editor_stub),
-            modifier = Modifier.padding(padding),
+}
+
+@Composable
+fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActions) {
+    val content = (state.content as? UiState.Success)?.data
+    val snackbarHostState = remember { SnackbarHostState() }
+    val errorMessage = state.error?.let { stringResource(it.messageRes()) }
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            snackbarHostState.showSnackbar(errorMessage)
+            actions.onErrorShown()
+        }
+    }
+
+    ScreenScaffold(
+        title = stringResource(
+            if (content?.isNew != false) R.string.matchup_editor_title_new else R.string.matchup_editor_title_edit,
+        ),
+        onNavigateBack = actions.onBack,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        actions = { if (content != null && !content.isNew) EditorMenu(content, actions) },
+        bottomBar = { if (content != null) SaveBar(content, state.isSaving, actions) },
+    ) { padding ->
+        val modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+        UiStateContent(state = state.content, modifier = modifier, onRetry = actions.onRetry) { editor ->
+            LazyColumn(
+                modifier = modifier
+                    .imePadding()
+                    .testTag(MatchupEditorTestTags.LIST),
+            ) {
+                detailsFields(editor, state.error, actions)
+                sideboardPlan(editor, state.selectedAction, actions)
+            }
+        }
+    }
+
+    EditorDialogs(state, content, actions)
+}
+
+private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?, actions: MatchupEditorActions) {
+    item(key = "name") {
+        OutlinedTextField(
+            value = editor.draft.opponentName,
+            onValueChange = actions.onOpponentNameChange,
+            label = { Text(stringResource(R.string.matchup_editor_opponent)) },
+            singleLine = true,
+            isError = error == AppError.OpponentNameRequired,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                .testTag(MatchupEditorTestTags.NAME),
+        )
+    }
+    item(key = "format") {
+        DeckFormatDropdown(
+            format = editor.draft.format,
+            onFormatChange = actions.onFormatChange,
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+        )
+    }
+    item(key = "notes") {
+        OutlinedTextField(
+            value = editor.draft.notes,
+            onValueChange = actions.onNotesChange,
+            label = { Text(stringResource(R.string.matchup_editor_notes)) },
+            placeholder = { Text(stringResource(R.string.matchup_editor_notes_hint)) },
+            minLines = 4,
+            maxLines = 12,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                .testTag(MatchupEditorTestTags.NOTES),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun LazyListScope.sideboardPlan(
+    editor: EditorContent,
+    selected: SideboardAction,
+    actions: MatchupEditorActions,
+) {
+    if (!editor.validation.isValid) {
+        item(key = "issues") { IssuesBanner(editor.validation, actions.onFitToDeck) }
+    }
+    item(key = "selector") {
+        SingleChoiceSegmentedButtonRow(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m, vertical = Spacing.s),
+        ) {
+            SideboardAction.entries.forEachIndexed { index, action ->
+                val total = if (action == SideboardAction.IN) editor.validation.totalIn else editor.validation.totalOut
+                SegmentedButton(
+                    selected = action == selected,
+                    onClick = { actions.onActionSelected(action) },
+                    shape = SegmentedButtonDefaults.itemShape(index, SideboardAction.entries.size),
+                    modifier = Modifier.testTag(MatchupEditorTestTags.action(action)),
+                ) {
+                    Text(
+                        stringResource(
+                            if (action == SideboardAction.IN) R.string.matchup_editor_in else R.string.matchup_editor_out,
+                            total,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+    item(key = "list_title") {
+        Text(
+            stringResource(
+                if (selected == SideboardAction.IN) R.string.matchup_editor_in_title else R.string.matchup_editor_out_title,
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = Spacing.m),
+        )
+    }
+    val rows = editor.rows(selected)
+    if (rows.isEmpty()) {
+        item(key = "no_cards") {
+            Text(
+                stringResource(
+                    if (selected == SideboardAction.IN) {
+                        R.string.matchup_editor_no_sideboard
+                    } else {
+                        R.string.matchup_editor_no_mainboard
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(Spacing.m),
+            )
+        }
+    }
+    items(rows, key = { "${it.action}_${it.cardId}" }) { row ->
+        SideboardRowItem(row, actions)
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
+    val issueText = row.issue?.let { issueText(it) }
+    ListItem(
+        colors = ListItemDefaults.colors(
+            containerColor = if (row.quantity > 0) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+        ),
+        headlineContent = { Text(row.name) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.matchup_editor_available, row.available))
+                if (issueText != null) Text(issueText, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val removeDescription = stringResource(R.string.matchup_editor_remove_copy, row.name)
+                FilledTonalIconButton(
+                    onClick = { actions.onDecrement(row) },
+                    enabled = row.canDecrement,
+                    modifier = Modifier
+                        .testTag(MatchupEditorTestTags.decrement(row.action, row.name))
+                        .semantics { contentDescription = removeDescription },
+                ) {
+                    // The core icon set has no "minus" icon.
+                    Text("−", style = MaterialTheme.typography.titleLarge)
+                }
+                Text(
+                    row.quantity.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .width(36.dp)
+                        .testTag(MatchupEditorTestTags.quantity(row.action, row.name)),
+                )
+                FilledTonalIconButton(
+                    onClick = { actions.onIncrement(row) },
+                    enabled = row.canIncrement,
+                    modifier = Modifier.testTag(MatchupEditorTestTags.increment(row.action, row.name)),
+                ) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.matchup_editor_add_copy, row.name),
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun issueText(issue: SideboardIssue): String = when (issue) {
+    is SideboardIssue.NotInSection -> stringResource(
+        if (issue.action == SideboardAction.IN) {
+            R.string.matchup_issue_not_in_sideboard
+        } else {
+            R.string.matchup_issue_not_in_mainboard
+        },
+    )
+    is SideboardIssue.TooManyCopies ->
+        stringResource(R.string.matchup_issue_too_many, issue.requested, issue.available)
+    is SideboardIssue.NonPositiveQuantity -> stringResource(R.string.matchup_issue_quantity)
+}
+
+@Composable
+private fun IssuesBanner(validation: SideboardValidation, onFitToDeck: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.m, vertical = Spacing.s),
+    ) {
+        Column(Modifier.padding(Spacing.m)) {
+            val inIssues = validation.issues.count { it.action == SideboardAction.IN }
+            Text(stringResource(R.string.matchup_editor_issues, inIssues, validation.issues.size - inIssues))
+            TextButton(onClick = onFitToDeck) { Text(stringResource(R.string.matchup_editor_fit_to_deck)) }
+        }
+    }
+}
+
+/** Always visible: the IN/OUT balance and the save button. */
+@Composable
+private fun SaveBar(editor: EditorContent, isSaving: Boolean, actions: MatchupEditorActions) {
+    Surface(tonalElevation = 3.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m, vertical = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            if (editor.validation.isUnbalanced) {
+                Text(
+                    stringResource(
+                        R.string.matchup_editor_unbalanced,
+                        editor.validation.totalIn,
+                        editor.validation.totalOut,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.testTag(MatchupEditorTestTags.BALANCE_WARNING),
+                )
+            }
+            Button(
+                onClick = actions.onSave,
+                enabled = editor.canSave && !isSaving,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(MatchupEditorTestTags.SAVE),
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorMenu(editor: EditorContent, actions: MatchupEditorActions) {
+    var expanded by remember { mutableStateOf(false) }
+    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(MatchupEditorTestTags.MENU)) {
+        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+    }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(
+                        if (editor.isDirty) R.string.matchup_editor_copy_needs_save else R.string.action_copy,
+                    ),
+                )
+            },
+            enabled = !editor.isDirty,
+            onClick = { expanded = false; actions.onCopy() },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_delete)) },
+            onClick = { expanded = false; actions.onDeleteRequest() },
+        )
+    }
+}
+
+@Composable
+private fun EditorDialogs(state: MatchupEditorUiState, editor: EditorContent?, actions: MatchupEditorActions) {
+    if (state.isConfirmingDiscard) {
+        AlertDialog(
+            onDismissRequest = actions.onDiscardDismiss,
+            title = { Text(stringResource(R.string.matchup_editor_discard_title)) },
+            text = { Text(stringResource(R.string.matchup_editor_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = actions.onDiscardConfirm) {
+                    Text(stringResource(R.string.matchup_editor_discard_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onDiscardDismiss) {
+                    Text(stringResource(R.string.matchup_editor_keep_editing))
+                }
+            },
+        )
+    }
+    if (state.isConfirmingDelete && editor != null) {
+        AlertDialog(
+            onDismissRequest = actions.onDeleteDismiss,
+            title = { Text(stringResource(R.string.matchup_delete_title)) },
+            text = { Text(stringResource(R.string.matchup_delete_message, editor.draft.opponentName)) },
+            confirmButton = {
+                TextButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MatchupEditorPreview() {
+    val rows = listOf(SideboardRow(1, "Pyroblast", SideboardAction.IN, quantity = 2, available = 3))
+    ComboBreakerTheme {
+        MatchupEditorContent(
+            state = MatchupEditorUiState(
+                content = UiState.Success(
+                    EditorContent(
+                        isNew = true,
+                        draft = MatchupDraft("Blue Tron", DeckFormat.PAUPER, "", emptyList()),
+                        rowsIn = rows,
+                        rowsOut = emptyList(),
+                        validation = SideboardValidation(emptyList(), totalIn = 2, totalOut = 0),
+                        isDirty = true,
+                    ),
+                ),
+            ),
+            actions = MatchupEditorActions(),
         )
     }
 }

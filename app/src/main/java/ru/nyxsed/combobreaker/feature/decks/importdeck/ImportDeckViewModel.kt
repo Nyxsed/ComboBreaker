@@ -45,7 +45,14 @@ data class ImportDeckUiState(
     val canSubmit: Boolean get() = !isImporting && !isLoadingDeck && loadError == null && input.isNotBlank()
 }
 
-data class ImportResult(val deckId: Long, val warnings: List<ImportWarning>)
+data class ImportResult(
+    val deckId: Long,
+    val warnings: List<ImportWarning>,
+    val matchupsNeedingReview: List<String> = emptyList(),
+) {
+    /** The user should read something before moving on. */
+    val needsAttention: Boolean get() = warnings.isNotEmpty() || matchupsNeedingReview.isNotEmpty()
+}
 
 @HiltViewModel
 class ImportDeckViewModel @Inject constructor(
@@ -94,7 +101,11 @@ class ImportDeckViewModel @Inject constructor(
                 when (result) {
                     is AppResult.Success -> it.copy(
                         isImporting = false,
-                        result = ImportResult(result.data.deckId, result.data.warnings),
+                        result = ImportResult(
+                            result.data.deckId,
+                            result.data.warnings,
+                            result.data.matchupsNeedingReview,
+                        ),
                     )
                     is AppResult.Failure -> it.copy(isImporting = false, error = result.error)
                 }

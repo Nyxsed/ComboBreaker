@@ -10,6 +10,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
+import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.decks.navigation.DeckDetailsRoute
@@ -32,6 +34,7 @@ class DeckDetailsViewModelTest {
         savedStateHandle = SavedStateHandle(route = DeckDetailsRoute(deckId)),
         deckRepository = deckRepository,
         matchupRepository = matchupRepository,
+        observeMatchupOverviews = ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
     )
 
     @Test
@@ -52,7 +55,7 @@ class DeckDetailsViewModelTest {
                 TestData.deckCard(3, "Main card B", 3, DeckBoard.MAIN),
             ),
         )
-        matchupRepository.matchups.value = listOf(TestData.matchup(id = 5, deckId = 1), TestData.matchup(id = 6, deckId = 2))
+        matchupRepository.plans.value = listOf(TestData.plan(id = 5, deckId = 1), TestData.plan(id = 6, deckId = 2))
 
         createViewModel(deckId = 1).uiState.test {
             val details = (awaitItem().content as UiState.Success).data
@@ -90,6 +93,51 @@ class DeckDetailsViewModelTest {
             val settled = expectMostRecentItem()
             assertEquals(null, settled.notesDraft)
             assertEquals("new plan", (settled.content as UiState.Success).data.deck.notes)
+        }
+    }
+
+    @Test
+    fun `matchups are searched by opponent name and flagged against the current deck`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1))
+        deckRepository.cards.value = mapOf(1L to listOf(TestData.deckCard(1, "Pyroblast", 2, DeckBoard.SIDEBOARD)))
+        matchupRepository.plans.value = listOf(
+            TestData.plan(5, opponent = "Blue Tron", notes = "keep up Pyroblast",
+                changes = listOf(TestData.change(1, "Pyroblast", SideboardAction.IN, 2))),
+            TestData.plan(6, opponent = "Elves",
+                changes = listOf(TestData.change(1, "Pyroblast", SideboardAction.IN, 3))),
+        )
+        val viewModel = createViewModel(deckId = 1)
+
+        viewModel.uiState.test {
+            val initial = awaitItem()
+            assertEquals(listOf(5L, 6L), initial.visibleMatchups.map { it.id })
+            assertEquals(listOf(false, true), initial.visibleMatchups.map { it.needsReview })
+            assertEquals(listOf(true, false), initial.visibleMatchups.map { it.hasNotes })
+            assertEquals(2, initial.visibleMatchups.first().validation.totalIn)
+
+            viewModel.onMatchupQueryChange("tron")
+            assertEquals(listOf(5L), awaitItem().visibleMatchups.map { it.id })
+        }
+    }
+
+    @Test
+    fun `matchup copy and confirmed delete`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1))
+        matchupRepository.plans.value = listOf(TestData.plan(5, opponent = "Tron"))
+        val viewModel = createViewModel(deckId = 1)
+
+        viewModel.uiState.test {
+            val overview = awaitItem().visibleMatchups.single()
+
+            viewModel.onCopyMatchup(overview, "Tron (copy)")
+            assertEquals(listOf(5L to "Tron (copy)"), matchupRepository.copied)
+
+            viewModel.onDeleteMatchupRequest(overview)
+            assertEquals(overview, expectMostRecentItem().matchupPendingDeletion)
+            assertEquals(emptyList<Long>(), matchupRepository.deleted)
+            viewModel.onDeleteMatchupConfirm()
+            assertEquals(listOf(5L), matchupRepository.deleted)
+            assertEquals(emptyList<Long>(), expectMostRecentItem().visibleMatchups.map { it.id })
         }
     }
 

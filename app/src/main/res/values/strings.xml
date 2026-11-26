@@ -7,6 +7,10 @@
     <string name="action_cancel">Отмена</string>
     <string name="action_save">Сохранить</string>
     <string name="action_delete">Удалить</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_copy">Копировать</string>
+    <string name="action_clear">Очистить</string>
+    <string name="field_format">Формат</string>
     <string name="action_more">Ещё</string>
     <string name="status_in_development">В разработке</string>
 
@@ -21,6 +25,8 @@
     <string name="error_deck_not_available">Колода не найдена или не является публичной. Откройте к ней доступ на Moxfield или используйте импорт текстом.</string>
     <string name="error_empty_deck_list">В списке не найдено ни одной карты. Проверьте формат: «4 Lightning Bolt».</string>
     <string name="error_deck_name_required">Укажите название колоды.</string>
+    <string name="error_opponent_name_required">Укажите название колоды или архетипа соперника.</string>
+    <string name="error_invalid_sideboard_plan">План сайдборда не соответствует составу колоды. Исправьте отмеченные карты.</string>
 
     <!-- Navigation -->
     <string name="nav_decks">Колоды</string>
@@ -117,7 +123,6 @@
     <string name="import_text_info">Поддерживаются экспорты MTG Arena, MTGO, Moxfield и Archidekt: строки «4 Название» или «4x Название (SET) 123», разделы Commander, Companion, Deck, Sideboard, Maybeboard, Tokens, префикс «SB:». Работает без интернета.</string>
     <string name="import_name_label">Название колоды</string>
     <string name="import_name_supporting">Можно оставить пустым, если название есть в тексте (Arena: «Name …»)</string>
-    <string name="import_format_label">Формат</string>
     <string name="import_submit_new">Импортировать</string>
     <string name="import_submit_update">Обновить</string>
     <string name="import_update_info">Заметки, матчапы и отметка активной колоды сохранятся. Будут заменены только разделы, которые передаёт источник.</string>
@@ -141,9 +146,8 @@
     <string name="deck_details_notes">Заметки</string>
     <string name="deck_details_no_notes">Заметок нет. Они сохраняются при обновлении колоды.</string>
     <string name="deck_details_edit_notes">Изменить заметки</string>
-    <string name="deck_details_matchups">Матчапы</string>
-    <string name="deck_details_no_matchups">Матчапов пока нет.</string>
-    <string name="deck_details_add_matchup">Добавить матчап</string>
+    <string name="deck_details_tab_cards">Карты</string>
+    <string name="deck_details_tab_matchups">Матчапы · %1$d</string>
     <string name="printing_set_and_number">%1$s #%2$s</string>
 
     <!-- feature/decks: card details -->
@@ -165,10 +169,48 @@
     <string name="card_details_source_card_id">ID карты в источнике</string>
     <string name="card_details_printing_id">ID издания</string>
 
-    <!-- feature/matchups -->
+    <!-- feature/matchups: list on the deck page -->
+    <string name="matchups_add">Добавить матчап</string>
+    <string name="matchups_search">Поиск по названию соперника</string>
+    <string name="matchups_empty">Матчапов пока нет. Добавьте план сайдбординга против соперника — он сохранится только для этой колоды.</string>
+    <string name="matchups_nothing_found">Нет матчапов с таким названием.</string>
+    <string name="matchups_item_summary">%1$s · IN %2$d · OUT %3$d · %4$s</string>
+    <string name="matchups_has_notes">есть заметки</string>
+    <string name="matchups_no_notes">без заметок</string>
+    <string name="matchups_needs_review">План не соответствует колоде — проверьте его</string>
+    <string name="matchups_unbalanced">IN и OUT не равны</string>
+    <string name="matchups_copy_name">%1$s (копия)</string>
+    <string name="matchup_delete_title">Удалить матчап?</string>
+    <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда и заметками. Это действие нельзя отменить.</string>
+
+    <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">Новый матчап</string>
     <string name="matchup_editor_title_edit">Матчап</string>
-    <string name="matchup_editor_stub">Редактор матчапов: противник, заметки и план сайдборда (какие карты убрать и добавить). Будет реализован на одном из следующих этапов.</string>
+    <string name="matchup_editor_opponent">Колода или архетип соперника</string>
+    <string name="matchup_editor_notes">Заметки</string>
+    <string name="matchup_editor_notes_hint">План игры\nВажные карты соперника\nЧто убирать в первую очередь\nОсобенности на Play и Draw\nДругое</string>
+    <string name="matchup_editor_in">IN · %1$d</string>
+    <string name="matchup_editor_out">OUT · %1$d</string>
+    <string name="matchup_editor_in_title">IN — добавить из сайдборда</string>
+    <string name="matchup_editor_out_title">OUT — убрать из основной колоды</string>
+    <string name="matchup_editor_no_sideboard">В сайдборде этой колоды нет карт.</string>
+    <string name="matchup_editor_no_mainboard">В основной колоде нет карт.</string>
+    <string name="matchup_editor_available">В секции колоды: %1$d</string>
+    <string name="matchup_editor_add_copy">Добавить копию: %1$s</string>
+    <string name="matchup_editor_remove_copy">Убрать копию: %1$s</string>
+    <string name="matchup_issue_not_in_sideboard">Карты нет в сайдборде</string>
+    <string name="matchup_issue_not_in_mainboard">Карты нет в основной колоде</string>
+    <string name="matchup_issue_too_many">Выбрано %1$d, в колоде только %2$d</string>
+    <string name="matchup_issue_quantity">Недопустимое количество</string>
+    <string name="matchup_editor_issues">Колода изменилась, и план ей не соответствует. Проблемных карт: IN — %1$d, OUT — %2$d. Сохранить можно после исправления.</string>
+    <string name="matchup_editor_fit_to_deck">Подогнать под колоду</string>
+    <string name="matchup_editor_unbalanced">Внимание: IN %1$d, OUT %2$d — размер колоды после сайдборда изменится. Проверьте, что это допустимо в вашем формате.</string>
+    <string name="matchup_editor_copy_needs_save">Копировать (сначала сохраните)</string>
+    <string name="matchup_editor_discard_title">Выйти без сохранения?</string>
+    <string name="matchup_editor_discard_message">Несохранённые изменения будут потеряны.</string>
+    <string name="matchup_editor_discard_confirm">Не сохранять</string>
+    <string name="matchup_editor_keep_editing">Продолжить редактирование</string>
+    <string name="import_warning_matchups">Планы сайдборда против: %1$s — больше не соответствуют колоде. Откройте их на вкладке «Матчапы».</string>
 
     <!-- feature/playmode -->
     <string name="play_mode_title">Режим игры</string>

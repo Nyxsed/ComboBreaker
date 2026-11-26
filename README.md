@@ -5,13 +5,14 @@ Android-приложение-помощник для игроков Magic: The G
 Приложение полностью локальное: регистрация и собственный облачный сервис не нужны, все данные пользователя хранятся на устройстве (Room + DataStore).
 Интернет нужен только для импорта колоды по ссылке.
 
-> **Статус: MVP — библиотека колод, импорт и активная колода.**
+> **Статус: библиотека колод, импорт, активная колода и матчапы.**
 >
 > - **Библиотека.** Работают поиск по названию, фильтр по формату, просмотр, удаление, обновление из источника и выбор активной колоды.
 > - **Импорт.** Можно импортировать текстовый список (MTG Arena / MTGO / Moxfield / Archidekt) или публичную ссылку Moxfield через Commander Spellbook.
 > - **Офлайн.** Колода, все её разделы и данные отдельных карт доступны без интернета.
+> - **Матчапы.** Планы сайдбординга (IN/OUT) и заметки против архетипов соперников, отдельные для каждой колоды.
 >
-> Экраны «Матчап», «Игра», «Пул карт» и «Комбо» пока остаются заглушками с плашкой «В разработке».
+> Экраны «Игра», «Пул карт» и «Комбо» пока остаются заглушками с плашкой «В разработке».
 
 ## Запуск
 
@@ -108,6 +109,43 @@ Tokens
 
 Обновление идёт тем же способом, каким колода была создана: колоду из Moxfield обновляют по ссылке, колоду из текста — новым текстом.
 
+## Матчапы и сайдбординг
+
+Матчап всегда принадлежит одной колоде (`matchups.deck_id`, обязательный внешний ключ), глобальных матчапов нет.
+Один архетип можно описать по-разному в разных колодах.
+
+- **Где.** Список — на вкладке «Матчапы» страницы колоды: поиск по названию, формат, количество IN и OUT, наличие заметок, пометки о проблемах.
+  В меню матчапа: «Изменить», «Копировать», «Удалить». Копирование и удаление есть и в редакторе.
+- **Редактор.** Название соперника, формат (по умолчанию как у колоды), текстовый совет и два списка:
+  - **IN** — только карты из раздела Sideboard этой колоды;
+  - **OUT** — только карты из основной колоды (Mainboard). Командир, компаньон и maybeboard не предлагаются.
+- **Несохранённые изменения.** Перед выходом приложение просит подтверждение. Черновик переживает уничтожение процесса (`SavedStateHandle`).
+- **Копирование** создаёт копию сохранённого матчапа в той же колоде, вместе с планом и заметками.
+
+### Правила проверки (`core/domain/matchup/SideboardPlanValidator`)
+
+| Правило | Тип |
+|---|---|
+| IN: не больше копий, чем есть в сайдборде | ошибка |
+| OUT: не больше копий, чем есть в основной колоде | ошибка |
+| Карта должна быть в соответствующем разделе | ошибка |
+| Количество больше нуля | ошибка |
+| Сумма IN не равна сумме OUT | **только предупреждение**: допустимо ли это, зависит от формата и состава колоды |
+
+Проверка выполняется в трёх местах:
+- **Редактор:** кнопка «+» не даёт превысить доступное количество.
+- **`SaveMatchupUseCase`:** перед записью план ещё раз сверяется с актуальной колодой, поэтому неверный план не сохранится никаким путём.
+- **Сохранённые планы:** они не хранят флаг «проверен», а заново сверяются с колодой при каждом показе (`ObserveMatchupOverviewsUseCase`), поэтому изменения колоды учитываются сразу.
+
+После изменения колоды:
+- матчапы **не удаляются и не меняются автоматически**;
+- после повторного импорта приложение называет матчапы, планы которых перестали подходить;
+- в списке такие матчапы отмечены «План не соответствует колоде»;
+- в редакторе проблемные карты подсвечены, включая те, которых в разделе больше нет;
+- кнопка «Подогнать под колоду» по желанию пользователя уменьшает или убирает неподходящие строки; сохранить план можно только после исправления.
+
+При удалении колоды её матчапы и планы удаляются каскадом (с подтверждением). Матчапы других колод не затрагиваются.
+
 ## Стек
 
 - Kotlin 2.4 (встроенный Kotlin AGP 9; версия KGP переопределена, см. «Заметки о версиях»), Jetpack Compose + Material 3
@@ -172,8 +210,9 @@ app/src/main/java/ru/nyxsed/combobreaker/
 │   ├── domain/
 │   │   ├── error/                  # AppError, AppException, AppResult
 │   │   ├── repository/             # DeckRepository (+DeckContent), MatchupRepository, SettingsRepository
-│   │   ├── usecase/                # ImportDeckUseCase, ObserveAppSettingsUseCase
+│   │   ├── usecase/                # ImportDeckUseCase, SaveMatchupUseCase, ObserveMatchupOverviewsUseCase, ...
 │   │   ├── deck/                   # DeckLibraryFilter — правила поиска/фильтрации
+│   │   ├── matchup/                # SideboardPlanValidator, MatchupOverview, MatchupSearch
 │   │   └── integration/            # DeckImportSource, ImportedDeck, ImportWarning; ComboProvider
 │   ├── data/
 │   │   ├── importer/text/          # DeckListTextParser, TextDeckImportSource
@@ -181,14 +220,14 @@ app/src/main/java/ru/nyxsed/combobreaker/
 │   │   ├── repository/             # OfflineDeckRepository (транзакции импорта), ...
 │   │   ├── error/, mapper/
 │   │   └── di/                     # DataModule, ImportModule (Set<DeckImportSource>), TimeModule (Clock)
-│   ├── database/                   # Room: entity/, dao/, ComboBreakerDatabase (v2), миграции
+│   ├── database/                   # Room: entity/, dao/, ComboBreakerDatabase (v4), миграции
 │   ├── datastore/                  # настройки
 │   ├── network/                    # OkHttp/Json, spellbook/CommanderSpellbookApi
 │   ├── ui/                         # UiState, RetryTrigger, UiStateContent, тексты, даты
 │   └── designsystem/               # тема, ScreenScaffold, состояния, FeatureStub, StatusBadge
 └── feature/
     ├── decks/       library/ importdeck/ details/ card/ navigation/
-    ├── matchups/    editor/ (заглушка)
+    ├── matchups/    list/ (раздел на странице колоды), editor/, navigation/
     ├── playmode/, cardpool/, combos/   (заглушки)
     └── settings/
 ```
@@ -233,13 +272,16 @@ Data-слой переводит исключения в `AppError`. Для им
 |---|---|---|
 | Deck Library | `DeckLibraryRoute` (граф `DecksGraph`) | поиск, фильтр по формату, меню колоды: открыть / сделать активной / обновить / удалить |
 | Import Deck | `ImportDeckRoute(deckId?)` | новая колода (`deckId = null`) или обновление существующей |
-| Deck Details | `DeckDetailsRoute(deckId)` | разделы с количеством, заметки, активная колода, ссылка на источник, обновление, удаление |
+| Deck Details | `DeckDetailsRoute(deckId)` | вкладки «Карты» (разделы, заметки) и «Матчапы» (список, поиск); активная колода, ссылка на источник, обновление, удаление |
 | Card Details | `CardDetailsRoute(deckId, cardId)` | вхождения карты в колоду, издание и идентификаторы |
-| Matchup Editor | `MatchupEditorRoute(deckId, matchupId?)` | заглушка |
+| Matchup Editor | `MatchupEditorRoute(deckId, matchupId?)` | создание, изменение, копирование, удаление матчапа |
 | Play Mode / Card Pool / Combos | `PlayModeRoute` / `CardPoolRoute` / `CombosRoute` | заглушки |
 | Settings | `SettingsRoute` | тема, цвета обоев |
 
-## Схема базы данных (Room, версия 3)
+## Схема базы данных (Room, версия 4)
+
+Версия 4 добавила `matchups.format`. Это `@AutoMigration(3, 4)` со спецификацией `MatchupFormatMigration`: существующие матчапы получают формат своей колоды.
+Миграцию проверяет `DatabaseMigrationTest.migrate3To4_givesExistingMatchupsTheFormatOfTheirDeck`.
 
 Версия 3 добавила поля Moxfield:
 - `decks`: `source_author`, `source_external_updated_at`;
@@ -247,7 +289,7 @@ Data-слой переводит исключения в `AppError`. Для им
 - `deck_cards`: `set_name`, `rarity`, `finish`.
 
 Это `@AutoMigration(2, 3)`, её проверяет `DatabaseMigrationTest.migrate2To3_keepsDataAndAddsMoxfieldColumns`.
-Новые значения `DeckFormat` и `DeckBoard` хранятся как TEXT и миграции не требуют. Ниже показана схема версии 2.
+Новые значения `DeckFormat` и `DeckBoard` хранятся как TEXT и миграции не требуют. На диаграмме ниже нет колонок, добавленных в версии 3 (они перечислены выше).
 
 ```mermaid
 erDiagram
@@ -294,7 +336,8 @@ erDiagram
         INTEGER id PK
         INTEGER deck_id FK
         TEXT opponent_name
-        TEXT notes "nullable"
+        TEXT format "DeckFormat (v4)"
+        TEXT notes "nullable, совет по матчапу"
         INTEGER created_at
         INTEGER updated_at
     }
@@ -326,6 +369,10 @@ erDiagram
 | `test/feature/**/…ViewModelTest` | библиотека (фильтр, удаление с подтверждением, ошибки), импорт (создание, предупреждения, предзаполнение при обновлении), детали (заметки, удаление) |
 | прочие `test/core/**` | UiState, обработка ошибок, мапперы, DataStore, Json |
 | `androidTest/DeckImportFlowTest` (Hilt, in-memory БД) | сквозной офлайн-сценарий: импорт текста → колода → карта → активная → заметки → библиотека; предупреждения; поиск |
+| `test/.../matchup/SideboardPlanValidatorTest` | все правила IN/OUT, предупреждение о балансе, подгонка плана, поиск |
+| `test/.../database/MatchupRepositoryTest` (Robolectric, файловая БД) | несколько матчапов, независимость колод, сохранение после переоткрытия БД, обновление и копирование, пометки после изменения колоды, каскадное удаление |
+| `test/.../matchups/editor/MatchupEditorViewModelTest` | списки IN/OUT, ограничения количества, сохранение, черновик, подтверждения |
+| `androidTest/MatchupFlowTest` | сквозной сценарий в UI: создать план, сохранить, открыть снова, поиск, копирование |
 | `androidTest/AppLaunchTest` | запуск, вкладки, заглушки, настройки |
 | `androidTest/core/database/DatabaseMigrationTest` | миграция 1→2 с данными, открытие актуальной схемой |
 

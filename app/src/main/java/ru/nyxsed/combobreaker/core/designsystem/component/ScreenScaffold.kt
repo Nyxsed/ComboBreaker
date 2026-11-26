@@ -30,12 +30,14 @@ fun ScreenScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
         snackbarHost = snackbarHost,
         floatingActionButton = floatingActionButton,
+        bottomBar = bottomBar,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(

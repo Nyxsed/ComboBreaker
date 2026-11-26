@@ -5,20 +5,21 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
-import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
-import ru.nyxsed.combobreaker.core.database.entity.SideboardChangeWithCard
+import ru.nyxsed.combobreaker.core.database.entity.MatchupWithChanges
 
 @Dao
 interface MatchupDao {
 
-    @Query("SELECT * FROM matchups WHERE deck_id = :deckId ORDER BY opponent_name COLLATE NOCASE")
-    fun observeMatchups(deckId: Long): Flow<List<MatchupEntity>>
+    @Transaction
+    @Query("SELECT * FROM matchups WHERE deck_id = :deckId ORDER BY opponent_name COLLATE NOCASE, id")
+    fun observeDeckMatchups(deckId: Long): Flow<List<MatchupWithChanges>>
 
+    @Transaction
     @Query("SELECT * FROM matchups WHERE id = :matchupId")
-    fun observeMatchup(matchupId: Long): Flow<MatchupEntity?>
+    suspend fun getWithChanges(matchupId: Long): MatchupWithChanges?
 
     @Insert
     suspend fun insert(matchup: MatchupEntity): Long
@@ -26,13 +27,13 @@ interface MatchupDao {
     @Update
     suspend fun update(matchup: MatchupEntity)
 
+    /** Returns the number of deleted rows. Sideboard changes are removed by the cascade. */
     @Query("DELETE FROM matchups WHERE id = :matchupId")
-    suspend fun delete(matchupId: Long)
+    suspend fun delete(matchupId: Long): Int
 
-    @Transaction
-    @Query("SELECT * FROM matchup_sideboard_changes WHERE matchup_id = :matchupId ORDER BY action, id")
-    fun observeSideboardChanges(matchupId: Long): Flow<List<SideboardChangeWithCard>>
+    @Insert
+    suspend fun insertSideboardChanges(changes: List<MatchupSideboardChangeEntity>)
 
-    @Upsert
-    suspend fun upsertSideboardChanges(changes: List<MatchupSideboardChangeEntity>)
+    @Query("DELETE FROM matchup_sideboard_changes WHERE matchup_id = :matchupId")
+    suspend fun deleteSideboardChanges(matchupId: Long)
 }

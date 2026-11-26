@@ -107,6 +107,42 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate3To4_givesExistingMatchupsTheFormatOfTheirDeck() {
+        helper.createDatabase(testDbName, 3).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Pauper deck', 'PAUPER', 0, 'TEXT', 1, 1), (2, 'Modern deck', 'MODERN', 0, 'TEXT', 1, 1)",
+            )
+            execSQL("INSERT INTO cards (id, name) VALUES (1, 'Pyroblast')")
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, notes, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'advice', 5, 6), (2, 2, 'Burn', NULL, 5, 6)",
+            )
+            execSQL(
+                "INSERT INTO matchup_sideboard_changes (id, matchup_id, card_id, action, quantity) " +
+                    "VALUES (1, 1, 1, 'IN', 3)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 4, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT format, notes, created_at, updated_at FROM matchups ORDER BY id").use {
+            it.moveToFirst()
+            assertEquals("PAUPER", it.getString(0))
+            assertEquals("advice", it.getString(1))
+            assertEquals(5L, it.getLong(2))
+            assertEquals(6L, it.getLong(3))
+            it.moveToNext()
+            assertEquals("MODERN", it.getString(0))
+        }
+        db.query("SELECT quantity FROM matchup_sideboard_changes WHERE matchup_id = 1").use {
+            it.moveToFirst()
+            assertEquals(3, it.getInt(0))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

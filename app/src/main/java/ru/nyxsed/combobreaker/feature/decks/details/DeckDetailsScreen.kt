@@ -2,20 +2,24 @@ package ru.nyxsed.combobreaker.feature.decks.details
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -32,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -56,6 +61,8 @@ import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.feature.decks.library.ActiveBadge
+import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
+import ru.nyxsed.combobreaker.feature.matchups.list.matchupList
 import java.time.Instant
 
 object DeckDetailsTestTags {
@@ -63,6 +70,7 @@ object DeckDetailsTestTags {
     const val MENU = "deck_details_menu"
     const val EDIT_NOTES = "deck_details_edit_notes"
     const val NOTES_FIELD = "deck_details_notes_field"
+    fun tab(tab: DeckDetailsTab) = "deck_details_tab_$tab"
     fun card(board: DeckBoard, cardId: Long) = "deck_card_${board}_$cardId"
 }
 
@@ -78,8 +86,10 @@ data class DeckDetailsActions(
     val onNotesDraftChange: (String) -> Unit = {},
     val onNotesSave: () -> Unit = {},
     val onNotesDismiss: () -> Unit = {},
-    val onAddMatchup: () -> Unit = {},
-    val onMatchupClick: (Long) -> Unit = {},
+    val onTabSelected: (DeckDetailsTab) -> Unit = {},
+    val matchups: MatchupListActions = MatchupListActions(),
+    val onDeleteMatchupConfirm: () -> Unit = {},
+    val onDeleteMatchupDismiss: () -> Unit = {},
     val onCardClick: (Long) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
 )
@@ -97,6 +107,7 @@ fun DeckDetailsScreen(
         if (state.isDeleted) onNavigateBack()
     }
     val deckId = viewModel.deckId
+    val resources = LocalResources.current
     DeckDetailsContent(
         state = state,
         actions = DeckDetailsActions(
@@ -111,8 +122,19 @@ fun DeckDetailsScreen(
             onNotesDraftChange = viewModel::onNotesDraftChange,
             onNotesSave = viewModel::onNotesSave,
             onNotesDismiss = viewModel::onNotesDismiss,
-            onAddMatchup = { onOpenMatchup(deckId, null) },
-            onMatchupClick = { matchupId -> onOpenMatchup(deckId, matchupId) },
+            onTabSelected = viewModel::onTabSelected,
+            matchups = MatchupListActions(
+                onQueryChange = viewModel::onMatchupQueryChange,
+                onAdd = { onOpenMatchup(deckId, null) },
+                onOpen = { matchupId -> onOpenMatchup(deckId, matchupId) },
+                onCopy = { matchup ->
+                    val name = resources.getString(R.string.matchups_copy_name, matchup.plan.matchup.opponentName)
+                    viewModel.onCopyMatchup(matchup, name)
+                },
+                onDelete = viewModel::onDeleteMatchupRequest,
+            ),
+            onDeleteMatchupConfirm = viewModel::onDeleteMatchupConfirm,
+            onDeleteMatchupDismiss = viewModel::onDeleteMatchupDismiss,
             onCardClick = { cardId -> onOpenCard(deckId, cardId) },
             onActionErrorShown = viewModel::onActionErrorShown,
         ),
@@ -140,11 +162,21 @@ fun DeckDetailsContent(state: DeckDetailsUiState, actions: DeckDetailsActions) {
             .fillMaxSize()
             .padding(padding)
         UiStateContent(state = state.content, modifier = contentModifier, onRetry = actions.onRetry) { content ->
-            LazyColumn(modifier = contentModifier) {
-                deckHeader(content.deck)
-                notesSection(content.deck, actions)
-                cardSections(content.boards, actions)
-                matchupSection(content, actions)
+            Column(modifier = contentModifier) {
+                DeckTabs(state.tab, content.matchups.size, actions.onTabSelected)
+                // Separate list states: each tab keeps its own scroll position.
+                val cardsListState = rememberLazyListState()
+                val matchupsListState = rememberLazyListState()
+                when (state.tab) {
+                    DeckDetailsTab.CARDS -> LazyColumn(Modifier.fillMaxSize(), state = cardsListState) {
+                        deckHeader(content.deck)
+                        notesSection(content.deck, actions)
+                        cardSections(content.boards, actions)
+                    }
+                    DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
+                        matchupList(state.visibleMatchups, content.matchups.size, state.matchupQuery, actions.matchups)
+                    }
+                }
             }
         }
     }
@@ -168,6 +200,20 @@ fun DeckDetailsContent(state: DeckDetailsUiState, actions: DeckDetailsActions) {
         )
     }
 
+    state.matchupPendingDeletion?.let { matchup ->
+        AlertDialog(
+            onDismissRequest = actions.onDeleteMatchupDismiss,
+            title = { Text(stringResource(R.string.matchup_delete_title)) },
+            text = { Text(stringResource(R.string.matchup_delete_message, matchup.plan.matchup.opponentName)) },
+            confirmButton = {
+                TextButton(onClick = actions.onDeleteMatchupConfirm) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onDeleteMatchupDismiss) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
     if (state.isConfirmingDelete && details != null) {
         AlertDialog(
             onDismissRequest = actions.onDeleteDismiss,
@@ -176,6 +222,28 @@ fun DeckDetailsContent(state: DeckDetailsUiState, actions: DeckDetailsActions) {
             confirmButton = { TextButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) } },
             dismissButton = { TextButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeckTabs(selected: DeckDetailsTab, matchupCount: Int, onSelected: (DeckDetailsTab) -> Unit) {
+    PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+        DeckDetailsTab.entries.forEach { tab ->
+            Tab(
+                selected = tab == selected,
+                onClick = { onSelected(tab) },
+                text = {
+                    Text(
+                        when (tab) {
+                            DeckDetailsTab.CARDS -> stringResource(R.string.deck_details_tab_cards)
+                            DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups, matchupCount)
+                        },
+                    )
+                },
+                modifier = Modifier.testTag(DeckDetailsTestTags.tab(tab)),
+            )
+        }
     }
 }
 
@@ -305,34 +373,6 @@ internal fun printingLabel(printing: CardPrinting): String? {
     val setAndNumber = printing.collectorNumber?.let { stringResource(R.string.printing_set_and_number, set, it) } ?: set
     val finish = printing.finish?.takeIf { it != CardFinish.NONFOIL }?.let { stringResource(it.labelRes()) }
     return listOfNotNull(setAndNumber, finish).joinToString(" · ")
-}
-
-private fun LazyListScope.matchupSection(details: DeckDetails, actions: DeckDetailsActions) {
-    item(key = "matchups_header") {
-        SectionHeader(stringResource(R.string.deck_details_matchups))
-    }
-    if (details.matchups.isEmpty()) {
-        item(key = "no_matchups") {
-            Text(
-                stringResource(R.string.deck_details_no_matchups),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = Spacing.m),
-            )
-        }
-    }
-    items(details.matchups, key = { "matchup_${it.id}" }) { matchup ->
-        ListItem(
-            modifier = Modifier.clickable { actions.onMatchupClick(matchup.id) },
-            headlineContent = { Text(matchup.opponentName) },
-            supportingContent = matchup.notes?.let { { Text(it, maxLines = 2) } },
-        )
-    }
-    item(key = "add_matchup") {
-        TextButton(onClick = actions.onAddMatchup, modifier = Modifier.padding(horizontal = Spacing.s)) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Text(stringResource(R.string.deck_details_add_matchup))
-        }
-    }
 }
 
 @Preview(showBackground = true)

@@ -15,12 +15,15 @@ import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.error.map
+import ru.nyxsed.combobreaker.core.domain.matchup.MatchupOverview
+import ru.nyxsed.combobreaker.core.domain.matchup.MatchupSearch
+import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
-import ru.nyxsed.combobreaker.core.model.Matchup
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
@@ -31,8 +34,12 @@ data class DeckDetails(
     val deck: Deck,
     /** Non-empty sections in [DeckBoard] order. */
     val boards: List<BoardSection>,
-    val matchups: List<Matchup>,
+    /** All matchups of this deck. */
+    val matchups: List<MatchupOverview>,
 )
+
+/** Tabs of the deck page. */
+enum class DeckDetailsTab { CARDS, MATCHUPS }
 
 data class BoardSection(
     val board: DeckBoard,
@@ -46,6 +53,11 @@ data class NotesDraft(val text: String)
 
 data class DeckDetailsUiState(
     val content: UiState<DeckDetails> = UiState.Loading,
+    val tab: DeckDetailsTab = DeckDetailsTab.CARDS,
+    val matchupQuery: String = "",
+    /** Matchups of the deck matching [matchupQuery]. */
+    val visibleMatchups: List<MatchupOverview> = emptyList(),
+    val matchupPendingDeletion: MatchupOverview? = null,
     val notesDraft: NotesDraft? = null,
     val isConfirmingDelete: Boolean = false,
     /** The deck was deleted from this screen; the screen should close. */
@@ -57,7 +69,8 @@ data class DeckDetailsUiState(
 class DeckDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val deckRepository: DeckRepository,
-    matchupRepository: MatchupRepository,
+    private val matchupRepository: MatchupRepository,
+    observeMatchupOverviews: ObserveMatchupOverviewsUseCase,
 ) : ViewModel() {
 
     val deckId: Long = savedStateHandle.toRoute<DeckDetailsRoute>().deckId
@@ -72,16 +85,57 @@ class DeckDetailsViewModel @Inject constructor(
         combine(
             deckRepository.observeDeck(deckId),
             deckRepository.observeDeckCards(deckId),
-            matchupRepository.observeMatchups(deckId),
+            observeMatchupOverviews(deckId),
         ) { deck, cards, matchups ->
             if (deck == null) throw AppException(AppError.NotFound)
             DeckDetails(deck = deck, boards = cards.toBoardSections(), matchups = matchups)
         }.asUiState()
     }
 
+    private val matchupsControls = MutableStateFlow(MatchupsControls())
+
+    private val dialogs =
+        combine(notesDraft, isConfirmingDelete, isDeleted, actionError) { draft, confirming, deleted, error ->
+            DeckDetailsUiState(
+                notesDraft = draft,
+                isConfirmingDelete = confirming,
+                isDeleted = deleted,
+                actionError = error,
+            )
+        }
+
     val uiState: StateFlow<DeckDetailsUiState> =
-        combine(content, notesDraft, isConfirmingDelete, isDeleted, actionError, ::DeckDetailsUiState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckDetailsUiState())
+        combine(content, matchupsControls, dialogs) { content, controls, state ->
+            val matchups = (content as? UiState.Success)?.data?.matchups.orEmpty()
+            state.copy(
+                content = content,
+                tab = controls.tab,
+                matchupQuery = controls.query,
+                visibleMatchups = MatchupSearch.apply(matchups, controls.query),
+                matchupPendingDeletion = controls.pendingDeletion,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckDetailsUiState())
+
+    fun onTabSelected(tab: DeckDetailsTab) = matchupsControls.update { it.copy(tab = tab) }
+
+    fun onMatchupQueryChange(query: String) = matchupsControls.update { it.copy(query = query) }
+
+    fun onCopyMatchup(matchup: MatchupOverview, newName: String) {
+        // The search is cleared so that the new copy is visible.
+        matchupsControls.update { it.copy(query = "") }
+        launchAction { matchupRepository.copyMatchup(matchup.id, newName).map { } }
+    }
+
+    fun onDeleteMatchupRequest(matchup: MatchupOverview) =
+        matchupsControls.update { it.copy(pendingDeletion = matchup) }
+
+    fun onDeleteMatchupDismiss() = matchupsControls.update { it.copy(pendingDeletion = null) }
+
+    fun onDeleteMatchupConfirm() {
+        val matchup = matchupsControls.value.pendingDeletion ?: return
+        onDeleteMatchupDismiss()
+        launchAction { matchupRepository.deleteMatchup(matchup.id) }
+    }
 
     fun onRetry() = retryTrigger.retry()
 
@@ -125,6 +179,12 @@ class DeckDetailsViewModel @Inject constructor(
         }
     }
 }
+
+private data class MatchupsControls(
+    val tab: DeckDetailsTab = DeckDetailsTab.CARDS,
+    val query: String = "",
+    val pendingDeletion: MatchupOverview? = null,
+)
 
 internal fun List<DeckCard>.toBoardSections(): List<BoardSection> {
     val byBoard = groupBy { it.board }

@@ -60,7 +60,7 @@ fun ComboBreakerApp(
                 navController = navController,
                 onOpenMatchup = navController::navigateToMatchupEditor,
                 nestedDestinations = {
-                    matchupEditorScreen(onNavigateBack = navController::popBackStack)
+                    matchupEditorScreen(navController)
                 },
             )
             playModeScreen()

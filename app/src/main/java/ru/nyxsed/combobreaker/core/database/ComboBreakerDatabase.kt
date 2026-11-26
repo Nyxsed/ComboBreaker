@@ -30,7 +30,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupEntity::class,
         MatchupSideboardChangeEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -38,6 +38,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         // v3: Moxfield data — deck author and remote update time, card colors/mana value/layout,
         // printing set name, rarity and finish.
         AutoMigration(from = 2, to = 3),
+        // v4: matchup format, initialised from the format of the matchup's deck.
+        AutoMigration(from = 3, to = 4, spec = MatchupFormatMigration::class),
     ],
 )
 @TypeConverters(InstantConverter::class)

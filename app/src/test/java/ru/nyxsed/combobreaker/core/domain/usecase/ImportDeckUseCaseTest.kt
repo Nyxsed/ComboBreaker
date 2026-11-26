@@ -16,7 +16,10 @@ import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
+import ru.nyxsed.combobreaker.testutil.TestData
 
 class ImportDeckUseCaseTest {
 
@@ -35,6 +38,10 @@ class ImportDeckUseCaseTest {
     }
 
     private val repository = FakeDeckRepository()
+    private val matchups = FakeMatchupRepository()
+
+    private fun useCaseOf(vararg sources: DeckImportSource) =
+        ImportDeckUseCase(sources.toSet(), repository, ObserveMatchupOverviewsUseCase(repository, matchups))
 
     private fun imported(
         cards: List<ImportedDeckCard>,
@@ -78,7 +85,7 @@ class ImportDeckUseCaseTest {
             AppResult.Success(imported(listOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN)), name = "From text", warnings = listOf(warning))),
         )
 
-        val result = ImportDeckUseCase(setOf(source), repository)(request("4 Opt"))
+        val result = useCaseOf(source)(request("4 Opt"))
 
         assertEquals(AppResult.Success(DeckImportOutcome(100, listOf(warning))), result)
         val content = repository.created.single()
@@ -92,7 +99,7 @@ class ImportDeckUseCaseTest {
             ImportInputKind.TEXT, DeckSourceType.TEXT, "",
             AppResult.Success(imported(listOf(ImportedDeckCard("Opt", 1, DeckBoard.MAIN)), name = "Arena name")),
         )
-        ImportDeckUseCase(setOf(withName), repository)(request("1 Opt", name = "  "))
+        useCaseOf(withName)(request("1 Opt", name = "  "))
         assertEquals("Arena name", repository.created.single().name)
 
         val withoutName = StubSource(
@@ -101,7 +108,7 @@ class ImportDeckUseCaseTest {
         )
         assertEquals(
             AppResult.Failure(AppError.DeckNameRequired),
-            ImportDeckUseCase(setOf(withoutName), repository)(request("1 Opt", name = "")),
+            useCaseOf(withoutName)(request("1 Opt", name = "")),
         )
     }
 
@@ -114,7 +121,7 @@ class ImportDeckUseCaseTest {
             ),
         )
 
-        val result = ImportDeckUseCase(setOf(source), repository)(
+        val result = useCaseOf(source)(
             request("https://moxfield.com/decks/a", target = 7, kind = ImportInputKind.LINK),
         )
 
@@ -129,7 +136,7 @@ class ImportDeckUseCaseTest {
     fun `source is chosen by input kind and link support`() = runTest {
         val link = StubSource(ImportInputKind.LINK, DeckSourceType.MOXFIELD, "https://moxfield.com/", AppResult.Failure(AppError.Network))
         val text = StubSource(ImportInputKind.TEXT, DeckSourceType.TEXT, "", AppResult.Failure(AppError.EmptyDeckList))
-        val useCase = ImportDeckUseCase(setOf(link, text), repository)
+        val useCase = useCaseOf(link, text)
 
         assertEquals(
             AppResult.Failure(AppError.UnsupportedLink),
@@ -152,7 +159,7 @@ class ImportDeckUseCaseTest {
             ),
         )
 
-        ImportDeckUseCase(setOf(source), repository)(
+        useCaseOf(source)(
             DeckImportRequest(kind = ImportInputKind.LINK, input = "https://moxfield.com/decks/a"),
         )
 
@@ -170,7 +177,7 @@ class ImportDeckUseCaseTest {
                     .copy(source = DeckSource(DeckSourceType.MOXFIELD, externalId = "abc")),
             ),
         )
-        val useCase = ImportDeckUseCase(setOf(source), repository)
+        val useCase = useCaseOf(source)
 
         useCase(DeckImportRequest(kind = ImportInputKind.LINK, input = "https://moxfield.com/decks/abc"))
         assertEquals("abc", repository.created.single().name)
@@ -183,6 +190,25 @@ class ImportDeckUseCaseTest {
     }
 
     @Test
+    fun `re-import reports matchup plans that no longer fit the deck`() = runTest {
+        // The fake repository keeps these cards as the deck contents after the update.
+        repository.cards.value = mapOf(7L to listOf(TestData.deckCard(1, "Pyroblast", 1, DeckBoard.SIDEBOARD)))
+        matchups.plans.value = listOf(
+            TestData.plan(1, deckId = 7, opponent = "Fine", changes = listOf(TestData.change(1, "Pyroblast", SideboardAction.IN, 1))),
+            TestData.plan(2, deckId = 7, opponent = "Broken", changes = listOf(TestData.change(1, "Pyroblast", SideboardAction.IN, 2))),
+            TestData.plan(3, deckId = 8, opponent = "Other deck", changes = listOf(TestData.change(9, "Gone", SideboardAction.OUT, 1))),
+        )
+        val source = StubSource(
+            ImportInputKind.TEXT, DeckSourceType.TEXT, "",
+            AppResult.Success(imported(listOf(ImportedDeckCard("Pyroblast", 1, DeckBoard.SIDEBOARD)))),
+        )
+
+        val result = useCaseOf(source)(request("1 Pyroblast", target = 7)) as AppResult.Success
+
+        assertEquals(listOf("Broken"), result.data.matchupsNeedingReview)
+    }
+
+    @Test
     fun `storage failure is propagated`() = runTest {
         repository.writeFailure = AppError.Storage
         val source = StubSource(
@@ -190,6 +216,6 @@ class ImportDeckUseCaseTest {
             AppResult.Success(imported(listOf(ImportedDeckCard("Opt", 1, DeckBoard.MAIN)))),
         )
 
-        assertEquals(AppResult.Failure(AppError.Storage), ImportDeckUseCase(setOf(source), repository)(request("1 Opt")))
+        assertEquals(AppResult.Failure(AppError.Storage), useCaseOf(source)(request("1 Opt")))
     }
 }

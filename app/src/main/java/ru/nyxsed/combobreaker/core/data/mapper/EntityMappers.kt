@@ -6,6 +6,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.DeckSummaryRow
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupWithChanges
 import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.SideboardChangeWithCard
 import ru.nyxsed.combobreaker.core.model.Card
@@ -15,6 +16,7 @@ import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.model.Matchup
+import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.MatchupSideboardChange
 import ru.nyxsed.combobreaker.core.model.MtgColor
 
@@ -99,9 +101,17 @@ fun MatchupEntity.toModel(): Matchup = Matchup(
     id = id,
     deckId = deckId,
     opponentName = opponentName,
+    format = format,
     notes = notes,
     createdAt = createdAt,
     updatedAt = updatedAt,
+)
+
+fun MatchupWithChanges.toModel(): MatchupPlan = MatchupPlan(
+    matchup = matchup.toModel(),
+    changes = changes
+        .map { it.toModel() }
+        .sortedWith(compareBy<MatchupSideboardChange> { it.action }.thenBy { it.card.name.lowercase() }),
 )
 
 fun SideboardChangeWithCard.toModel(): MatchupSideboardChange = MatchupSideboardChange(

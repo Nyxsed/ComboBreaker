@@ -1,0 +1,224 @@
+package ru.nyxsed.combobreaker.feature.matchups.editor
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardPlanValidator
+import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
+import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
+import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.MatchupPlan
+import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.core.ui.RetryTrigger
+import ru.nyxsed.combobreaker.core.ui.UiState
+import ru.nyxsed.combobreaker.core.ui.asUiState
+import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
+import javax.inject.Inject
+
+@HiltViewModel
+class MatchupEditorViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val deckRepository: DeckRepository,
+    private val matchupRepository: MatchupRepository,
+    private val saveMatchup: SaveMatchupUseCase,
+) : ViewModel() {
+
+    private val route = savedStateHandle.toRoute<MatchupEditorRoute>()
+    val deckId: Long = route.deckId
+    private val matchupId: Long? = route.matchupId
+
+    private val retryTrigger = RetryTrigger()
+
+    /** `null` until the matchup is loaded. Restored after process death. */
+    private val draft = MutableStateFlow(
+        savedStateHandle.get<String>(KEY_DRAFT)?.let { runCatching { Json.decodeFromString<MatchupDraft>(it) }.getOrNull() },
+    )
+
+    /** Everything except [MatchupEditorUiState.content]. */
+    private val controls = MutableStateFlow(MatchupEditorUiState())
+
+    /** Stored data the draft is compared and validated against. */
+    private data class Stored(
+        val original: MatchupDraft,
+        val savedPlan: MatchupPlan?,
+        val deckCards: List<DeckCard>,
+    )
+
+    private val stored = retryTrigger.restartable {
+        flow {
+            val deck = deckRepository.observeDeck(deckId).first() ?: throw AppException(AppError.NotFound)
+            val plan = matchupId?.let { loadPlan(it) }
+            val original = plan?.let(MatchupDraft::of) ?: MatchupDraft.empty(deck.format)
+            draft.compareAndSet(null, original)
+            emitAll(
+                combine(deckRepository.observeDeck(deckId), deckRepository.observeDeckCards(deckId)) { current, cards ->
+                    if (current == null) throw AppException(AppError.NotFound)
+                    Stored(original, plan, cards)
+                },
+            )
+        }.asUiState()
+    }
+
+    private val content = combine(stored, draft) { stored, draft ->
+        when (stored) {
+            is UiState.Success -> if (draft == null) UiState.Loading else UiState.Success(stored.data.toContent(draft))
+            is UiState.Error -> stored
+            UiState.Loading, UiState.Empty -> UiState.Loading
+        }
+    }
+
+    val uiState: StateFlow<MatchupEditorUiState> =
+        combine(content, controls) { content, controls -> controls.copy(content = content) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MatchupEditorUiState())
+
+    fun onRetry() = retryTrigger.retry()
+
+    fun onActionSelected(action: SideboardAction) = controls.update { it.copy(selectedAction = action) }
+
+    fun onOpponentNameChange(value: String) = editDraft { it.copy(opponentName = value) }
+
+    fun onFormatChange(format: DeckFormat) = editDraft { it.copy(format = format) }
+
+    fun onNotesChange(value: String) = editDraft { it.copy(notes = value) }
+
+    /** Adds one copy, never above what the deck section has. */
+    fun onIncrement(row: SideboardRow) = editDraft { draft ->
+        val current = draft.quantityOf(row.cardId, row.action)
+        if (current < row.available) draft.withQuantity(row.cardId, row.action, current + 1) else draft
+    }
+
+    fun onDecrement(row: SideboardRow) = editDraft { draft ->
+        val current = draft.quantityOf(row.cardId, row.action)
+        draft.withQuantity(row.cardId, row.action, (current - 1).coerceAtLeast(0))
+    }
+
+    /** Lowers or removes entries that no longer fit the deck (explicit user action). */
+    fun onFitToDeck() {
+        viewModelScope.launch {
+            val cards = try {
+                deckRepository.observeDeckCards(deckId).first()
+            } catch (e: AppException) {
+                controls.update { it.copy(error = e.error) }
+                return@launch
+            }
+            editDraft { it.withEntries(SideboardPlanValidator.fitToDeck(it.entries, cards)) }
+        }
+    }
+
+    fun onSave() {
+        val current = draft.value ?: return
+        if (controls.value.isSaving) return
+        controls.update { it.copy(isSaving = true, error = null) }
+        viewModelScope.launch {
+            val result = saveMatchup(
+                matchupId,
+                MatchupContent(
+                    deckId = deckId,
+                    opponentName = current.opponentName,
+                    format = current.format,
+                    notes = current.notes,
+                    entries = current.entries,
+                ),
+            )
+            controls.update {
+                when (result) {
+                    is AppResult.Success -> it.copy(isSaving = false, isFinished = true)
+                    is AppResult.Failure -> it.copy(isSaving = false, error = result.error)
+                }
+            }
+        }
+    }
+
+    /** Copies the saved version; the UI offers it only when there are no unsaved changes. */
+    fun onCopy(newOpponentName: String) {
+        val id = matchupId ?: return
+        viewModelScope.launch {
+            val result = matchupRepository.copyMatchup(id, newOpponentName)
+            controls.update {
+                when (result) {
+                    is AppResult.Success -> it.copy(copiedMatchupId = result.data)
+                    is AppResult.Failure -> it.copy(error = result.error)
+                }
+            }
+        }
+    }
+
+    fun onDeleteRequest() = controls.update { it.copy(isConfirmingDelete = true) }
+
+    fun onDeleteDismiss() = controls.update { it.copy(isConfirmingDelete = false) }
+
+    fun onDeleteConfirm() {
+        val id = matchupId ?: return
+        controls.update { it.copy(isConfirmingDelete = false) }
+        viewModelScope.launch {
+            val result = matchupRepository.deleteMatchup(id)
+            controls.update {
+                when (result) {
+                    is AppResult.Success -> it.copy(isFinished = true)
+                    is AppResult.Failure -> it.copy(error = result.error)
+                }
+            }
+        }
+    }
+
+    /** Back navigation: asks for confirmation if something would be lost. */
+    fun onBack() {
+        val isDirty = (uiState.value.content as? UiState.Success)?.data?.isDirty == true
+        controls.update { if (isDirty) it.copy(isConfirmingDiscard = true) else it.copy(isFinished = true) }
+    }
+
+    fun onDiscardDismiss() = controls.update { it.copy(isConfirmingDiscard = false) }
+
+    fun onDiscardConfirm() = controls.update { it.copy(isConfirmingDiscard = false, isFinished = true) }
+
+    fun onErrorShown() = controls.update { it.copy(error = null) }
+
+    private suspend fun loadPlan(id: Long): MatchupPlan =
+        when (val result = matchupRepository.getMatchup(id)) {
+            is AppResult.Failure -> throw AppException(result.error)
+            is AppResult.Success -> result.data.takeIf { it.matchup.deckId == deckId }
+                ?: throw AppException(AppError.NotFound)
+        }
+
+    private fun editDraft(change: (MatchupDraft) -> MatchupDraft) {
+        val updated = change(draft.value ?: return)
+        draft.value = updated
+        savedStateHandle[KEY_DRAFT] = Json.encodeToString(updated)
+        controls.update { it.copy(error = null) }
+    }
+
+    private fun Stored.toContent(draft: MatchupDraft): EditorContent {
+        val validation = SideboardPlanValidator.validate(draft.entries, deckCards)
+        return EditorContent(
+            isNew = matchupId == null,
+            draft = draft,
+            rowsIn = buildRows(SideboardAction.IN, draft, deckCards, savedPlan, validation),
+            rowsOut = buildRows(SideboardAction.OUT, draft, deckCards, savedPlan, validation),
+            validation = validation,
+            isDirty = draft != original,
+        )
+    }
+
+    private companion object {
+        const val KEY_DRAFT = "matchup_draft"
+    }
+}

@@ -16,11 +16,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -33,9 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,6 +47,7 @@ import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
 import ru.nyxsed.combobreaker.core.domain.integration.ImportWarning
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.ui.DeckFormatDropdown
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 
@@ -75,7 +69,7 @@ fun ImportDeckScreen(
     // Without warnings there is nothing to show: continue right away.
     LaunchedEffect(state.result) {
         val result = state.result
-        if (result != null && result.warnings.isEmpty()) onFinished(result.deckId, state.isUpdate)
+        if (result != null && !result.needsAttention) onFinished(result.deckId, state.isUpdate)
     }
     ImportDeckContent(
         state = state,
@@ -117,13 +111,17 @@ fun ImportDeckContent(
     }
 
     val result = state.result
-    if (result != null && result.warnings.isNotEmpty()) {
+    if (result != null && result.needsAttention) {
         AlertDialog(
             onDismissRequest = { onResultAcknowledged(result) },
             title = { Text(stringResource(R.string.import_done_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     result.warnings.forEach { Text("• " + warningText(it)) }
+                    if (result.matchupsNeedingReview.isNotEmpty()) {
+                        val names = result.matchupsNeedingReview.joinToString(", ")
+                        Text("• " + stringResource(R.string.import_warning_matchups, names))
+                    }
                 }
             },
             confirmButton = {
@@ -216,7 +214,7 @@ private fun ImportForm(
                     .testTag(ImportDeckTestTags.NAME),
             )
 
-            FormatDropdown(state.format, enabled = !state.isImporting, onFormatChange = onFormatChange)
+            DeckFormatDropdown(state.format, onFormatChange = onFormatChange, enabled = !state.isImporting)
         }
 
         state.error?.let { error ->
@@ -239,36 +237,6 @@ private fun ImportForm(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
                 Text(stringResource(if (state.isUpdate) R.string.import_submit_update else R.string.import_submit_new))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FormatDropdown(format: DeckFormat, enabled: Boolean, onFormatChange: (DeckFormat) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (enabled) expanded = it }) {
-        OutlinedTextField(
-            value = stringResource(format.labelRes()),
-            onValueChange = {},
-            readOnly = true,
-            enabled = enabled,
-            label = { Text(stringResource(R.string.import_format_label)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DeckFormat.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.labelRes())) },
-                    onClick = {
-                        onFormatChange(option)
-                        expanded = false
-                    },
-                )
             }
         }
     }

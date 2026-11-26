@@ -1,6 +1,8 @@
 package ru.nyxsed.combobreaker.core.domain.usecase
 
+import kotlinx.coroutines.flow.first
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.error.map
 import ru.nyxsed.combobreaker.core.domain.integration.DeckImportSource
@@ -27,6 +29,8 @@ data class DeckImportRequest(
 data class DeckImportOutcome(
     val deckId: Long,
     val warnings: List<ImportWarning>,
+    /** After a re-import: opponents whose saved sideboard plans no longer fit the deck. */
+    val matchupsNeedingReview: List<String> = emptyList(),
 )
 
 /**
@@ -39,6 +43,7 @@ data class DeckImportOutcome(
 class ImportDeckUseCase @Inject constructor(
     private val sources: Set<@JvmSuppressWildcards DeckImportSource>,
     private val deckRepository: DeckRepository,
+    private val observeMatchupOverviews: ObserveMatchupOverviewsUseCase,
 ) {
 
     suspend operator fun invoke(request: DeckImportRequest): AppResult<DeckImportOutcome> {
@@ -76,9 +81,20 @@ class ImportDeckUseCase @Inject constructor(
         return if (targetId == null) {
             deckRepository.createDeck(content).map { DeckImportOutcome(it, imported.warnings) }
         } else {
-            deckRepository.updateDeckContent(targetId, content).map { DeckImportOutcome(targetId, imported.warnings) }
+            deckRepository.updateDeckContent(targetId, content).map {
+                DeckImportOutcome(targetId, imported.warnings, matchupsNeedingReview(targetId))
+            }
         }
     }
+
+    /** Re-checks the saved plans of an updated deck. The import has succeeded either way. */
+    private suspend fun matchupsNeedingReview(deckId: Long): List<String> =
+        try {
+            observeMatchupOverviews(deckId).first().filter { it.needsReview }.map { it.plan.matchup.opponentName }
+        } catch (e: AppException) {
+            // The deck page checks the plans again, so nothing is lost.
+            emptyList()
+        }
 
     companion object {
         /**

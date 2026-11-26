@@ -34,3 +34,10 @@ data class SideboardChangeWithCard(
     @Relation(parentColumn = "card_id", entityColumn = "id")
     val card: CardEntity,
 )
+
+data class MatchupWithChanges(
+    @Embedded
+    val matchup: MatchupEntity,
+    @Relation(entity = MatchupSideboardChangeEntity::class, parentColumn = "id", entityColumn = "matchup_id")
+    val changes: List<SideboardChangeWithCard>,
+)

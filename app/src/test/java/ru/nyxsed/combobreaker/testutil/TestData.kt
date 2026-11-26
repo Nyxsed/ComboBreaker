@@ -7,6 +7,9 @@ import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.model.Matchup
+import ru.nyxsed.combobreaker.core.model.MatchupPlan
+import ru.nyxsed.combobreaker.core.model.MatchupSideboardChange
+import ru.nyxsed.combobreaker.core.model.SideboardAction
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -40,11 +43,24 @@ object TestData {
     fun deckCard(cardId: Long, name: String, quantity: Int, board: DeckBoard) =
         DeckCard(Card(id = cardId, name = name), quantity, board)
 
-    fun matchup(id: Long = 1, deckId: Long = 1, opponent: String = "Opponent $id") = Matchup(
+    fun matchup(id: Long = 1, deckId: Long = 1, opponent: String = "Opponent $id", notes: String? = null) = Matchup(
         id = id,
         deckId = deckId,
         opponentName = opponent,
+        format = DeckFormat.MODERN,
+        notes = notes,
         createdAt = NOW,
         updatedAt = NOW,
     )
+
+    fun plan(
+        id: Long = 1,
+        deckId: Long = 1,
+        opponent: String = "Opponent $id",
+        notes: String? = null,
+        changes: List<MatchupSideboardChange> = emptyList(),
+    ) = MatchupPlan(matchup(id, deckId, opponent, notes), changes)
+
+    fun change(cardId: Long, name: String, action: SideboardAction, quantity: Int, matchupId: Long = 1) =
+        MatchupSideboardChange(cardId * 10, matchupId, Card(id = cardId, name = name), action, quantity)
 }

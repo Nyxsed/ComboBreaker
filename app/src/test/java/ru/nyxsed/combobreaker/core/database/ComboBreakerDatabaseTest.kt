@@ -74,7 +74,13 @@ class ComboBreakerDatabaseTest {
     private suspend fun insertCard(name: String): Long = db.cardDao().insertOrIgnore(CardEntity(name = name))
 
     private suspend fun insertMatchup(deckId: Long, opponent: String = "Opponent"): Long = db.matchupDao().insert(
-        MatchupEntity(deckId = deckId, opponentName = opponent, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH),
+        MatchupEntity(
+            deckId = deckId,
+            opponentName = opponent,
+            format = DeckFormat.PIONEER,
+            createdAt = Instant.EPOCH,
+            updatedAt = Instant.EPOCH,
+        ),
     )
 
     private fun content(
@@ -90,6 +96,12 @@ class ComboBreakerDatabaseTest {
         cards = cards,
         replacedBoards = boards,
     )
+
+    private fun countSideboardRows(): Int =
+        db.query("SELECT COUNT(*) FROM matchup_sideboard_changes", null).use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
 
     private fun AppResult<Long>.id() = (this as AppResult.Success).data
 
@@ -202,7 +214,7 @@ class ComboBreakerDatabaseTest {
         repository.setActiveDeck(deckId)
         val matchupId = insertMatchup(deckId)
         val sbCard = db.cardDao().getByName("Hand-made Sideboard Card")!!.id
-        db.matchupDao().upsertSideboardChanges(
+        db.matchupDao().insertSideboardChanges(
             listOf(MatchupSideboardChangeEntity(matchupId = matchupId, cardId = sbCard, action = SideboardAction.IN, quantity = 2)),
         )
 
@@ -239,8 +251,9 @@ class ComboBreakerDatabaseTest {
             ),
             cards,
         )
-        assertEquals("Opponent", db.matchupDao().observeMatchup(matchupId).first()?.opponentName)
-        assertEquals(1, db.matchupDao().observeSideboardChanges(matchupId).first().size)
+        val keptMatchup = db.matchupDao().getWithChanges(matchupId)!!
+        assertEquals("Opponent", keptMatchup.matchup.opponentName)
+        assertEquals(1, keptMatchup.changes.size)
     }
 
     @Test
@@ -258,15 +271,15 @@ class ComboBreakerDatabaseTest {
         val cardId = insertCard("Abrade")
         db.deckCardDao().upsert(listOf(DeckCardEntity(deckId, cardId, DeckBoard.SIDEBOARD, 2)))
         val matchupId = insertMatchup(deckId)
-        db.matchupDao().upsertSideboardChanges(
+        db.matchupDao().insertSideboardChanges(
             listOf(MatchupSideboardChangeEntity(matchupId = matchupId, cardId = cardId, action = SideboardAction.IN, quantity = 2)),
         )
 
         assertEquals(AppResult.Success(Unit), repository.deleteDeck(deckId))
 
         assertTrue(db.deckCardDao().observeDeckCards(deckId).first().isEmpty())
-        assertNull(db.matchupDao().observeMatchup(matchupId).first())
-        assertTrue(db.matchupDao().observeSideboardChanges(matchupId).first().isEmpty())
+        assertNull(db.matchupDao().getWithChanges(matchupId))
+        assertEquals(0, countSideboardRows())
         // Cards are shared and stay in the database.
         assertEquals("Abrade", db.cardDao().getById(cardId)?.name)
     }
@@ -350,14 +363,14 @@ class ComboBreakerDatabaseTest {
         val inCard = insertCard("Pyroblast")
         val outCard = insertCard("Brainstorm")
         val matchupId = insertMatchup(deckId, "Blue deck")
-        db.matchupDao().upsertSideboardChanges(
+        db.matchupDao().insertSideboardChanges(
             listOf(
                 MatchupSideboardChangeEntity(matchupId = matchupId, cardId = outCard, action = SideboardAction.OUT, quantity = 1),
                 MatchupSideboardChangeEntity(matchupId = matchupId, cardId = inCard, action = SideboardAction.IN, quantity = 2),
             ),
         )
 
-        val changes = OfflineMatchupRepository(db.matchupDao()).observeSideboardChanges(matchupId).first()
+        val changes = OfflineMatchupRepository(db, TestData.CLOCK).observeDeckMatchups(deckId).first().single().changes
 
         assertEquals(
             listOf("Pyroblast" to SideboardAction.IN, "Brainstorm" to SideboardAction.OUT),
