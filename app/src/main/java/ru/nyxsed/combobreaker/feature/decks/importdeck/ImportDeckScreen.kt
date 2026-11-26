@@ -174,7 +174,7 @@ private fun ImportForm(
                     value = state.link,
                     onValueChange = onLinkChange,
                     label = { Text(stringResource(R.string.import_link_label)) },
-                    placeholder = { Text("https://moxfield.com/decks/…") },
+                    placeholder = { Text(stringResource(R.string.import_link_placeholder)) },
                     singleLine = true,
                     enabled = !state.isImporting,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),

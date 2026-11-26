@@ -25,7 +25,7 @@ import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
 import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToMatchupEditor
-import ru.nyxsed.combobreaker.feature.playmode.playModeScreen
+import ru.nyxsed.combobreaker.feature.playmode.navigation.playModeGraph
 import ru.nyxsed.combobreaker.feature.settings.settingsScreen
 
 /** Root composable: bottom navigation + navigation graph of all features. */
@@ -63,7 +63,10 @@ fun ComboBreakerApp(
                     matchupEditorScreen(navController)
                 },
             )
-            playModeScreen()
+            playModeGraph(
+                navController = navController,
+                onOpenDecks = { navController.navigateToTopLevel(TopLevelDestination.DECKS) },
+            )
             cardPoolScreen()
             combosScreen()
             settingsScreen()

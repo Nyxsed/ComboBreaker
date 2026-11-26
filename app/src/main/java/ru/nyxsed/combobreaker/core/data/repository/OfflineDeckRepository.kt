@@ -40,6 +40,11 @@ class OfflineDeckRepository @Inject constructor(
             .map { rows -> rows.map { it.toModel() } }
             .mapLocalErrors()
 
+    override fun observeActiveDeck(): Flow<Deck?> =
+        deckDao.observeActiveDeck()
+            .map { it?.toModel() }
+            .mapLocalErrors()
+
     override fun observeDeck(deckId: Long): Flow<Deck?> =
         deckDao.observeDeck(deckId)
             .map { it?.toModel() }

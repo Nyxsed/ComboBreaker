@@ -196,6 +196,9 @@ class ComboBreakerDatabaseTest {
         val summaries = repository.observeDeckSummaries().first()
         assertEquals(listOf(second, first), summaries.map { it.deck.id })
         assertEquals(listOf(true, false), summaries.map { it.deck.isActive })
+        assertEquals(second, repository.observeActiveDeck().first()?.id)
+        repository.deleteDeck(second)
+        assertNull(repository.observeActiveDeck().first())
         assertEquals(AppResult.Failure(AppError.NotFound), repository.setActiveDeck(999))
     }
 

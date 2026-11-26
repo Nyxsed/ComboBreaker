@@ -50,7 +50,7 @@ class AppLaunchTest {
 
     @Test
     fun stubSectionsAreClearlyMarked() {
-        listOf(R.string.nav_play_mode, R.string.nav_card_pool, R.string.nav_combos).forEach { label ->
+        listOf(R.string.nav_card_pool, R.string.nav_combos).forEach { label ->
             tab(label).performClick()
             tab(label).assertIsSelected()
             composeRule.onNodeWithTag(FEATURE_STUB_TEST_TAG).assertIsDisplayed()

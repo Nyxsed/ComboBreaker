@@ -29,6 +29,7 @@ import ru.nyxsed.combobreaker.core.model.MtgColor
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
+import ru.nyxsed.combobreaker.core.ui.rarityLabelRes
 import ru.nyxsed.combobreaker.feature.decks.details.printingLabel
 
 @Composable
@@ -107,7 +108,7 @@ private fun PrintingsSection(printings: List<CardPrinting>) {
             headlineContent = { Text(listOfNotNull(printing.setName, printingLabel(printing)).joinToString(" · ")) },
             supportingContent = {
                 val parts = listOfNotNull(
-                    printing.rarity?.replaceFirstChar { it.uppercase() },
+                    printing.rarity?.let { rarity -> rarityLabelRes(rarity)?.let { stringResource(it) } ?: rarity },
                     printing.finish?.let { stringResource(it.labelRes()) },
                 )
                 if (parts.isNotEmpty()) Text(parts.joinToString(" · "))

@@ -80,6 +80,18 @@ fun CardFinish.labelRes(): Int = when (this) {
     CardFinish.ETCHED -> R.string.finish_etched
 }
 
+/** Label of a Scryfall rarity key; `null` for a value the app does not know. */
+@StringRes
+fun rarityLabelRes(rarity: String): Int? = when (rarity.lowercase()) {
+    "common" -> R.string.rarity_common
+    "uncommon" -> R.string.rarity_uncommon
+    "rare" -> R.string.rarity_rare
+    "mythic" -> R.string.rarity_mythic
+    "special" -> R.string.rarity_special
+    "bonus" -> R.string.rarity_bonus
+    else -> null
+}
+
 @StringRes
 fun DeckSourceType.labelRes(): Int = when (this) {
     DeckSourceType.MANUAL -> R.string.source_manual
@@ -94,8 +106,7 @@ fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.theme_dark
 }
 
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-
-/** Date in the device locale and time zone, e.g. "12 мая 2026 г.". */
+/** Date in the current locale and time zone, e.g. "May 12, 2026". */
 fun Instant.formatAsLocalDate(zone: ZoneId = ZoneId.systemDefault()): String =
-    dateFormatter.format(atZone(zone))
+    // The formatter is not cached: it captures the locale, which can change while the app is running.
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(atZone(zone))

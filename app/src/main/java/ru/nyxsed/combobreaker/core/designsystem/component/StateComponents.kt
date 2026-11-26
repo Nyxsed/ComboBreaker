@@ -111,11 +111,11 @@ private fun CenteredMessage(
 @Preview(showBackground = true)
 @Composable
 private fun ErrorStatePreview() {
-    ComboBreakerTheme { ErrorState(message = "Не удалось прочитать данные", onRetry = {}) }
+    ComboBreakerTheme { ErrorState(message = "Couldn't read the data", onRetry = {}) }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun EmptyStatePreview() {
-    ComboBreakerTheme { EmptyState(title = "Пусто", message = "Здесь пока ничего нет") }
+    ComboBreakerTheme { EmptyState(title = "Empty", message = "There is nothing here yet") }
 }

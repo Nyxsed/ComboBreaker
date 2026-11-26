@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian translation of values/strings.xml. -->
+<resources>
+    <!-- Common actions and statuses -->
+    <string name="action_back">Назад</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_copy">Копировать</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_more">Ещё</string>
+    <string name="field_format">Формат</string>
+    <string name="status_in_development">В разработке</string>
+
+    <!-- Errors -->
+    <string name="error_network">Нет соединения с сервером. Проверьте подключение к интернету.</string>
+    <string name="error_remote">Внешний сервис вернул ошибку. Попробуйте позже.</string>
+    <string name="error_not_found">Запись не найдена. Возможно, она была удалена.</string>
+    <string name="error_storage">Не удалось прочитать или сохранить данные на устройстве.</string>
+    <string name="error_invalid_data">Данные имеют неожиданный формат.</string>
+    <string name="error_unknown">Произошла непредвиденная ошибка.</string>
+    <string name="error_unsupported_link">Ссылка не поддерживается. Вставьте ссылку на колоду Moxfield вида https://moxfield.com/decks/….</string>
+    <string name="error_deck_not_available">Колода не найдена или закрыта для просмотра. Откройте к ней доступ на Moxfield или импортируйте её текстом.</string>
+    <string name="error_empty_deck_list">В списке не найдено ни одной карты. Проверьте формат: «4 Lightning Bolt».</string>
+    <string name="error_deck_name_required">Укажите название колоды.</string>
+    <string name="error_opponent_name_required">Укажите название колоды или архетипа соперника.</string>
+    <string name="error_invalid_sideboard_plan">План сайдборда не соответствует составу колоды. Исправьте отмеченные карты.</string>
+
+    <!-- Navigation -->
+    <string name="nav_decks">Колоды</string>
+    <string name="nav_play_mode">Игра</string>
+    <string name="nav_card_pool">Пул карт</string>
+    <string name="nav_combos">Комбо</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Deck formats -->
+    <string name="format_other">Другой формат</string>
+
+    <!-- Deck boards -->
+    <string name="board_commander">Командир</string>
+    <string name="board_companion">Компаньон</string>
+    <string name="board_main">Основная колода</string>
+    <string name="board_sideboard">Сайдборд</string>
+    <string name="board_maybeboard">Кандидаты</string>
+    <string name="board_signature_spells">Фирменные заклинания</string>
+    <string name="board_attractions">Аттракционы</string>
+    <string name="board_contraptions">Устройства</string>
+    <string name="board_stickers">Стикеры</string>
+    <string name="board_planes">Миры</string>
+    <string name="board_schemes">Замыслы</string>
+    <string name="board_tokens">Токены</string>
+
+    <!-- Card finishes -->
+    <string name="finish_nonfoil">Без фольги</string>
+    <string name="finish_foil">Фольга</string>
+    <string name="finish_etched">Фольга с гравировкой</string>
+
+    <!-- Card rarities -->
+    <string name="rarity_common">Обычная</string>
+    <string name="rarity_uncommon">Необычная</string>
+    <string name="rarity_rare">Редкая</string>
+    <string name="rarity_mythic">Мифическая редкая</string>
+    <string name="rarity_special">Особая</string>
+    <string name="rarity_bonus">Бонусная</string>
+
+    <!-- Deck sources -->
+    <string name="source_manual">Создана вручную</string>
+    <string name="source_text">Текстовый список</string>
+
+    <plurals name="cards_count">
+        <item quantity="one">%d карта</item>
+        <item quantity="few">%d карты</item>
+        <item quantity="many">%d карт</item>
+        <item quantity="other">%d карты</item>
+    </plurals>
+
+    <!-- feature/decks: library -->
+    <string name="deck_library_title">Колоды</string>
+    <string name="deck_library_empty_title">Колод пока нет</string>
+    <string name="deck_library_empty_message">Импортируйте колоду по ссылке Moxfield или из текстового списка. Колоды хранятся только на этом устройстве и доступны без интернета.</string>
+    <string name="deck_library_add">Добавить колоду</string>
+    <string name="deck_library_search">Поиск по названию</string>
+    <string name="deck_library_clear_search">Очистить поиск</string>
+    <string name="deck_library_all_formats">Все форматы</string>
+    <string name="deck_library_no_matches">Нет колод, подходящих под поиск и фильтр.</string>
+    <string name="deck_library_counts">%1$s · %2$s · сайдборд %3$d</string>
+    <string name="deck_library_commanders">Командир: %1$s</string>
+    <string name="deck_library_source_and_date">%1$s · обновлено %2$s</string>
+    <string name="deck_active">Активная</string>
+    <string name="deck_action_open">Открыть</string>
+    <string name="deck_action_make_active">Сделать активной</string>
+    <string name="deck_action_reimport">Обновить из источника</string>
+    <string name="deck_delete_title">Удалить колоду?</string>
+    <string name="deck_delete_message">Колода «%1$s» будет удалена вместе с матчапами и заметками. Это действие нельзя отменить.</string>
+
+    <!-- feature/decks: import -->
+    <string name="import_title_new">Добавить колоду</string>
+    <string name="import_title_update">Обновить колоду</string>
+    <string name="import_mode_link">Ссылка</string>
+    <string name="import_mode_text">Текст</string>
+    <string name="import_link_label">Ссылка на публичную колоду Moxfield</string>
+    <string name="import_link_info">Название, формат, все разделы (командир, компаньон, основная колода, сайдборд, кандидаты, токены и другие), издания и данные карт берутся из Moxfield. Колода должна быть публичной или доступной по ссылке. Пароль Moxfield не нужен.\n\nИсточник данных Moxfield не является официально документированным открытым API: если Moxfield откажет в запросе, будет использован сервис Commander Spellbook — он передаёт только командира и основную колоду.</string>
+    <string name="import_text_label">Список карт</string>
+    <string name="import_text_info">Поддерживаются экспорты MTG Arena, MTGO, Moxfield и Archidekt: строки вида «4 Название» или «4x Название (SET) 123» и префикс «SB:». Названия разделов пишутся по-английски: Commander, Companion, Deck, Sideboard, Maybeboard, Tokens. Работает без интернета.</string>
+    <string name="import_name_label">Название колоды</string>
+    <string name="import_name_supporting">Можно оставить пустым, если название есть в тексте (строка «Name …» из Arena)</string>
+    <string name="import_submit_new">Импортировать</string>
+    <string name="import_submit_update">Обновить</string>
+    <string name="import_update_info">Заметки, матчапы и отметка активной колоды сохранятся. Будут заменены только разделы, которые передаёт источник.</string>
+    <string name="import_done_title">Колода сохранена</string>
+    <string name="import_done_open">Открыть колоду</string>
+    <string name="import_warning_unrecognized">Пропущены нераспознанные строки (%1$d): %2$s</string>
+    <string name="import_warning_sections">Источник не передаёт разделы: %1$s. Уже сохранённые карты этих разделов не изменяются; добавить их можно импортом текстом.</string>
+    <string name="import_warning_fallback">Moxfield отклонил запрос, поэтому колода получена через Commander Spellbook с неполными данными: без названия, формата, изданий и данных карт.</string>
+    <string name="import_warning_unsupported_sections">Пропущены разделы, которые приложение пока не поддерживает: %1$s.</string>
+    <string name="import_warning_companion">Компаньон, если он есть, передаётся источником в составе основной колоды.</string>
+    <string name="import_warning_matchups">Планы сайдборда против: %1$s — больше не соответствуют колоде. Откройте их на вкладке «Матчапы».</string>
+
+    <!-- feature/decks: details -->
+    <string name="deck_details_title">Колода</string>
+    <string name="deck_details_updated">Обновлено %1$s</string>
+    <string name="deck_details_author">Автор: %1$s</string>
+    <string name="deck_details_open_source">Открыть в источнике</string>
+    <string name="deck_details_no_cards">В колоде пока нет карт.</string>
+    <string name="deck_details_notes">Заметки</string>
+    <string name="deck_details_no_notes">Заметок нет. Они сохраняются при обновлении колоды.</string>
+    <string name="deck_details_edit_notes">Изменить заметки</string>
+    <string name="deck_details_tab_cards">Карты</string>
+    <string name="deck_details_tab_matchups">Матчапы · %1$d</string>
+
+    <!-- feature/decks: card details -->
+    <string name="card_details_title">Карта</string>
+    <string name="card_details_in_deck">В колоде</string>
+    <string name="card_details_data">Данные карты</string>
+    <string name="card_details_no_data">Источник импорта передал только название карты. Данные карты появятся после импорта колоды из Moxfield, где она есть.</string>
+    <string name="card_details_mana_cost">Мана-стоимость</string>
+    <string name="card_details_mana_value">Мана-ценность</string>
+    <string name="card_details_colors">Цвета</string>
+    <string name="card_details_color_identity">Цветовая принадлежность</string>
+    <string name="card_details_printings">Издание и отделка</string>
+    <string name="card_details_type">Тип</string>
+    <string name="card_details_text">Текст</string>
+    <string name="card_details_identifiers">Идентификаторы</string>
+    <string name="card_details_no_identifiers">Источник не передал идентификаторы карты.</string>
+    <string name="card_details_source_card_id">ID карты в источнике</string>
+    <string name="card_details_printing_id">ID издания</string>
+
+    <!-- feature/matchups: list on the deck page -->
+    <string name="matchups_add">Добавить матчап</string>
+    <string name="matchups_search">Поиск по названию соперника</string>
+    <string name="matchups_empty">Матчапов пока нет. Добавьте план сайдбординга против соперника — он сохранится только для этой колоды.</string>
+    <string name="matchups_nothing_found">Нет матчапов с таким названием.</string>
+    <string name="matchups_item_summary">%1$s · добавить %2$d · убрать %3$d · %4$s</string>
+    <string name="matchups_has_notes">есть заметки</string>
+    <string name="matchups_no_notes">без заметок</string>
+    <string name="matchups_needs_review">План не соответствует колоде — проверьте его</string>
+    <string name="matchups_unbalanced">Добавляется и убирается разное число карт</string>
+    <string name="matchups_copy_name">%1$s (копия)</string>
+    <string name="matchup_delete_title">Удалить матчап?</string>
+    <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда и заметками. Это действие нельзя отменить.</string>
+
+    <!-- feature/matchups: editor -->
+    <string name="matchup_editor_title_new">Новый матчап</string>
+    <string name="matchup_editor_title_edit">Матчап</string>
+    <string name="matchup_editor_opponent">Колода или архетип соперника</string>
+    <string name="matchup_editor_notes">Заметки</string>
+    <string name="matchup_editor_notes_hint">План игры\nВажные карты соперника\nЧто убирать в первую очередь\nОсобенности, когда вы ходите первым или вторым\nДругое</string>
+    <string name="matchup_editor_in">Добавить · %1$d</string>
+    <string name="matchup_editor_out">Убрать · %1$d</string>
+    <string name="matchup_editor_in_title">Добавить из сайдборда</string>
+    <string name="matchup_editor_out_title">Убрать из основной колоды</string>
+    <string name="matchup_editor_no_sideboard">В сайдборде этой колоды нет карт.</string>
+    <string name="matchup_editor_no_mainboard">В основной колоде нет карт.</string>
+    <string name="matchup_editor_available">В этом разделе: %1$d</string>
+    <string name="matchup_editor_add_copy">Добавить копию: %1$s</string>
+    <string name="matchup_editor_remove_copy">Убрать копию: %1$s</string>
+    <string name="matchup_issue_not_in_sideboard">Карты нет в сайдборде</string>
+    <string name="matchup_issue_not_in_mainboard">Карты нет в основной колоде</string>
+    <string name="matchup_issue_too_many">Выбрано %1$d, в колоде только %2$d</string>
+    <string name="matchup_issue_quantity">Недопустимое количество</string>
+    <string name="matchup_editor_issues">Колода изменилась, и план ей не соответствует. Проблемных карт: среди добавляемых — %1$d, среди убираемых — %2$d. Сохранить можно после исправления.</string>
+    <string name="matchup_editor_fit_to_deck">Подогнать под колоду</string>
+    <string name="matchup_editor_unbalanced">Внимание: добавляется %1$d, убирается %2$d — размер колоды после сайдборда изменится. Проверьте, что это допустимо в вашем формате.</string>
+    <string name="matchup_editor_copy_needs_save">Копировать (сначала сохраните)</string>
+    <string name="matchup_editor_discard_title">Выйти без сохранения?</string>
+    <string name="matchup_editor_discard_message">Несохранённые изменения будут потеряны.</string>
+    <string name="matchup_editor_discard_confirm">Не сохранять</string>
+    <string name="matchup_editor_keep_editing">Продолжить редактирование</string>
+
+    <!-- feature/playmode -->
+    <string name="play_mode_title">Режим игры</string>
+    <string name="play_mode_no_decks_title">Колод пока нет</string>
+    <string name="play_mode_no_decks_message">Импортируйте колоду и подготовьте для неё матчапы — здесь появятся готовые планы.</string>
+    <string name="play_mode_go_to_decks">Перейти к колодам</string>
+    <string name="play_mode_choose_deck">Выберите активную колоду</string>
+    <string name="play_mode_active_deck">Активная колода</string>
+    <string name="play_mode_switch_deck">Сменить</string>
+    <string name="play_mode_choose_opponent">Против кого играете?</string>
+    <string name="play_mode_matchup_counts">Добавить %1$d · убрать %2$d</string>
+    <string name="play_mode_no_matchups_title">Для этой колоды нет матчапов</string>
+    <string name="play_mode_no_matchups_message">Добавьте их на вкладке «Матчапы» на странице колоды.</string>
+    <string name="play_plan_totals">Добавить %1$d  ·  Убрать %2$d</string>
+    <string name="play_plan_in_header">Добавить · %1$d</string>
+    <string name="play_plan_out_header">Убрать · %1$d</string>
+    <string name="play_plan_advice_header">Совет</string>
+    <string name="play_plan_nothing_in">Ничего не добавляем.</string>
+    <string name="play_plan_nothing_out">Ничего не убираем.</string>
+    <string name="play_plan_no_advice">Совет не записан.</string>
+    <string name="play_plan_unbalanced">Добавляется и убирается разное число карт: размер колоды изменится.</string>
+    <string name="play_plan_needs_review">Колода изменилась после подготовки плана. Проверьте отмеченные карты.</string>
+    <string name="play_plan_only_available">Сейчас в колоде только %1$d</string>
+    <string name="play_plan_other_opponent">Другой соперник</string>
+    <string name="card_image_placeholder">Нет фото</string>
+    <string name="card_image_description">Изображение карты %1$s</string>
+
+    <!-- feature/cardpool -->
+    <string name="card_pool_title">Пул карт</string>
+    <string name="card_pool_stub">Пул карт: все карты из ваших колод в одном месте. Будет реализован в одном из следующих обновлений.</string>
+
+    <!-- feature/combos -->
+    <string name="combos_title">Комбинации</string>
+    <string name="combos_stub">Поиск комбинаций для карт ваших колод через внешний сервис (Commander Spellbook). Будет реализован в одном из следующих обновлений.</string>
+
+    <!-- feature/settings -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_section_appearance">Оформление</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="settings_dynamic_color">Цвета обоев</string>
+    <string name="settings_dynamic_color_description">Material You: цвета интерфейса подстраиваются под обои</string>
+    <string name="settings_section_about">О приложении</string>
+    <string name="settings_local_data">Все данные хранятся только на этом устройстве. Регистрация и облачный аккаунт не нужны.</string>
+    <string name="settings_version">Версия %1$s</string>
+</resources>

@@ -30,6 +30,9 @@ interface DeckDao {
     )
     fun observeDeckSummaries(): Flow<List<DeckSummaryRow>>
 
+    @Query("SELECT * FROM decks WHERE is_active = 1 LIMIT 1")
+    fun observeActiveDeck(): Flow<DeckEntity?>
+
     @Query("SELECT * FROM decks WHERE id = :deckId")
     fun observeDeck(deckId: Long): Flow<DeckEntity?>
 

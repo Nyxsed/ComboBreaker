@@ -12,7 +12,7 @@ import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.feature.cardpool.CardPoolRoute
 import ru.nyxsed.combobreaker.feature.combos.CombosRoute
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
-import ru.nyxsed.combobreaker.feature.playmode.PlayModeRoute
+import ru.nyxsed.combobreaker.feature.playmode.navigation.PlayModeGraph
 import ru.nyxsed.combobreaker.feature.settings.SettingsRoute
 import kotlin.reflect.KClass
 
@@ -24,7 +24,7 @@ enum class TopLevelDestination(
     @param:StringRes val labelRes: Int,
 ) {
     DECKS(DecksGraph, DecksGraph::class, Icons.AutoMirrored.Filled.List, R.string.nav_decks),
-    PLAY_MODE(PlayModeRoute, PlayModeRoute::class, Icons.Filled.PlayArrow, R.string.nav_play_mode),
+    PLAY_MODE(PlayModeGraph, PlayModeGraph::class, Icons.Filled.PlayArrow, R.string.nav_play_mode),
     CARD_POOL(CardPoolRoute, CardPoolRoute::class, Icons.Filled.Search, R.string.nav_card_pool),
     COMBOS(CombosRoute, CombosRoute::class, Icons.Filled.Star, R.string.nav_combos),
     SETTINGS(SettingsRoute, SettingsRoute::class, Icons.Filled.Settings, R.string.nav_settings),

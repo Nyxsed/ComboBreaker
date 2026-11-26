@@ -18,6 +18,9 @@ interface DeckRepository {
     /** Active deck first, then most recently updated. */
     fun observeDeckSummaries(): Flow<List<DeckSummary>>
 
+    /** The deck the user plays with; `null` if none is chosen. */
+    fun observeActiveDeck(): Flow<Deck?>
+
     /** Emits `null` when the deck does not exist (or was deleted). */
     fun observeDeck(deckId: Long): Flow<Deck?>
 

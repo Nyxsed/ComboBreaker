@@ -73,5 +73,5 @@ fun StatusBadge(text: String, modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 private fun FeatureStubPreview() {
-    ComboBreakerTheme { FeatureStub(description = "Раздел появится в следующих версиях.") }
+    ComboBreakerTheme { FeatureStub(description = "This section will appear in a future version.") }
 }

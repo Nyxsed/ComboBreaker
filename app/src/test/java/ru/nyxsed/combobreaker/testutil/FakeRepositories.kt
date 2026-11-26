@@ -38,6 +38,8 @@ class FakeDeckRepository : DeckRepository {
 
     override fun observeDeckSummaries(): Flow<List<DeckSummary>> = failingOr(summaries)
 
+    override fun observeActiveDeck(): Flow<Deck?> = failingOr(decks.map { all -> all.values.firstOrNull { it.isActive } })
+
     override fun observeDeck(deckId: Long): Flow<Deck?> = failingOr(decks.map { it[deckId] })
 
     override fun observeDeckCards(deckId: Long): Flow<List<DeckCard>> =
@@ -57,7 +59,10 @@ class FakeDeckRepository : DeckRepository {
         summaries.update { list -> list.filterNot { it.deck.id == deckId } }
     }
 
-    override suspend fun setActiveDeck(deckId: Long): AppResult<Unit> = write { activated += deckId }
+    override suspend fun setActiveDeck(deckId: Long): AppResult<Unit> = write {
+        activated += deckId
+        decks.update { all -> all.mapValues { (id, deck) -> deck.copy(isActive = id == deckId) } }
+    }
 
     override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = write {
         decks.update { map -> map[deckId]?.let { map + (deckId to it.copy(notes = notes)) } ?: map }

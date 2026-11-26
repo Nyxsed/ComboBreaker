@@ -1,0 +1,269 @@
+package ru.nyxsed.combobreaker.feature.playmode.plan
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
+import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
+import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
+import ru.nyxsed.combobreaker.core.domain.play.PlayCard
+import ru.nyxsed.combobreaker.core.domain.play.PlayPlan
+import ru.nyxsed.combobreaker.core.domain.play.SideboardGuide
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.Matchup
+import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.core.ui.UiState
+import ru.nyxsed.combobreaker.core.ui.UiStateContent
+import java.time.Instant
+
+object PlayPlanTestTags {
+    const val LIST = "play_plan_list"
+    const val TOTALS = "play_plan_totals"
+    const val BACK_TO_MATCHUPS = "play_plan_back_to_matchups"
+    fun card(action: SideboardAction, cardName: String) = "play_plan_card_${action}_$cardName"
+}
+
+@Composable
+fun PlayPlanScreen(
+    onBackToMatchups: () -> Unit,
+    viewModel: PlayPlanViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isOutdated = (state as? UiState.Success)?.data?.isDeckActive == false
+    LaunchedEffect(isOutdated) {
+        if (isOutdated) onBackToMatchups()
+    }
+    PlayPlanScreenContent(state = state, onBackToMatchups = onBackToMatchups, onRetry = viewModel::onRetry)
+}
+
+@Composable
+fun PlayPlanScreenContent(
+    state: UiState<PlayPlanContent>,
+    onBackToMatchups: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val content = (state as? UiState.Success)?.data
+    ScreenScaffold(
+        title = content?.plan?.matchup?.opponentName ?: stringResource(R.string.play_mode_title),
+        onNavigateBack = onBackToMatchups,
+        bottomBar = {
+            Button(
+                onClick = onBackToMatchups,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.m, vertical = Spacing.s)
+                    .heightIn(min = 48.dp)
+                    .testTag(PlayPlanTestTags.BACK_TO_MATCHUPS),
+            ) {
+                Text(stringResource(R.string.play_plan_other_opponent))
+            }
+        },
+    ) { padding ->
+        val modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+        UiStateContent(state = state, modifier = modifier, onRetry = onRetry) { data ->
+            LazyColumn(
+                modifier = modifier.testTag(PlayPlanTestTags.LIST),
+                contentPadding = PaddingValues(bottom = Spacing.m),
+            ) {
+                item(key = "totals") { Totals(data.deckName, data.plan.guide) }
+                swapBlock(SideboardAction.IN, data.plan.guide.cardsIn, data.plan.guide.totalIn)
+                swapBlock(SideboardAction.OUT, data.plan.guide.cardsOut, data.plan.guide.totalOut)
+                advice(data.plan.matchup.notes)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Totals(deckName: String, guide: SideboardGuide) {
+    Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+        Text(deckName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(R.string.play_plan_totals, guide.totalIn, guide.totalOut),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag(PlayPlanTestTags.TOTALS),
+        )
+        if (guide.needsReview) {
+            Notice(
+                stringResource(R.string.play_plan_needs_review),
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer,
+            )
+        } else if (guide.isUnbalanced) {
+            Notice(
+                stringResource(R.string.play_plan_unbalanced),
+                MaterialTheme.colorScheme.tertiaryContainer,
+                MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Notice(text: String, container: Color, content: Color) {
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.s),
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Spacing.s))
+    }
+}
+
+/** Colored full-width header: the blocks are told apart by text and color, not by color alone. */
+@Composable
+private fun BlockHeader(text: String, container: Color, content: Color) {
+    Surface(color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .padding(horizontal = Spacing.m, vertical = Spacing.s)
+                .semantics { heading() },
+        )
+    }
+}
+
+private fun LazyListScope.swapBlock(action: SideboardAction, cards: List<PlayCard>, total: Int) {
+    val isIn = action == SideboardAction.IN
+    item(key = "header_$action") {
+        BlockHeader(
+            text = stringResource(if (isIn) R.string.play_plan_in_header else R.string.play_plan_out_header, total),
+            container = if (isIn) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.errorContainer
+            },
+            content = if (isIn) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onErrorContainer
+            },
+        )
+    }
+    if (cards.isEmpty()) {
+        item(key = "empty_$action") {
+            Text(
+                stringResource(if (isIn) R.string.play_plan_nothing_in else R.string.play_plan_nothing_out),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(Spacing.m),
+            )
+        }
+    }
+    items(cards, key = { "${action}_${it.cardId}" }) { card ->
+        PlayCardRow(card, Modifier.testTag(PlayPlanTestTags.card(action, card.name)))
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun PlayCardRow(card: PlayCard, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.m, vertical = Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        CardImage(urls = card.imageUrls, cardName = card.name, modifier = Modifier.width(64.dp))
+        Text(
+            stringResource(R.string.play_plan_quantity, card.quantity),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(card.name, style = MaterialTheme.typography.headlineSmall)
+            card.issue?.let {
+                Text(issueText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun issueText(issue: SideboardIssue): String = when (issue) {
+    is SideboardIssue.NotInSection -> stringResource(
+        if (issue.action == SideboardAction.IN) {
+            R.string.matchup_issue_not_in_sideboard
+        } else {
+            R.string.matchup_issue_not_in_mainboard
+        },
+    )
+    is SideboardIssue.TooManyCopies -> stringResource(R.string.play_plan_only_available, issue.available)
+    is SideboardIssue.NonPositiveQuantity -> stringResource(R.string.matchup_issue_quantity)
+}
+
+private fun LazyListScope.advice(notes: String?) {
+    item(key = "advice_header") {
+        BlockHeader(
+            text = stringResource(R.string.play_plan_advice_header),
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            content = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+    item(key = "advice") {
+        SelectionContainer {
+            Text(
+                notes ?: stringResource(R.string.play_plan_no_advice),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(Spacing.m),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PlayPlanPreview() {
+    val now = Instant.now()
+    val plan = PlayPlan(
+        Matchup(1, 1, "Mono Blue Faeries", DeckFormat.PAUPER, "Hold up removal.", now, now),
+        SideboardGuide(
+            cardsIn = listOf(PlayCard(1, "Faerie Macabre", 2, emptyList())),
+            cardsOut = listOf(PlayCard(2, "Fyndhorn Elves", 2, emptyList())),
+        ),
+    )
+    ComboBreakerTheme {
+        PlayPlanScreenContent(UiState.Success(PlayPlanContent("Elves", plan, isDeckActive = true)), {}, {})
+    }
+}

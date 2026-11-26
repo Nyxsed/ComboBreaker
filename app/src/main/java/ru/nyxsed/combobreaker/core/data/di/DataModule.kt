@@ -4,9 +4,11 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
 import ru.nyxsed.combobreaker.core.data.repository.DefaultSettingsRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
+import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
@@ -16,6 +18,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
+
+    @Binds
+    abstract fun bindCardImageSource(impl: ScryfallCardImageSource): CardImageSource
 
     @Binds
     @Singleton
