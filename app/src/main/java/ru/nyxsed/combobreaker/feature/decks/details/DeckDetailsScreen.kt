@@ -16,14 +16,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -73,6 +71,7 @@ import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.combos.list.CombosPanel
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.screens.CoachPanel
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupControlGap
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupControlHeight
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
@@ -86,7 +85,6 @@ object DeckDetailsTestTags {
     const val HERO = "deck_details_hero"
     const val STATS = "deck_details_stats"
     const val GENERATE_PLANS = "deck_details_generate_plans"
-    const val EDIT_NOTES = "deck_details_edit_notes"
     const val NOTES_FIELD = "deck_details_notes_field"
     fun tab(tab: DeckDetailsTab) = "deck_details_tab_$tab"
     fun card(board: DeckBoard, cardId: Long) = "deck_card_${board}_$cardId"
@@ -122,6 +120,7 @@ fun DeckDetailsScreen(
     onReimport: (deckId: Long) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
+    onOpenCoach: (deckId: Long) -> Unit,
     viewModel: DeckDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -163,6 +162,14 @@ fun DeckDetailsScreen(
         ),
         // Created only when the tab is opened, so combos are searched only then.
         combosTab = { CombosPanel(onComboClick = onOpenCombo) },
+        coachTab = { notes ->
+            CoachPanel(
+                userNotes = notes,
+                onEditNotes = viewModel::onEditNotes,
+                onGenerate = { onOpenCoach(deckId) },
+                onOpenCard = { cardId -> onOpenCard(deckId, cardId) },
+            )
+        },
     )
 }
 
@@ -171,6 +178,7 @@ fun DeckDetailsContent(
     state: DeckDetailsUiState,
     actions: DeckDetailsActions,
     combosTab: @Composable () -> Unit = {},
+    coachTab: @Composable (userNotes: String?) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage = state.actionError?.let { stringResource(it.messageRes()) }
@@ -207,7 +215,7 @@ fun DeckDetailsContent(
             .padding(padding)
         UiStateContent(state = state.content, modifier = contentModifier, onRetry = actions.onRetry) { content ->
             Column(modifier = contentModifier) {
-                DeckTabs(state.tab, content.matchups.size, actions.onTabSelected)
+                DeckTabs(state.tab, actions.onTabSelected)
                 when (state.tab) {
                     DeckDetailsTab.CARDS -> LazyColumn(
                         Modifier
@@ -216,7 +224,6 @@ fun DeckDetailsContent(
                         state = cardsListState,
                     ) {
                         deckHeader(content)
-                        notesSection(content.deck, actions)
                         cardSections(content.boards, actions)
                     }
                     DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
@@ -230,6 +237,7 @@ fun DeckDetailsContent(
                         )
                     }
                     DeckDetailsTab.COMBOS -> combosTab()
+                    DeckDetailsTab.COACH -> coachTab(content.deck.notes)
                 }
             }
         }
@@ -280,7 +288,7 @@ fun DeckDetailsContent(
 }
 
 @Composable
-private fun DeckTabs(selected: DeckDetailsTab, matchupCount: Int, onSelected: (DeckDetailsTab) -> Unit) {
+private fun DeckTabs(selected: DeckDetailsTab, onSelected: (DeckDetailsTab) -> Unit) {
     ThemedTabRow(selectedIndex = selected.ordinal) {
         DeckDetailsTab.entries.forEach { tab ->
             ThemedTab(
@@ -288,8 +296,9 @@ private fun DeckTabs(selected: DeckDetailsTab, matchupCount: Int, onSelected: (D
                 onClick = { onSelected(tab) },
                 text = when (tab) {
                     DeckDetailsTab.CARDS -> stringResource(R.string.deck_details_tab_cards)
-                    DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups, matchupCount)
+                    DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups)
                     DeckDetailsTab.COMBOS -> stringResource(R.string.deck_details_tab_combos)
+                    DeckDetailsTab.COACH -> stringResource(R.string.deck_details_tab_coach)
                 },
                 modifier = Modifier.testTag(DeckDetailsTestTags.tab(tab)),
             )
@@ -368,20 +377,6 @@ private fun LazyListScope.generatePlansButton(onClick: () -> Unit) {
             Spacer(Modifier.width(Spacing.s))
             Text(stringResource(R.string.ai_generate_plans))
         }
-    }
-}
-
-private fun LazyListScope.notesSection(deck: Deck, actions: DeckDetailsActions) {
-    item(key = "notes") {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.deck_details_notes)) },
-            supportingContent = { ManaText(deck.notes ?: stringResource(R.string.deck_details_no_notes)) },
-            trailingContent = {
-                ThemedIconButton(onClick = actions.onEditNotes, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT_NOTES)) {
-                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.deck_details_edit_notes))
-                }
-            },
-        )
     }
 }
 

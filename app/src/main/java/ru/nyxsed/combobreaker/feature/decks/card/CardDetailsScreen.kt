@@ -64,6 +64,7 @@ object CardDetailsTestTags {
     const val TEXT = "card_details_text"
     const val POWER_TOUGHNESS = "card_details_power_toughness"
     const val SCRYFALL = "card_details_scryfall"
+    const val NO_FIGURES = "card_details_no_figures"
 }
 
 private val PictureWidth = 148.dp
@@ -228,7 +229,19 @@ private fun CardRules(details: CardDetails, printing: CardPrinting) {
                 .testTag(CardDetailsTestTags.POWER_TOUGHNESS),
         )
     }
+    // Decks imported before the app kept the figures have none until they are updated.
+    val hasFigures = card.typeLine?.let { type -> TYPES_WITH_FIGURES.any { it in type } } == true
+    if (figures == null && hasFigures && details.entries.isNotEmpty()) {
+        Text(
+            stringResource(R.string.card_details_no_figures),
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.colors.textSecondary,
+            modifier = Modifier.testTag(CardDetailsTestTags.NO_FIGURES),
+        )
+    }
 }
+
+private val TYPES_WITH_FIGURES = listOf("Creature", "Vehicle")
 
 /** Where the deck has the card, and which printing: one line for each section. */
 @Composable

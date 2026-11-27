@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ContractSchemas
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.SCHEMA_VERSION
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStructure
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PlayDraw
@@ -69,12 +70,12 @@ class PromptBuilder @Inject constructor() {
         return Prompt(
             instructions = listOf(ROLE, task, cardRules(), analysisRules(isBestOfOne)).joinToString("\n\n"),
             content = listOf(
-                deck(request),
+                deckSection(request.snapshot),
                 formatContext(request),
                 opponent(request),
                 matchParameters(request),
                 userNotes(request),
-                knowledge(request),
+                knowledgeSection(request.parameters.knowledgeMode),
                 output(request, SideboardAssistantMode.DIRECT_MATCHUP),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             schema = ContractSchemas.PLAN,
@@ -93,10 +94,10 @@ class PromptBuilder @Inject constructor() {
         return Prompt(
             instructions = listOf(ROLE, task, cardRules(), HONESTY, REASONING).joinToString("\n\n"),
             content = listOf(
-                deck(request),
+                deckSection(request.snapshot),
                 formatContext(request),
                 userNotes(request),
-                knowledge(request),
+                knowledgeSection(request.parameters.knowledgeMode),
                 output(request, SideboardAssistantMode.MATCHUP_DISCOVERY),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             schema = ContractSchemas.DISCOVERY,
@@ -122,8 +123,8 @@ class PromptBuilder @Inject constructor() {
         return listOfNotNull(changes.takeUnless { isBestOfOne }, HONESTY, REASONING).joinToString("\n\n")
     }
 
-    private fun deck(request: SideboardRecommendationRequest): String {
-        val snapshot = request.snapshot
+    /** The list of the deck with the references of its cards, as every request gives it. */
+    fun deckSection(snapshot: DeckSnapshot): String {
         val sections = SnapshotSection.entries.mapNotNull { section ->
             val cards = snapshot.cardsOf(section)
             if (cards.isEmpty() && section != SnapshotSection.MAINBOARD && section != SnapshotSection.SIDEBOARD) {
@@ -220,8 +221,9 @@ class PromptBuilder @Inject constructor() {
         ).joinToString("\n\n")
     }
 
-    private fun knowledge(request: SideboardRecommendationRequest): String =
-        when (request.parameters.knowledgeMode) {
+    /** What the answer may rest on, and how sources must be reported. */
+    fun knowledgeSection(mode: KnowledgeMode): String =
+        when (mode) {
             KnowledgeMode.MODEL_KNOWLEDGE -> """
                 === KNOWLEDGE ===
                 Use your own knowledge. Do not claim to have searched the web, leave every "sources"

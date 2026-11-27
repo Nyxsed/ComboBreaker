@@ -7,6 +7,7 @@ import androidx.room.TypeConverters
 import ru.nyxsed.combobreaker.core.database.dao.CardDao
 import ru.nyxsed.combobreaker.core.database.dao.ComboDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckCardDao
+import ru.nyxsed.combobreaker.core.database.dao.DeckCoachDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupAiInfoDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupDao
@@ -14,6 +15,7 @@ import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboMatchEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboSearchEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
@@ -37,8 +39,9 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         ComboSearchEntity::class,
         ComboMatchEntity::class,
         MatchupAiInfoEntity::class,
+        DeckCoachReportEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -58,6 +61,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 7, to = 8),
         // v9: power, toughness and flavor text, shown on the page of a card.
         AutoMigration(from = 8, to = 9),
+        // v10: saved analyses of decks (new table only).
+        AutoMigration(from = 9, to = 10),
     ],
 )
 @TypeConverters(InstantConverter::class)
@@ -68,6 +73,7 @@ abstract class ComboBreakerDatabase : RoomDatabase() {
     abstract fun matchupDao(): MatchupDao
     abstract fun comboDao(): ComboDao
     abstract fun matchupAiInfoDao(): MatchupAiInfoDao
+    abstract fun deckCoachDao(): DeckCoachDao
 
     companion object {
         const val NAME = "combobreaker.db"

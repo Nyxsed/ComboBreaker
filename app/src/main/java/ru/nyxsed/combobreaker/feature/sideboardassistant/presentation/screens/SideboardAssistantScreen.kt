@@ -36,10 +36,13 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStruc
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.generationFailureText
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.planErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantQuestion
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantStep
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantUiState
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.Generations
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.ImportProblem
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.PlanStatus
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.SideboardAssistantViewModel
 
@@ -218,7 +221,7 @@ private fun AssistantStepContent(
                     interaction = session.interaction,
                     target = state.apiTarget,
                     isRunning = isRunning,
-                    failure = failure,
+                    failureText = failure?.let { generationFailureText(it) },
                     onInteractionChange = viewModel::onInteractionChange,
                     onOpenSettings = onOpenAiSettings,
                     onGenerate = viewModel::onGenerateRequest,
@@ -240,7 +243,7 @@ private fun AssistantStepContent(
                             key = "exchange_${session.step}_${plan?.item?.id}",
                             prompt = prompt,
                             schemaText = viewModel.schemaText(),
-                            problem = state.importProblem,
+                            problemText = state.importProblem?.let { importProblemText(it) },
                             onImport = viewModel::onImport,
                             modifier = Modifier.weight(1f),
                         )
@@ -312,6 +315,12 @@ private fun AssistantStepContent(
             }
         }
     }
+}
+
+@Composable
+private fun importProblemText(problem: ImportProblem): String = when (problem) {
+    is ImportProblem.Unreadable -> parseErrorText(problem.error)
+    is ImportProblem.Rejected -> problem.errors.map { planErrorText(it) }.joinToString("\n")
 }
 
 @Composable

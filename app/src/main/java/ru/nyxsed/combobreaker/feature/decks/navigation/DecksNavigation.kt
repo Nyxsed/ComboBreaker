@@ -69,6 +69,7 @@ fun NavGraphBuilder.decksGraph(
     onOpenMatchup: (deckId: Long, matchupId: Long?) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
+    onOpenCoach: (deckId: Long) -> Unit,
     nestedDestinations: NavGraphBuilder.() -> Unit,
     returnAction: (entryId: String) -> (() -> Unit)? = { null },
 ) {
@@ -89,6 +90,7 @@ fun NavGraphBuilder.decksGraph(
                 onOpenMatchup = onOpenMatchup,
                 onOpenCombo = onOpenCombo,
                 onOpenAssistant = onOpenAssistant,
+                onOpenCoach = onOpenCoach,
                 onOpenCard = navController::navigateToCardDetails,
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
             )

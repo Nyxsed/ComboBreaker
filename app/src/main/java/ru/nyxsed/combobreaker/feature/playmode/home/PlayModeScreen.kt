@@ -152,7 +152,7 @@ private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActi
                 onSwitchDeck = actions.onSwitchDeckRequest,
                 switchTestTag = PlayModeTestTags.SWITCH_DECK,
                 onOpenDeck = actions.onOpenDeck,
-                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+                modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
             )
         }
         if (content.matchups.isEmpty()) {
@@ -164,7 +164,7 @@ private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActi
             return@Column
         }
         LazyColumn(
-            contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, bottom = Spacing.m),
+            contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             item(key = "title") { Text(stringResource(R.string.play_mode_choose_opponent)) }

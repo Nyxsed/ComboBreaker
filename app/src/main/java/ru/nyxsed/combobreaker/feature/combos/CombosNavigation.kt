@@ -164,12 +164,14 @@ fun CombosScreen(
                     onSwitchDeck = viewModel::onSwitchDeckRequest,
                     switchTestTag = CombosTabTestTags.SWITCH_DECK,
                     onOpenDeck = onOpenDeck,
-                    modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+                    modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
                 )
             }
             CombosPanel(
                 onComboClick = onComboClick,
                 modifier = Modifier.fillMaxSize(),
+                // Under the block of the deck the list continues with the usual gap between items.
+                topPadding = if (state.activeDeck == null) Spacing.m else Spacing.s,
                 noDeckContent = {
                     if (state.decks.isEmpty()) {
                         EmptyState(

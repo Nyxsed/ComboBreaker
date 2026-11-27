@@ -24,6 +24,8 @@ import ru.nyxsed.combobreaker.feature.cardfinder.cardFinderGraph
 import ru.nyxsed.combobreaker.feature.combos.DeckComboDetailsRoute
 import ru.nyxsed.combobreaker.feature.combos.combosGraph
 import ru.nyxsed.combobreaker.feature.combos.deckComboDetailsScreen
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.deckCoachScreen
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.navigateToDeckCoach
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
@@ -76,8 +78,10 @@ fun ComboBreakerApp(
                         navController.navigate(DeckComboDetailsRoute(deckId, comboId)) { launchSingleTop = true }
                     },
                     onOpenAssistant = navController::navigateToSideboardAssistant,
+                    onOpenCoach = navController::navigateToDeckCoach,
                     nestedDestinations = {
                         sideboardAssistantScreen(navController)
+                        deckCoachScreen(navController)
                         matchupEditorScreen(navController)
                         deckComboDetailsScreen(navController)
                     },

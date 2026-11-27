@@ -95,7 +95,13 @@ class AiResponseParser @Inject constructor() {
 
     private fun List<String>.clean() = map { it.trim() }.filter { it.isNotEmpty() }
 
-    private fun <T> parse(
+    /**
+     * The contract's object found in [response] and checked against [schema], turned into a value
+     * by [map]. Also used by other contracts of the app.
+     *
+     * @param marker a property that tells the contract's object from other objects.
+     */
+    fun <T> parse(
         response: String,
         schema: JsonObject,
         marker: String,

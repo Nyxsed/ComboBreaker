@@ -156,10 +156,9 @@
     <string name="deck_details_no_cards">There are no cards in this deck yet.</string>
     <string name="deck_details_card_line" translatable="false">%1$d × %2$s</string>
     <string name="deck_details_notes">Notes</string>
-    <string name="deck_details_no_notes">No notes. Notes are kept when the deck is updated.</string>
     <string name="deck_details_edit_notes">Edit notes</string>
     <string name="deck_details_tab_cards">Cards</string>
-    <string name="deck_details_tab_matchups">Matchups · %1$d</string>
+    <string name="deck_details_tab_matchups">Matchups</string>
     <string name="deck_details_tab_combos">Combos</string>
     <string name="printing_set_and_number" translatable="false">%1$s #%2$s</string>
 
@@ -167,6 +166,7 @@
     <string name="card_details_title">Card</string>
     <string name="card_details_quantity" translatable="false">%1$s: %2$d</string>
     <string name="card_details_no_data">The import source provided only the card name. Card data appears after you import a Moxfield deck that contains this card.</string>
+    <string name="card_details_no_figures">Power and toughness are not stored for this card. Update the deck from Moxfield (deck menu) to get them.</string>
 
     <!-- feature/matchups: list on the deck page -->
     <string name="matchups_add">Add matchup</string>
@@ -599,4 +599,124 @@
     <string name="app_theme_cyberpunk_description">Futuristic: signal yellow with cyan and red, cut corners, restrained glow.</string>
     <string name="import_from_clipboard">The link was taken from the clipboard</string>
     <string name="card_details_open_scryfall">Open on Scryfall</string>
+
+    <!-- Deck Coach -->
+    <string name="deck_details_tab_coach">Coach</string>
+    <string name="coach_title">Deck Coach</string>
+    <string name="coach_analysis_title">Deck analysis</string>
+    <string name="coach_generate">Generate Deck Analysis</string>
+    <string name="coach_regenerate">Regenerate Analysis</string>
+    <string name="coach_empty_title">No analysis yet</string>
+    <string name="coach_empty_message">An AI can describe the game plan, opening hands and mulligans of this deck. Nothing is requested until you ask.</string>
+    <string name="coach_outdated">The deck has changed since this analysis was made. It may be out of date.</string>
+    <string name="coach_source_ai">AI Analysis</string>
+    <string name="coach_versions">Saved analyses</string>
+    <string name="coach_my_notes">My notes</string>
+    <string name="coach_no_my_notes">No notes yet.</string>
+    <string name="coach_my_notes_hint">Written by you. An AI never changes them.</string>
+    <string name="coach_summary">About the deck</string>
+    <string name="coach_archetype">Archetype: %1$s</string>
+    <string name="coach_archetype_uncertain">Possibly %1$s (a guess)</string>
+    <string name="coach_game_plan">Game plan</string>
+    <string name="coach_win_conditions">Ways to win</string>
+    <string name="coach_key_cards">Key cards</string>
+    <string name="coach_key_role">Role</string>
+    <string name="coach_key_importance">Why it matters</string>
+    <string name="coach_key_usage">How to use it</string>
+    <string name="coach_opening_hands">Opening hands</string>
+    <string name="coach_land_count">Lands</string>
+    <string name="coach_good_hands">Good hands</string>
+    <string name="coach_bad_hands">Bad hands</string>
+    <string name="coach_first_turns">First turns</string>
+    <string name="coach_why_keep">Why keep</string>
+    <string name="coach_problem">Problem</string>
+    <string name="coach_keep_if">Keepable if</string>
+    <string name="coach_mulligan">Mulligan</string>
+    <string name="coach_mulligan_hint">General guidance without an opponent in mind, not a rule. A matchup may call for something else.</string>
+    <string name="coach_mulligan_keep">Usually keep</string>
+    <string name="coach_mulligan_throw">Usually mulligan</string>
+    <string name="coach_mulligan_risky">When a riskier hand is fine</string>
+    <string name="coach_mulligan_valuable">Cards worth looking for</string>
+    <string name="coach_main_suggestions">Main deck ideas</string>
+    <string name="coach_side_suggestions">Sideboard ideas</string>
+    <string name="coach_swaps">Possible swaps</string>
+    <string name="coach_suggestions_hint">Ideas to consider, not proven improvements. The app never changes your deck.</string>
+    <string name="coach_ai_notes">AI notes</string>
+    <string name="coach_assumptions">Assumptions</string>
+    <string name="coach_ai_warnings">AI warnings</string>
+    <string name="coach_kind_add">Add</string>
+    <string name="coach_kind_increase">More copies</string>
+    <string name="coach_kind_decrease">Fewer copies</string>
+    <string name="coach_kind_cut">Cut</string>
+    <string name="coach_kind_missing_answers">Missing answers</string>
+    <string name="coach_kind_rarely_useful">Rarely useful</string>
+    <string name="coach_kind_redistribute">Change the number</string>
+    <string name="coach_kind_with_quantity" translatable="false">%1$s · %2$d</string>
+    <string name="coach_tradeoffs">Trade-offs</string>
+    <string name="coach_swap_remove">Take out: %1$d</string>
+    <string name="coach_swap_add">Put in: %1$d</string>
+    <string name="coach_swap_benefit">Expected benefit</string>
+    <string name="coach_swap_drawbacks">Drawbacks</string>
+    <string name="coach_not_in_deck">Not in the deck</string>
+    <string name="coach_external_verified">Not in the deck · found on Scryfall</string>
+    <string name="coach_external_unverified">Not in the deck · not verified</string>
+    <string name="coach_open_scryfall">Open on Scryfall</string>
+    <string name="coach_generation">How this analysis was made</string>
+    <string name="coach_generation_manual">Asked manually; the app does not know which AI answered.</string>
+    <string name="coach_generation_api">Asked through an API: %1$s, %2$s</string>
+    <string name="coach_generation_web_used">The provider reported a web search</string>
+    <string name="coach_generation_notes_used">Your deck notes were part of the request.</string>
+    <string name="coach_generation_notes_not_used">Your deck notes were not part of the request.</string>
+    <string name="coach_generation_versions">Prompt version %1$d · deck version %2$s · game observations not used</string>
+    <string name="coach_form_hint">A general analysis of the deck, without any particular opponent.</string>
+    <string name="coach_use_notes">Send my deck notes along</string>
+    <string name="coach_send_data">Sent to the provider: the deck list with card texts and what you entered in the form. Your API key is sent only to this provider.</string>
+    <string name="coach_send_data_notes">Sent to the provider: the deck list with card texts, your deck notes and what you entered in the form. Your API key is sent only to this provider.</string>
+    <string name="coach_preview_hint">Check the analysis before saving. Earlier analyses and your notes are not changed.</string>
+    <string name="coach_save">Save analysis</string>
+    <string name="coach_verifying">Checking cards from outside the deck on Scryfall…</string>
+    <string name="coach_verify_retry">Check the cards again</string>
+    <string name="coach_rejected">Left out · %1$d</string>
+    <string name="coach_rejected_item">%1$s “%2$s”</string>
+    <string name="coach_rejected_line" translatable="false">%1$s: %2$s</string>
+    <string name="coach_question_exit_title">Leave the analysis?</string>
+    <string name="coach_question_discard">The current answer is dropped. Saved analyses and your notes are not affected.</string>
+    <string name="coach_part_key_card">Key card</string>
+    <string name="coach_part_win_condition">Way to win</string>
+    <string name="coach_part_valuable_card">Mulligan card</string>
+    <string name="coach_part_good_hand">Good hand</string>
+    <string name="coach_part_bad_hand">Bad hand</string>
+    <string name="coach_part_main_suggestion">Main deck idea</string>
+    <string name="coach_part_side_suggestion">Sideboard idea</string>
+    <string name="coach_part_swap">Swap</string>
+    <string name="coach_error_version">Unsupported answer version: %1$d.</string>
+    <string name="coach_error_fingerprint">The answer was made for another version of this deck. Ask again with a new prompt.</string>
+    <string name="coach_error_format">The answer is for the format “%1$s”, but the deck is “%2$s”.</string>
+    <string name="coach_error_summary">The answer has no description of the deck.</string>
+    <string name="coach_error_game_plan">The answer has no game plan.</string>
+    <string name="coach_issue_unknown_card">there is no card %1$s in the deck</string>
+    <string name="coach_issue_hand_size">a hand needs 7 cards, got %1$d</string>
+    <string name="coach_issue_not_main">%1$s is not in the main deck</string>
+    <string name="coach_issue_too_many_in_hand">%1$s: copies used %2$d, in the main deck %3$d</string>
+    <string name="coach_issue_duplicate">the card is repeated</string>
+    <string name="coach_issue_unclear">the card is not named clearly</string>
+    <string name="coach_issue_already_in_deck">%1$s is already in the deck</string>
+    <string name="coach_issue_wrong_section">the idea does not fit where %1$s is</string>
+    <string name="coach_issue_quantity">no number of copies</string>
+    <string name="coach_issue_too_many_copies">%1$s: copies asked for %2$d, there are %3$d</string>
+    <string name="coach_issue_copy_limit">%1$s: the deck may have at most %2$d</string>
+    <string name="coach_issue_empty">no explanation</string>
+    <string name="coach_issue_same_card">%1$s would be swapped for itself</string>
+    <string name="coach_issue_not_found">Scryfall has no card named %1$s</string>
+    <string name="coach_issue_not_legal">%1$s is not legal in this format</string>
+    <string name="coach_issue_color_identity">%1$s is outside the commander’s color identity</string>
+    <string name="coach_warning_summary">The description should have 2–4 sentences. Found: %1$d.</string>
+    <string name="coach_warning_few_hands">Good hands that passed the checks: %1$d, fewer than three.</string>
+    <string name="coach_warning_no_key_cards">No key cards passed the checks.</string>
+    <string name="coach_warning_percentages">The answer mentions percentages without sources. Do not take them as statistics.</string>
+    <string name="coach_warning_small_deck">Cards in the main deck: only %1$d.</string>
+    <plurals name="coach_warning_unverified">
+        <item quantity="one">%1$d suggested card could not be checked on Scryfall and is shown as not verified.</item>
+        <item quantity="other">%1$d suggested cards could not be checked on Scryfall and are shown as not verified.</item>
+    </plurals>
 </resources>

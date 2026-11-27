@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,6 +100,7 @@ fun CombosPanel(
     onComboClick: (deckId: Long, comboId: String) -> Unit,
     modifier: Modifier = Modifier,
     noDeckContent: @Composable () -> Unit = {},
+    topPadding: Dp = Spacing.m,
     viewModel: CombosViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -113,6 +115,7 @@ fun CombosPanel(
         ),
         modifier = modifier,
         noDeckContent = noDeckContent,
+        topPadding = topPadding,
     )
 }
 
@@ -122,6 +125,7 @@ fun CombosPanelContent(
     actions: CombosActions,
     modifier: Modifier = Modifier,
     noDeckContent: @Composable () -> Unit = {},
+    topPadding: Dp = Spacing.m,
 ) {
     val listState = rememberLazyListState()
     UiStateContent(
@@ -135,7 +139,7 @@ fun CombosPanelContent(
             modifier = modifier
                 .fillMaxSize()
                 .testTag(CombosTestTags.LIST),
-            contentPadding = PaddingValues(Spacing.m),
+            contentPadding = PaddingValues(start = Spacing.m, top = topPadding, end = Spacing.m, bottom = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             notices(state, data, actions)

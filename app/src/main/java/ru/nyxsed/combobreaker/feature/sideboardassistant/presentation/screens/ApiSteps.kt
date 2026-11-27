@@ -28,8 +28,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.FieldLabel
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.generationFailureText
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.GenerationFailure
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.SendRequest
 
 /** Manual or API, and for the API where the requests would go. */
@@ -62,7 +60,7 @@ internal fun InteractionChoice(
  * The exchange step of the API mode. A request is sent only by the button and the confirmation
  * after it; a failed one is not repeated by itself.
  *
- * @param failure why the last request gave no result.
+ * @param failureText why the last request gave no result.
  */
 @Composable
 internal fun ApiExchangeStep(
@@ -70,7 +68,7 @@ internal fun ApiExchangeStep(
     interaction: AIInteractionMode,
     target: ApiTarget,
     isRunning: Boolean,
-    failure: GenerationFailure?,
+    failureText: String?,
     onInteractionChange: (AIInteractionMode) -> Unit,
     onOpenSettings: () -> Unit,
     onGenerate: () -> Unit,
@@ -97,9 +95,9 @@ internal fun ApiExchangeStep(
             }
         } else {
             InteractionChoice(interaction, target, onInteractionChange, onOpenSettings)
-            if (failure != null) {
+            if (failureText != null) {
                 Notice(
-                    generationFailureText(failure),
+                    failureText,
                     Modifier.testTag(AssistantTestTags.GENERATION_ERROR),
                     isError = true,
                 )
@@ -110,7 +108,7 @@ internal fun ApiExchangeStep(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(AssistantTestTags.GENERATE),
-            ) { Text(stringResource(if (failure == null) R.string.ai_api_send else R.string.action_retry)) }
+            ) { Text(stringResource(if (failureText == null) R.string.ai_api_send else R.string.action_retry)) }
         }
     }
 }
@@ -139,7 +137,14 @@ internal fun BatchApiControls(
 }
 
 @Composable
-internal fun SendDialog(request: SendRequest, target: ApiTarget, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun SendDialog(
+    request: SendRequest,
+    target: ApiTarget,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    /** What of the user's data the requests carry. */
+    dataText: String = stringResource(R.string.ai_send_data),
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -154,7 +159,7 @@ internal fun SendDialog(request: SendRequest, target: ApiTarget, onConfirm: () -
                 if (request.webSearch) {
                     Text(stringResource(R.string.ai_send_web), style = MaterialTheme.typography.bodyMedium)
                 }
-                Text(stringResource(R.string.ai_send_data), style = MaterialTheme.typography.bodyMedium)
+                Text(dataText, style = MaterialTheme.typography.bodyMedium)
                 Notice(stringResource(R.string.ai_cost_warning))
             }
         },

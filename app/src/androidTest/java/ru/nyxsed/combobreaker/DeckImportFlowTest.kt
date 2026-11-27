@@ -5,21 +5,26 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.onFirst
 import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.screens.CoachTabTestTags
+import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
@@ -78,7 +83,12 @@ class DeckImportFlowTest {
         // Make active and edit notes
         composeRule.onNodeWithTag(DeckDetailsTestTags.MAKE_ACTIVE).performClick()
         composeRule.onNodeWithTag(DeckDetailsTestTags.MAKE_ACTIVE).assertIsNotEnabled()
-        composeRule.onNodeWithTag(DeckDetailsTestTags.EDIT_NOTES).performClick()
+        composeRule.onNodeWithTag(DeckDetailsTestTags.tab(DeckDetailsTab.COACH)).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag(CoachTabTestTags.EDIT_NOTES).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(CoachTabTestTags.LIST).performScrollToNode(hasTestTag(CoachTabTestTags.EDIT_NOTES))
+        composeRule.onNodeWithTag(CoachTabTestTags.EDIT_NOTES).performClick()
         composeRule.onNodeWithTag(DeckDetailsTestTags.NOTES_FIELD).performTextInput("Keep Pyroblast for Tron")
         text(string(R.string.action_save)).performClick()
         text("Keep Pyroblast for Tron").assertIsDisplayed()

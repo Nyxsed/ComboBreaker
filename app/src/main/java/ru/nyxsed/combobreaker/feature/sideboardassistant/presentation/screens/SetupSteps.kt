@@ -105,14 +105,14 @@ internal fun FormStep(
     ) {
         DeckSummary(snapshot)
         if (isDirect) {
-            TextField(
+            FormTextField(
                 value = form.opponentName,
                 onValueChange = { value -> onFormChange { it.copy(opponentName = value) } },
                 label = stringResource(R.string.ai_opponent),
                 tag = AssistantTestTags.OPPONENT,
                 singleLine = true,
             )
-            TextField(
+            FormTextField(
                 value = form.opponentDecklist,
                 onValueChange = { value -> onFormChange { it.copy(opponentDecklist = value) } },
                 label = stringResource(R.string.ai_opponent_decklist),
@@ -145,13 +145,13 @@ internal fun FormStep(
                 testTag = { "ai_play_draw_$it" },
             )
         }
-        TextField(
+        FormTextField(
             value = form.localMetaNotes,
             onValueChange = { value -> onFormChange { it.copy(localMetaNotes = value) } },
             label = stringResource(R.string.ai_local_meta),
             tag = AssistantTestTags.LOCAL_META,
         )
-        TextField(
+        FormTextField(
             value = form.additionalInstructions,
             onValueChange = { value -> onFormChange { it.copy(additionalInstructions = value) } },
             label = stringResource(R.string.ai_instructions),
@@ -205,7 +205,7 @@ private fun DeckSummary(snapshot: DeckSnapshot) {
 }
 
 @Composable
-private fun TextField(
+internal fun FormTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

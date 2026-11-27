@@ -66,6 +66,8 @@ data class SnapshotCard(
     /** Color letters, e.g. `UG`. */
     val colors: String? = null,
     val oracleText: String? = null,
+    /** Color identity letters; used to check cards suggested from outside the deck. */
+    val colorIdentity: String? = null,
     /** The printing the deck lists, for the picture only; never sent to a model. */
     val printing: CardPrinting = CardPrinting.Unknown,
 )

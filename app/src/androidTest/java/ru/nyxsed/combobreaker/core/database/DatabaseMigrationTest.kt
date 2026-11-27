@@ -315,6 +315,34 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate9To10_addsDeckAnalysesAndKeepsDecksWithTheirNotes() {
+        helper.createDatabase(testDbName, 9).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, notes, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Elves', 'PAUPER', 'my notes', 1, 'TEXT', 10, 20)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 10, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT notes FROM decks WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("my notes", it.getString(0))
+        }
+        db.execSQL(
+            "INSERT INTO deck_coach_reports (deck_id, deck_fingerprint, created_at, payload) " +
+                "VALUES (1, 'f', 30, '{}')",
+        )
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("DELETE FROM decks WHERE id = 1")
+        db.query("SELECT COUNT(*) FROM deck_coach_reports").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

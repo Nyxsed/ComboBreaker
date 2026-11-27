@@ -35,9 +35,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
 import ru.nyxsed.combobreaker.core.ui.clipboardText
 import ru.nyxsed.combobreaker.core.ui.copyToClipboard
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.planErrorText
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.ImportProblem
 
 /**
  * The manual mode: the prompt goes to any AI chat, its answer comes back.
@@ -51,7 +48,7 @@ internal fun ExchangeStep(
     key: String,
     prompt: Prompt,
     schemaText: String,
-    problem: ImportProblem?,
+    problemText: String?,
     onImport: (String) -> Unit,
     modifier: Modifier,
 ) {
@@ -114,18 +111,8 @@ internal fun ExchangeStep(
                 modifier = Modifier.testTag(AssistantTestTags.IMPORT),
             ) { Text(stringResource(R.string.ai_import)) }
         }
-        when (problem) {
-            is ImportProblem.Unreadable -> Notice(
-                parseErrorText(problem.error),
-                Modifier.testTag(AssistantTestTags.IMPORT_ERROR),
-                isError = true,
-            )
-            is ImportProblem.Rejected -> Notice(
-                problem.errors.map { planErrorText(it) }.joinToString("\n"),
-                Modifier.testTag(AssistantTestTags.IMPORT_ERROR),
-                isError = true,
-            )
-            null -> Unit
+        if (problemText != null) {
+            Notice(problemText, Modifier.testTag(AssistantTestTags.IMPORT_ERROR), isError = true)
         }
     }
 
