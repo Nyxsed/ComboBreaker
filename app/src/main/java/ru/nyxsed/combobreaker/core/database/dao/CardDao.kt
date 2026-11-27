@@ -28,6 +28,7 @@ interface CardDao {
         """
         UPDATE cards SET
             oracle_id = COALESCE(:oracleId, oracle_id),
+            source_key = COALESCE(:sourceKey, source_key),
             mana_cost = COALESCE(:manaCost, mana_cost),
             mana_value = COALESCE(:manaValue, mana_value),
             type_line = COALESCE(:typeLine, type_line),
@@ -41,6 +42,7 @@ interface CardDao {
     suspend fun updateCardData(
         cardId: Long,
         oracleId: String?,
+        sourceKey: String?,
         manaCost: String?,
         manaValue: Double?,
         typeLine: String?,

@@ -14,11 +14,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.model.AppSettings
 import ru.nyxsed.combobreaker.core.model.ThemeMode
+import java.io.File
 
+/**
+ * Works against a real Preferences DataStore file in a temporary folder. Runs with Robolectric:
+ * in a plain JVM test `SDK_INT` is 0 and DataStore replaces its file with `renameTo`, which fails
+ * on Windows when the file exists.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
-/** Works against a real Preferences DataStore file in a temporary folder. */
+@RunWith(RobolectricTestRunner::class)
 class PreferencesSettingsDataSourceTest {
 
     @get:Rule
@@ -28,7 +36,8 @@ class PreferencesSettingsDataSourceTest {
 
     private fun TestScope.createDataStore(): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(scope = backgroundScope) {
-            tmp.newFile("settings_test.preferences_pb")
+            // Not created in advance: on Windows DataStore cannot always rename over an existing file.
+            File(tmp.root, "settings_test.preferences_pb")
         }
 
     @Test

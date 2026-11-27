@@ -1,6 +1,8 @@
 package ru.nyxsed.combobreaker.core.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.model.CardFinish
@@ -28,7 +30,17 @@ fun AppError.messageRes(): Int = when (this) {
     AppError.DeckNameRequired -> R.string.error_deck_name_required
     AppError.OpponentNameRequired -> R.string.error_opponent_name_required
     AppError.InvalidSideboardPlan -> R.string.error_invalid_sideboard_plan
+    AppError.Timeout -> R.string.error_timeout
+    is AppError.RateLimited -> R.string.error_rate_limited
+    AppError.DeckTooLarge -> R.string.error_deck_too_large
     AppError.Unknown -> R.string.error_unknown
+}
+
+/** The full error text, including values such as the HTTP code or the time to wait. */
+@Composable
+fun AppError.message(): String = when (this) {
+    is AppError.RateLimited -> stringResource(messageRes(), retryAfterSeconds.toInt())
+    else -> stringResource(messageRes())
 }
 
 @StringRes
@@ -105,6 +117,10 @@ fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.LIGHT -> R.string.theme_light
     ThemeMode.DARK -> R.string.theme_dark
 }
+
+/** Date and time in the current locale and time zone. */
+fun Instant.formatAsLocalDateTime(zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(atZone(zone))
 
 /** Date in the current locale and time zone, e.g. "May 12, 2026". */
 fun Instant.formatAsLocalDate(zone: ZoneId = ZoneId.systemDefault()): String =

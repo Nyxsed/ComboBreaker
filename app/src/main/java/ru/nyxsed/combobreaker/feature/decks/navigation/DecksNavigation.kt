@@ -51,6 +51,7 @@ fun NavController.onImportFinished(deckId: Long, isUpdate: Boolean) {
 fun NavGraphBuilder.decksGraph(
     navController: NavController,
     onOpenMatchup: (deckId: Long, matchupId: Long?) -> Unit,
+    onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     nestedDestinations: NavGraphBuilder.() -> Unit,
 ) {
     navigation<DecksGraph>(startDestination = DeckLibraryRoute) {
@@ -65,6 +66,7 @@ fun NavGraphBuilder.decksGraph(
             DeckDetailsScreen(
                 onNavigateBack = navController::popBackStack,
                 onOpenMatchup = onOpenMatchup,
+                onOpenCombo = onOpenCombo,
                 onOpenCard = navController::navigateToCardDetails,
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
             )

@@ -60,6 +60,7 @@ import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.feature.combos.list.CombosPanel
 import ru.nyxsed.combobreaker.feature.decks.library.ActiveBadge
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
 import ru.nyxsed.combobreaker.feature.matchups.list.matchupList
@@ -100,6 +101,7 @@ fun DeckDetailsScreen(
     onOpenMatchup: (deckId: Long, matchupId: Long?) -> Unit,
     onOpenCard: (deckId: Long, cardId: Long) -> Unit,
     onReimport: (deckId: Long) -> Unit,
+    onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     viewModel: DeckDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,11 +140,17 @@ fun DeckDetailsScreen(
             onCardClick = { cardId -> onOpenCard(deckId, cardId) },
             onActionErrorShown = viewModel::onActionErrorShown,
         ),
+        // Created only when the tab is opened, so combos are searched only then.
+        combosTab = { CombosPanel(onComboClick = onOpenCombo) },
     )
 }
 
 @Composable
-fun DeckDetailsContent(state: DeckDetailsUiState, actions: DeckDetailsActions) {
+fun DeckDetailsContent(
+    state: DeckDetailsUiState,
+    actions: DeckDetailsActions,
+    combosTab: @Composable () -> Unit = {},
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage = state.actionError?.let { stringResource(it.messageRes()) }
     LaunchedEffect(errorMessage) {
@@ -176,6 +184,7 @@ fun DeckDetailsContent(state: DeckDetailsUiState, actions: DeckDetailsActions) {
                     DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
                         matchupList(state.visibleMatchups, content.matchups.size, state.matchupQuery, actions.matchups)
                     }
+                    DeckDetailsTab.COMBOS -> combosTab()
                 }
             }
         }
@@ -238,6 +247,7 @@ private fun DeckTabs(selected: DeckDetailsTab, matchupCount: Int, onSelected: (D
                         when (tab) {
                             DeckDetailsTab.CARDS -> stringResource(R.string.deck_details_tab_cards)
                             DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups, matchupCount)
+                            DeckDetailsTab.COMBOS -> stringResource(R.string.deck_details_tab_combos)
                         },
                     )
                 },

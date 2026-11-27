@@ -18,7 +18,6 @@
     <string name="action_clear">Clear</string>
     <string name="action_more">More</string>
     <string name="field_format">Format</string>
-    <string name="status_in_development">In development</string>
 
     <!-- Errors -->
     <string name="error_network">Can\'t reach the server. Check your internet connection.</string>
@@ -27,6 +26,9 @@
     <string name="error_storage">Couldn\'t read or save data on this device.</string>
     <string name="error_invalid_data">The data has an unexpected format.</string>
     <string name="error_unknown">Something went wrong.</string>
+    <string name="error_timeout">The server took too long to answer. Try again later.</string>
+    <string name="error_rate_limited">Too many requests. Try again in %1$d s.</string>
+    <string name="error_deck_too_large">The deck is too large for the combo search.</string>
     <string name="error_unsupported_link">This link isn\'t supported. Paste a Moxfield deck link like https://moxfield.com/decks/….</string>
     <string name="error_deck_not_available">The deck wasn\'t found or isn\'t public. Make it accessible on Moxfield or import it as text.</string>
     <string name="error_empty_deck_list">No cards found in the list. Check the format: “4 Lightning Bolt”.</string>
@@ -37,7 +39,7 @@
     <!-- Navigation -->
     <string name="nav_decks">Decks</string>
     <string name="nav_play_mode">Play</string>
-    <string name="nav_card_pool">Card pool</string>
+    <string name="nav_card_finder">Finder</string>
     <string name="nav_combos">Combos</string>
     <string name="nav_settings">Settings</string>
 
@@ -161,6 +163,7 @@
     <string name="deck_details_edit_notes">Edit notes</string>
     <string name="deck_details_tab_cards">Cards</string>
     <string name="deck_details_tab_matchups">Matchups · %1$d</string>
+    <string name="deck_details_tab_combos">Combos</string>
     <string name="printing_set_and_number" translatable="false">%1$s #%2$s</string>
 
     <!-- feature/decks: card details -->
@@ -228,10 +231,10 @@
     <string name="play_mode_title">Play mode</string>
     <string name="play_mode_no_decks_title">No decks yet</string>
     <string name="play_mode_no_decks_message">Import a deck and prepare matchups for it. Your plans will appear here.</string>
-    <string name="play_mode_go_to_decks">Go to decks</string>
-    <string name="play_mode_choose_deck">Choose your active deck</string>
-    <string name="play_mode_active_deck">Active deck</string>
-    <string name="play_mode_switch_deck">Switch</string>
+    <string name="action_go_to_decks">Go to decks</string>
+    <string name="deck_picker_title">Choose your active deck</string>
+    <string name="deck_picker_active">Active deck</string>
+    <string name="deck_picker_switch">Switch</string>
     <string name="play_mode_choose_opponent">Who are you playing against?</string>
     <string name="play_mode_matchup_counts">IN %1$d · OUT %2$d</string>
     <string name="play_mode_no_matchups_title">This deck has no matchups</string>
@@ -251,13 +254,75 @@
     <string name="card_image_placeholder">No image</string>
     <string name="card_image_description">Image of %1$s</string>
 
-    <!-- feature/cardpool -->
-    <string name="card_pool_title">Card pool</string>
-    <string name="card_pool_stub">Card pool: all cards from your decks in one place. It will be added in a future update.</string>
+    <!-- feature/cardfinder -->
+    <string name="card_finder_title">Card finder</string>
+    <string name="card_finder_disclaimer">Cards of your active deck found in other saved deck lists. A deck list doesn\'t mean the card is physically in that deck or free to use.</string>
+    <string name="card_finder_no_decks_message">Import at least two decks to see which of them list the same cards.</string>
+    <string name="card_finder_no_other_decks">There are no other saved decks to search. Add another deck.</string>
+    <string name="card_finder_active_deck_empty">The active deck has no cards in the main deck, sideboard, commander or companion sections.</string>
+    <string name="card_finder_no_matches">None of this deck\'s cards are listed in your other decks.</string>
+    <string name="card_finder_summary">Cards found: %1$d · other decks searched: %2$d</string>
+    <string name="card_finder_in_active_deck">In the active deck: %1$s</string>
+    <string name="card_finder_location" translatable="false">%1$d (%2$s)</string>
 
     <!-- feature/combos -->
     <string name="combos_title">Combos</string>
-    <string name="combos_stub">Combo search for the cards in your decks using an external service (Commander Spellbook). It will be added in a future update.</string>
+    <string name="combos_coverage">Shows only combos known to %1$s, a database built for Commander. It doesn\'t cover every possible Magic combo.</string>
+    <string name="combos_not_commander_format">This deck isn\'t a Commander deck. %1$s is built for Commander (EDH), so combos of other formats may be missing and the categories assume Commander rules.</string>
+    <string name="combos_no_commander">The deck has no commander section, so combos that need a particular commander are listed separately.</string>
+    <string name="combos_no_cards">The deck has no cards in the commander or main deck sections to search.</string>
+    <string name="combos_search">Search for combos</string>
+    <string name="combos_update">Update</string>
+    <string name="combos_searching">Searching… Large decks can take up to a minute.</string>
+    <string name="combos_outdated">The deck has changed since this search, so the results may be outdated. Update them.</string>
+    <string name="combos_partial_of">Partial result. Combos loaded: %1$d of %2$d (most popular first).</string>
+    <string name="combos_partial">Partial result. Combos loaded: %1$d (most popular first).</string>
+    <string name="combos_fetched_at">Searched: %1$s</string>
+    <string name="combos_none_title">No combos found</string>
+    <string name="combos_none_message">%1$s knows no combos that this deck has or is one piece short of.</string>
+    <string name="combos_category_empty">No combos in this category.</string>
+    <string name="combos_attribution">Combo data: %1$s</string>
+    <string name="combos_no_deck_title">No active deck</string>
+    <string name="combos_no_deck_message">Choose an active deck, or open the “Combos” tab on any deck page.</string>
+
+    <string name="combo_category_included">In your deck</string>
+    <string name="combo_category_included_explanation">The deck has everything these combos need.</string>
+    <string name="combo_category_included_other_commander">Needs another commander</string>
+    <string name="combo_category_included_other_commander_explanation">All cards are in the deck, but a different card has to be the commander.</string>
+    <string name="combo_category_almost">One piece short</string>
+    <string name="combo_category_almost_explanation">Not complete: one card is missing. These fit the deck\'s colors.</string>
+    <string name="combo_category_almost_colors">Short: more colors</string>
+    <string name="combo_category_almost_colors_explanation">Not complete: one card is missing, and it needs colors the deck doesn\'t have.</string>
+    <string name="combo_category_almost_commander">Short: other commander</string>
+    <string name="combo_category_almost_commander_explanation">Not complete: one card is missing, and a different commander is needed.</string>
+    <string name="combo_category_almost_colors_commander">Short: colors and commander</string>
+    <string name="combo_category_almost_colors_commander_explanation">Not complete: one card is missing, and both more colors and a different commander are needed.</string>
+
+    <string name="combo_template">any card: %1$s</string>
+    <string name="combo_missing">Missing: %1$s</string>
+    <string name="combo_missing_template">Missing a card of this kind: %1$s</string>
+    <string name="combo_missing_one_of_templates">Missing a card of one of these kinds: %1$s</string>
+    <string name="combo_required_cards">Cards needed: %1$d</string>
+    <string name="combo_not_legal_in_commander">Not legal in Commander</string>
+    <string name="combo_spoiler">Uses cards that aren\'t released yet</string>
+    <string name="combo_color_identity">Color identity: %1$s</string>
+
+    <string name="combo_details_title">Combo</string>
+    <string name="combo_details_cards">Cards</string>
+    <string name="combo_details_prerequisites">Prerequisites</string>
+    <string name="combo_details_steps">Steps</string>
+    <string name="combo_details_results">Result</string>
+    <string name="combo_details_notes">Notes</string>
+    <string name="combo_zones">Starts in: %1$s</string>
+    <string name="combo_must_be_commander">Must be your commander</string>
+    <string name="combo_mana_needed">Mana needed: %1$s</string>
+    <string name="combo_open_in_source">Open on %1$s</string>
+    <string name="zone_hand">hand</string>
+    <string name="zone_battlefield">battlefield</string>
+    <string name="zone_command">command zone</string>
+    <string name="zone_exile">exile</string>
+    <string name="zone_graveyard">graveyard</string>
+    <string name="zone_library">library</string>
 
     <!-- feature/settings -->
     <string name="settings_title">Settings</string>

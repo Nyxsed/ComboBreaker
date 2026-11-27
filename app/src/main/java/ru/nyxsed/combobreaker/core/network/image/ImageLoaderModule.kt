@@ -12,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
+import ru.nyxsed.combobreaker.core.network.RequestSpacingInterceptor
 import javax.inject.Singleton
 
 /**

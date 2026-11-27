@@ -9,6 +9,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import java.io.IOException
+import java.io.InterruptedIOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /*
@@ -28,6 +29,8 @@ fun Throwable.toRemoteAppError(): AppError = when (this) {
     is AppException -> error
     is HttpException -> AppError.Remote(code())
     is SerializationException -> AppError.InvalidData
+    // Socket read and whole-call timeouts of OkHttp.
+    is InterruptedIOException -> AppError.Timeout
     is IOException -> AppError.Network
     else -> AppError.Unknown
 }

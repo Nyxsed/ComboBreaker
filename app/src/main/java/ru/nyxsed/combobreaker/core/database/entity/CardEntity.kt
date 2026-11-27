@@ -21,6 +21,9 @@ data class CardEntity(
     /** Scryfall Oracle ID, if a source provided it. */
     @ColumnInfo(name = "oracle_id")
     val oracleId: String? = null,
+    /** Printing-independent identifier of an import source, e.g. `moxfield:YnN3B`. */
+    @ColumnInfo(name = "source_key")
+    val sourceKey: String? = null,
     @ColumnInfo(name = "mana_cost")
     val manaCost: String? = null,
     @ColumnInfo(name = "mana_value")

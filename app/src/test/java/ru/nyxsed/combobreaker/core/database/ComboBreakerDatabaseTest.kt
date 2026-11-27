@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.core.database
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.test
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -158,6 +159,83 @@ class ComboBreakerDatabaseTest {
         val deck = repository.observeDeck(deckId).first()!!
         assertEquals(TestData.NOW, deck.createdAt)
         assertEquals(DeckSourceType.TEXT, deck.source.type)
+    }
+
+    private fun entry(
+        name: String,
+        quantity: Int,
+        board: DeckBoard = DeckBoard.MAIN,
+        sourceKey: String? = null,
+        setCode: String? = null,
+    ) = ImportedDeckCard(
+        cardName = name,
+        quantity = quantity,
+        board = board,
+        printing = setCode?.let { CardPrinting(setCode = it) } ?: CardPrinting.Unknown,
+        cardData = sourceKey?.let { ImportedCardData(sourceKey = it) },
+    )
+
+    @Test
+    fun decklists_containEveryDeckWithOnlyTheRequestedSections() = runTest {
+        val full = repository.createDeck(
+            content(
+                listOf(
+                    entry("Sol Ring", 1, sourceKey = "moxfield:s", setCode = "CMM"),
+                    entry("Pyroblast", 2, DeckBoard.SIDEBOARD),
+                    entry("Opt", 4, DeckBoard.MAYBEBOARD),
+                ),
+                name = "Full",
+            ),
+        ).id()
+        val onlyMaybe = repository.createDeck(
+            content(listOf(entry("Opt", 4, DeckBoard.MAYBEBOARD)), name = "Only maybeboard"),
+        ).id()
+        val empty = insertDeck("Empty", updatedAt = 1)
+        repository.setActiveDeck(full)
+
+        val lists = repository.observeDecklists(setOf(DeckBoard.MAIN, DeckBoard.SIDEBOARD)).first()
+
+        assertEquals(listOf(full, onlyMaybe, empty), lists.map { it.deckId })
+        assertEquals(listOf(true, false, false), lists.map { it.isActive })
+        assertEquals(listOf("Pyroblast", "Sol Ring"), lists[0].cards.map { it.card.name })
+        val solRing = lists[0].cards.last()
+        assertEquals("moxfield:s", solRing.card.sourceKey)
+        assertEquals("CMM", solRing.printing.setCode)
+        assertTrue(lists[1].cards.isEmpty())
+        assertTrue(lists[2].cards.isEmpty())
+    }
+
+    @Test
+    fun decklists_followActiveDeckNewDeletedAndEditedDecks() = runTest {
+        repository.observeDecklists(DeckBoard.entries.toSet()).test {
+            assertTrue(awaitItem().isEmpty())
+
+            val first = repository.createDeck(content(listOf(entry("Opt", 4)), name = "First")).id()
+            assertEquals(listOf(first), awaitItem().map { it.deckId })
+
+            repository.setActiveDeck(first)
+            assertTrue(awaitItem().single().isActive)
+
+            val second = repository.createDeck(content(listOf(entry("Opt", 1)), name = "Second")).id()
+            assertEquals(2, awaitItem().size)
+
+            repository.updateDeckContent(second, content(listOf(entry("Opt", 3)), name = "Renamed"))
+            val edited = awaitItem().single { it.deckId == second }
+            assertEquals("Renamed", edited.name)
+            assertEquals(3, edited.cards.single().quantity)
+
+            repository.deleteDeck(second)
+            assertEquals(listOf(first), awaitItem().map { it.deckId })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun sourceKey_isNotErasedByAnImportWithoutIt() = runTest {
+        repository.createDeck(content(listOf(entry("Opt", 4, sourceKey = "moxfield:opt"))))
+        val textDeck = repository.createDeck(content(listOf(entry("Opt", 4)))).id()
+
+        assertEquals("moxfield:opt", repository.observeDeckCards(textDeck).first().single().card.sourceKey)
     }
 
     @Test

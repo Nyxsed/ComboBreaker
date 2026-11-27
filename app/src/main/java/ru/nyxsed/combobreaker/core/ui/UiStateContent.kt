@@ -2,7 +2,6 @@ package ru.nyxsed.combobreaker.core.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ErrorState
 import ru.nyxsed.combobreaker.core.designsystem.component.LoadingState
@@ -24,7 +23,7 @@ fun <T> UiStateContent(
         UiState.Empty -> empty()
         is UiState.Success -> content(state.data)
         is UiState.Error -> ErrorState(
-            message = stringResource(state.error.messageRes()),
+            message = state.error.message(),
             onRetry = onRetry?.takeIf { state.error.isRetryable },
             modifier = modifier,
         )

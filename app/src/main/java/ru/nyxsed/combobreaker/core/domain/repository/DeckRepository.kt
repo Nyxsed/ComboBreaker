@@ -9,6 +9,7 @@ import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSummary
+import ru.nyxsed.combobreaker.core.model.Decklist
 
 /**
  * Local deck library. Flows emit the current data and every later change;
@@ -25,6 +26,12 @@ interface DeckRepository {
     fun observeDeck(deckId: Long): Flow<Deck?>
 
     fun observeDeckCards(deckId: Long): Flow<List<DeckCard>>
+
+    /**
+     * Every saved deck (also ones without cards) with its cards of [boards]. Each emission is a
+     * consistent snapshot of the whole library, including which deck is active.
+     */
+    fun observeDecklists(boards: Set<DeckBoard>): Flow<List<Decklist>>
 
     /** Saves a new deck with all its cards in one transaction; returns the new deck id. */
     suspend fun createDeck(content: DeckContent): AppResult<Long>

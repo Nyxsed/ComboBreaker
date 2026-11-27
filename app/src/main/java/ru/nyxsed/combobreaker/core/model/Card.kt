@@ -11,6 +11,11 @@ data class Card(
     val name: String,
     /** Stable cross-printing identifier (Scryfall Oracle ID), if a source provided it. */
     val oracleId: String? = null,
+    /**
+     * Another printing-independent identifier from an import source, prefixed with the source,
+     * e.g. `moxfield:YnN3B` (Moxfield's `uniqueCardId`).
+     */
+    val sourceKey: String? = null,
     /** Mana cost in Scryfall notation, e.g. `{2}{G}{G}`. */
     val manaCost: String? = null,
     /** Mana value (converted mana cost). */

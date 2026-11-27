@@ -143,6 +143,50 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate4To5_addsTheComboCacheAndKeepsData() {
+        helper.createDatabase(testDbName, 4).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Deck', 'COMMANDER', 1, 'TEXT', 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, notes, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'COMMANDER', 'advice', 5, 6)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 5, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT d.name, m.notes FROM decks d JOIN matchups m ON m.deck_id = d.id").use {
+            it.moveToFirst()
+            assertEquals("Deck", it.getString(0))
+            assertEquals("advice", it.getString(1))
+        }
+        db.query("SELECT COUNT(*) FROM combo_searches").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun migrate5To6_addsTheSourceKeyAndKeepsCards() {
+        helper.createDatabase(testDbName, 5).apply {
+            execSQL("INSERT INTO cards (id, name, oracle_id, colors, color_identity) VALUES (1, 'Opt', 'o1', '', 'U')")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 6, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT name, oracle_id, source_key FROM cards WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Opt", it.getString(0))
+            assertEquals("o1", it.getString(1))
+            assertEquals(true, it.isNull(2))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

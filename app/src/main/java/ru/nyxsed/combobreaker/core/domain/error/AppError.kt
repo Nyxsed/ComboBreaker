@@ -38,6 +38,15 @@ sealed interface AppError {
     /** A sideboard plan does not fit the current deck. */
     data object InvalidSideboardPlan : AppError
 
+    /** A remote service did not answer in time. */
+    data object Timeout : AppError
+
+    /** A remote service asked to slow down (HTTP 429); try again after [retryAfterSeconds]. */
+    data class RateLimited(val retryAfterSeconds: Long) : AppError
+
+    /** The deck is larger than the external service accepts. */
+    data object DeckTooLarge : AppError
+
     data object Unknown : AppError
 }
 

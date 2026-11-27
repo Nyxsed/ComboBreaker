@@ -159,6 +159,9 @@ class MoxfieldDeckImportSourceTest {
             ),
             forest.printing,
         )
+        // Moxfield's printing-independent card id; it provides no Oracle ID.
+        assertEquals("moxfield:u1", forest.cardData?.sourceKey)
+        assertNull(forest.cardData?.oracleId)
         assertEquals(0.0, forest.cardData?.manaValue)
         assertNull("blank mana cost is not stored", forest.cardData?.manaCost)
         assertEquals(setOf(MtgColor.GREEN), forest.cardData?.colorIdentity)

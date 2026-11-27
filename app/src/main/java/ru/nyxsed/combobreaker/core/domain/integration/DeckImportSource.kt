@@ -65,6 +65,8 @@ data class ImportedDeckCard(
 /** Printing-independent card data from a source; stored on the shared card row. */
 data class ImportedCardData(
     val oracleId: String? = null,
+    /** See [ru.nyxsed.combobreaker.core.model.Card.sourceKey]. */
+    val sourceKey: String? = null,
     val manaCost: String? = null,
     val manaValue: Double? = null,
     val typeLine: String? = null,

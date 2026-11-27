@@ -5,6 +5,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCardRow
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.DeckSummaryRow
+import ru.nyxsed.combobreaker.core.database.entity.DecklistRow
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupWithChanges
 import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
@@ -15,6 +16,7 @@ import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSummary
+import ru.nyxsed.combobreaker.core.model.Decklist
 import ru.nyxsed.combobreaker.core.model.Matchup
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.MatchupSideboardChange
@@ -61,6 +63,7 @@ fun CardEntity.toModel(): Card = Card(
     id = id,
     name = name,
     oracleId = oracleId,
+    sourceKey = sourceKey,
     manaCost = manaCost,
     manaValue = manaValue,
     typeLine = typeLine,
@@ -76,6 +79,26 @@ fun DeckCardRow.toModel(): DeckCard = DeckCard(
     board = board,
     printing = printing.toModel(),
 )
+
+/** Rows of one query (a consistent snapshot) grouped into decks. */
+fun List<DecklistRow>.toDecklists(): List<Decklist> =
+    groupBy { it.deckId }.map { (deckId, rows) ->
+        Decklist(
+            deckId = deckId,
+            name = rows.first().deckName,
+            isActive = rows.first().isActive,
+            cards = rows.mapNotNull { row ->
+                // A deck without cards in the requested sections has one row without a card.
+                val card = row.card ?: return@mapNotNull null
+                DeckCard(
+                    card = card.toModel(),
+                    quantity = row.quantity ?: return@mapNotNull null,
+                    board = row.board ?: return@mapNotNull null,
+                    printing = row.printing?.toModel() ?: CardPrinting.Unknown,
+                )
+            },
+        )
+    }
 
 fun PrintingEmbedded.toModel(): CardPrinting = CardPrinting(
     sourceCardId = sourceCardId,

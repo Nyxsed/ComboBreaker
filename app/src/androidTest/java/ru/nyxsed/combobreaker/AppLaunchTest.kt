@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -15,7 +14,6 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.core.designsystem.component.FEATURE_STUB_TEST_TAG
 
 /**
  * End-to-end smoke test of the app shell: Hilt graph, Room/DataStore wiring, navigation.
@@ -49,13 +47,12 @@ class AppLaunchTest {
     }
 
     @Test
-    fun stubSectionsAreClearlyMarked() {
-        listOf(R.string.nav_card_pool, R.string.nav_combos).forEach { label ->
-            tab(label).performClick()
-            tab(label).assertIsSelected()
-            composeRule.onNodeWithTag(FEATURE_STUB_TEST_TAG).assertIsDisplayed()
-            composeRule.onNodeWithText(string(R.string.status_in_development)).assertIsDisplayed()
-        }
+    fun cardFinderWithoutDecksOffersToAddThem() {
+        tab(R.string.nav_card_finder).performClick()
+        tab(R.string.nav_card_finder).assertIsSelected()
+        composeRule.onNodeWithText(string(R.string.card_finder_no_decks_message)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_go_to_decks)).performClick()
+        tab(R.string.nav_decks).assertIsSelected()
     }
 
     @Test

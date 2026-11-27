@@ -6,9 +6,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
 import ru.nyxsed.combobreaker.core.data.repository.DefaultSettingsRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineComboRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
+import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
@@ -25,6 +27,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindDeckRepository(impl: OfflineDeckRepository): DeckRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindComboRepository(impl: OfflineComboRepository): ComboRepository
 
     @Binds
     @Singleton

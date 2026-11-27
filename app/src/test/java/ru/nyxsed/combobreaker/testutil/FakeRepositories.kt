@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.testutil
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -16,8 +17,10 @@ import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
 import ru.nyxsed.combobreaker.core.model.AppSettings
 import ru.nyxsed.combobreaker.core.model.Deck
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckSummary
+import ru.nyxsed.combobreaker.core.model.Decklist
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.ThemeMode
 
@@ -44,6 +47,14 @@ class FakeDeckRepository : DeckRepository {
 
     override fun observeDeckCards(deckId: Long): Flow<List<DeckCard>> =
         failingOr(cards.map { it[deckId].orEmpty() })
+
+    override fun observeDecklists(boards: Set<DeckBoard>): Flow<List<Decklist>> = failingOr(
+        combine(decks, cards) { allDecks, allCards ->
+            allDecks.values.sortedBy { it.id }.map { deck ->
+                Decklist(deck.id, deck.name, deck.isActive, allCards[deck.id].orEmpty().filter { it.board in boards })
+            }
+        },
+    )
 
     override suspend fun createDeck(content: DeckContent): AppResult<Long> = write {
         created += content

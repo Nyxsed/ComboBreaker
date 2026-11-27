@@ -124,6 +124,8 @@ object MoxfieldDeckMapper {
         )
     }
 
+    private const val SOURCE_KEY_PREFIX = "moxfield:"
+
     private val TOKEN_LAYOUTS = setOf("token", "double_faced_token", "emblem")
 
     /** Moxfield's `isToken` flag wins; without it the Scryfall layout decides. */
@@ -145,6 +147,8 @@ object MoxfieldDeckMapper {
     )
 
     private fun MoxfieldCardDto.toCardData() = ImportedCardData(
+        // Observed in real responses: the same for all printings of a card (unlike `id`).
+        sourceKey = uniqueCardId?.ifBlank { null }?.let { "$SOURCE_KEY_PREFIX$it" },
         manaCost = manaCost?.ifBlank { null } ?: cardFaces.mapNotNull { it.manaCost?.ifBlank { null } }
             .takeIf { it.isNotEmpty() }?.joinToString(" // "),
         manaValue = cmc,

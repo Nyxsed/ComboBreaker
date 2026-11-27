@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.data.error.localCall
 import ru.nyxsed.combobreaker.core.data.error.mapLocalErrors
 import ru.nyxsed.combobreaker.core.data.mapper.toColorString
+import ru.nyxsed.combobreaker.core.data.mapper.toDecklists
 import ru.nyxsed.combobreaker.core.data.mapper.toEmbedded
 import ru.nyxsed.combobreaker.core.data.mapper.toModel
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
@@ -19,7 +20,9 @@ import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.model.Deck
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.Decklist
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import java.time.Clock
@@ -48,6 +51,11 @@ class OfflineDeckRepository @Inject constructor(
     override fun observeDeck(deckId: Long): Flow<Deck?> =
         deckDao.observeDeck(deckId)
             .map { it?.toModel() }
+            .mapLocalErrors()
+
+    override fun observeDecklists(boards: Set<DeckBoard>): Flow<List<Decklist>> =
+        deckCardDao.observeDecklistRows(boards)
+            .map { rows -> rows.toDecklists() }
             .mapLocalErrors()
 
     override fun observeDeckCards(deckId: Long): Flow<List<DeckCard>> =
@@ -136,6 +144,7 @@ class OfflineDeckRepository @Inject constructor(
             cardDao.updateCardData(
                 cardId = cardId,
                 oracleId = data.oracleId,
+                sourceKey = data.sourceKey,
                 manaCost = data.manaCost,
                 manaValue = data.manaValue,
                 typeLine = data.typeLine,

@@ -1,0 +1,172 @@
+package ru.nyxsed.combobreaker.core.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.model.DeckSummary
+
+/*
+ * Choosing the active deck, shared by the screens that work with it (play mode, card finder).
+ */
+
+/** The active deck's name with a button to switch to another one. */
+@Composable
+fun ActiveDeckHeader(
+    deckName: String,
+    onSwitchDeck: () -> Unit,
+    switchTestTag: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.deck_picker_active),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(deckName, style = MaterialTheme.typography.titleLarge)
+        }
+        TextButton(onClick = onSwitchDeck, modifier = Modifier.testTag(switchTestTag)) {
+            Text(stringResource(R.string.deck_picker_switch))
+        }
+    }
+}
+
+/** Full-screen list shown while no deck is active. */
+@Composable
+fun DeckChoiceList(
+    decks: List<DeckSummary>,
+    onDeckSelected: (deckId: Long) -> Unit,
+    deckTestTag: (deckId: Long) -> String,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        item(key = "title") {
+            Text(stringResource(R.string.deck_picker_title), style = MaterialTheme.typography.titleLarge)
+        }
+        items(decks, key = { it.deck.id }) { summary ->
+            BigChoice(
+                title = summary.deck.name,
+                subtitle = deckSubtitle(summary),
+                onClick = { onDeckSelected(summary.deck.id) },
+                modifier = Modifier.testTag(deckTestTag(summary.deck.id)),
+            )
+        }
+    }
+}
+
+@Composable
+fun SwitchDeckDialog(
+    decks: List<DeckSummary>,
+    activeDeckId: Long?,
+    onDeckSelected: (deckId: Long) -> Unit,
+    onDismiss: () -> Unit,
+    deckTestTag: (deckId: Long) -> String,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.deck_picker_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                decks.forEach { summary ->
+                    val isActive = summary.deck.id == activeDeckId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = isActive,
+                                role = Role.RadioButton,
+                                onClick = { onDeckSelected(summary.deck.id) },
+                            )
+                            .testTag(deckTestTag(summary.deck.id))
+                            .padding(vertical = Spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                    ) {
+                        RadioButton(selected = isActive, onClick = null)
+                        Column {
+                            Text(summary.deck.name, style = MaterialTheme.typography.titleMedium)
+                            Text(deckSubtitle(summary), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+fun GoToDecksButton(onClick: () -> Unit) {
+    Button(onClick = onClick) { Text(stringResource(R.string.action_go_to_decks)) }
+}
+
+/** A large, easy to hit option with big text. */
+@Composable
+fun BigChoice(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    warning: (@Composable () -> Unit)? = null,
+) {
+    ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 72.dp)
+                .padding(Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+                warning?.invoke()
+            }
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun deckSubtitle(summary: DeckSummary): String = stringResource(
+    R.string.deck_details_format_and_source,
+    stringResource(summary.deck.format.labelRes()),
+    pluralStringResource(R.plurals.cards_count, summary.deckCardCount, summary.deckCardCount),
+)

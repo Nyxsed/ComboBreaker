@@ -11,6 +11,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import ru.nyxsed.combobreaker.BuildConfig
+import ru.nyxsed.combobreaker.core.network.RequestSpacingInterceptor
 import ru.nyxsed.combobreaker.core.network.moxfield.MoxfieldApi
 import ru.nyxsed.combobreaker.core.network.spellbook.CommanderSpellbookApi
 import java.util.concurrent.TimeUnit
@@ -49,7 +50,15 @@ object NetworkModule {
     fun provideCommanderSpellbookApi(client: OkHttpClient, json: Json): CommanderSpellbookApi =
         Retrofit.Builder()
             .baseUrl(CommanderSpellbookApi.BASE_URL)
-            .client(client)
+            .client(
+                client.newBuilder()
+                    // Their guideline: about 80 requests per minute is a safe rate.
+                    .addInterceptor(RequestSpacingInterceptor(CommanderSpellbookApi.HOST, SPELLBOOK_INTERVAL_MILLIS))
+                    // A page of 1000 combos is several megabytes and takes the server a while.
+                    .readTimeout(SPELLBOOK_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .callTimeout(SPELLBOOK_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .build(),
+            )
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(CommanderSpellbookApi::class.java)
@@ -65,6 +74,9 @@ object NetworkModule {
             .create(MoxfieldApi::class.java)
 
     private const val TIMEOUT_SECONDS = 30L
+    private const val SPELLBOOK_INTERVAL_MILLIS = 750L
+    private const val SPELLBOOK_READ_TIMEOUT_SECONDS = 60L
+    private const val SPELLBOOK_CALL_TIMEOUT_SECONDS = 90L
     private const val USER_AGENT = "ComboBreaker-Android/${BuildConfig.VERSION_NAME}"
 }
 

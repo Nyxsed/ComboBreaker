@@ -39,7 +39,7 @@ data class DeckDetails(
 )
 
 /** Tabs of the deck page. */
-enum class DeckDetailsTab { CARDS, MATCHUPS }
+enum class DeckDetailsTab { CARDS, MATCHUPS, COMBOS }
 
 data class BoardSection(
     val board: DeckBoard,

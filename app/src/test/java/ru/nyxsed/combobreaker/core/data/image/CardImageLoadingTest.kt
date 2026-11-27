@@ -8,7 +8,7 @@ import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.model.CardPrinting
-import ru.nyxsed.combobreaker.core.network.image.RequestSpacingInterceptor
+import ru.nyxsed.combobreaker.core.network.RequestSpacingInterceptor
 
 class CardImageLoadingTest {
 

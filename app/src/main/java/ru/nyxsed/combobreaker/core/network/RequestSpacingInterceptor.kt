@@ -1,4 +1,4 @@
-package ru.nyxsed.combobreaker.core.network.image
+package ru.nyxsed.combobreaker.core.network
 
 import okhttp3.Interceptor
 import okhttp3.Response

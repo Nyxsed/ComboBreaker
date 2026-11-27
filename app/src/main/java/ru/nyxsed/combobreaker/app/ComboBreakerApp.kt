@@ -19,8 +19,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
-import ru.nyxsed.combobreaker.feature.cardpool.cardPoolScreen
-import ru.nyxsed.combobreaker.feature.combos.combosScreen
+import ru.nyxsed.combobreaker.feature.cardfinder.cardFinderScreen
+import ru.nyxsed.combobreaker.feature.combos.DeckComboDetailsRoute
+import ru.nyxsed.combobreaker.feature.combos.combosGraph
+import ru.nyxsed.combobreaker.feature.combos.deckComboDetailsScreen
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
@@ -59,16 +61,25 @@ fun ComboBreakerApp(
             decksGraph(
                 navController = navController,
                 onOpenMatchup = navController::navigateToMatchupEditor,
+                onOpenCombo = { deckId, comboId ->
+                    navController.navigate(DeckComboDetailsRoute(deckId, comboId)) { launchSingleTop = true }
+                },
                 nestedDestinations = {
                     matchupEditorScreen(navController)
+                    deckComboDetailsScreen(navController)
                 },
             )
             playModeGraph(
                 navController = navController,
                 onOpenDecks = { navController.navigateToTopLevel(TopLevelDestination.DECKS) },
             )
-            cardPoolScreen()
-            combosScreen()
+            cardFinderScreen(
+                onOpenDecks = { navController.navigateToTopLevel(TopLevelDestination.DECKS) },
+            )
+            combosGraph(
+                navController = navController,
+                onOpenDecks = { navController.navigateToTopLevel(TopLevelDestination.DECKS) },
+            )
             settingsScreen()
         }
     }

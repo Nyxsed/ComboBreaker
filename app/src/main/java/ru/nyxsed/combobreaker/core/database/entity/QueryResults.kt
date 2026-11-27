@@ -28,6 +28,25 @@ data class DeckCardRow(
     val printing: PrintingEmbedded,
 )
 
+/**
+ * One card of one deck, or a deck without any card in the requested sections (then the card
+ * columns are `null`). The deck columns are prefixed to not clash with card columns.
+ */
+data class DecklistRow(
+    @ColumnInfo(name = "deck_id")
+    val deckId: Long,
+    @ColumnInfo(name = "deck_name")
+    val deckName: String,
+    @ColumnInfo(name = "deck_is_active")
+    val isActive: Boolean,
+    @Embedded
+    val card: CardEntity?,
+    val quantity: Int?,
+    val board: DeckBoard?,
+    @Embedded
+    val printing: PrintingEmbedded?,
+)
+
 data class SideboardChangeWithCard(
     @Embedded
     val change: MatchupSideboardChangeEntity,

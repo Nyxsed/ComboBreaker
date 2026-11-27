@@ -12,7 +12,6 @@
     <string name="action_clear">Очистить</string>
     <string name="action_more">Ещё</string>
     <string name="field_format">Формат</string>
-    <string name="status_in_development">В разработке</string>
 
     <!-- Errors -->
     <string name="error_network">Нет соединения с сервером. Проверьте подключение к интернету.</string>
@@ -21,6 +20,9 @@
     <string name="error_storage">Не удалось прочитать или сохранить данные на устройстве.</string>
     <string name="error_invalid_data">Данные имеют неожиданный формат.</string>
     <string name="error_unknown">Произошла непредвиденная ошибка.</string>
+    <string name="error_timeout">Сервер слишком долго не отвечал. Попробуйте позже.</string>
+    <string name="error_rate_limited">Слишком много запросов. Повторите через %1$d с.</string>
+    <string name="error_deck_too_large">Колода слишком большая для поиска комбинаций.</string>
     <string name="error_unsupported_link">Ссылка не поддерживается. Вставьте ссылку на колоду Moxfield вида https://moxfield.com/decks/….</string>
     <string name="error_deck_not_available">Колода не найдена или закрыта для просмотра. Откройте к ней доступ на Moxfield или импортируйте её текстом.</string>
     <string name="error_empty_deck_list">В списке не найдено ни одной карты. Проверьте формат: «4 Lightning Bolt».</string>
@@ -31,7 +33,7 @@
     <!-- Navigation -->
     <string name="nav_decks">Колоды</string>
     <string name="nav_play_mode">Игра</string>
-    <string name="nav_card_pool">Пул карт</string>
+    <string name="nav_card_finder">Поиск карт</string>
     <string name="nav_combos">Комбо</string>
     <string name="nav_settings">Настройки</string>
 
@@ -129,6 +131,7 @@
     <string name="deck_details_edit_notes">Изменить заметки</string>
     <string name="deck_details_tab_cards">Карты</string>
     <string name="deck_details_tab_matchups">Матчапы · %1$d</string>
+    <string name="deck_details_tab_combos">Комбо</string>
 
     <!-- feature/decks: card details -->
     <string name="card_details_title">Карта</string>
@@ -193,10 +196,10 @@
     <string name="play_mode_title">Режим игры</string>
     <string name="play_mode_no_decks_title">Колод пока нет</string>
     <string name="play_mode_no_decks_message">Импортируйте колоду и подготовьте для неё матчапы — здесь появятся готовые планы.</string>
-    <string name="play_mode_go_to_decks">Перейти к колодам</string>
-    <string name="play_mode_choose_deck">Выберите активную колоду</string>
-    <string name="play_mode_active_deck">Активная колода</string>
-    <string name="play_mode_switch_deck">Сменить</string>
+    <string name="action_go_to_decks">Перейти к колодам</string>
+    <string name="deck_picker_title">Выберите активную колоду</string>
+    <string name="deck_picker_active">Активная колода</string>
+    <string name="deck_picker_switch">Сменить</string>
     <string name="play_mode_choose_opponent">Против кого играете?</string>
     <string name="play_mode_matchup_counts">Добавить %1$d · убрать %2$d</string>
     <string name="play_mode_no_matchups_title">Для этой колоды нет матчапов</string>
@@ -215,13 +218,74 @@
     <string name="card_image_placeholder">Нет фото</string>
     <string name="card_image_description">Изображение карты %1$s</string>
 
-    <!-- feature/cardpool -->
-    <string name="card_pool_title">Пул карт</string>
-    <string name="card_pool_stub">Пул карт: все карты из ваших колод в одном месте. Будет реализован в одном из следующих обновлений.</string>
+    <!-- feature/cardfinder -->
+    <string name="card_finder_title">Поиск карт в колодах</string>
+    <string name="card_finder_disclaimer">Карты активной колоды, найденные в других сохранённых деклистах. Карта в деклисте не означает, что она физически лежит в той колоде или свободна.</string>
+    <string name="card_finder_no_decks_message">Импортируйте хотя бы две колоды, чтобы увидеть, в каких из них есть одни и те же карты.</string>
+    <string name="card_finder_no_other_decks">Других сохранённых колод нет, искать негде. Добавьте ещё одну колоду.</string>
+    <string name="card_finder_active_deck_empty">В активной колоде нет карт в разделах основной колоды, сайдборда, командира и компаньона.</string>
+    <string name="card_finder_no_matches">Ни одной карты этой колоды нет в других ваших деклистах.</string>
+    <string name="card_finder_summary">Найдено карт: %1$d · проверено других колод: %2$d</string>
+    <string name="card_finder_in_active_deck">В активной колоде: %1$s</string>
 
     <!-- feature/combos -->
     <string name="combos_title">Комбинации</string>
-    <string name="combos_stub">Поиск комбинаций для карт ваших колод через внешний сервис (Commander Spellbook). Будет реализован в одном из следующих обновлений.</string>
+    <string name="combos_coverage">Показаны только комбинации из базы %1$s, созданной для Commander. Это не все возможные комбинации Magic.</string>
+    <string name="combos_not_commander_format">Это не Commander-колода. База %1$s ориентирована на Commander (EDH): комбинации других форматов могут отсутствовать, а категории рассчитаны по правилам Commander.</string>
+    <string name="combos_no_commander">В колоде нет раздела с командиром, поэтому комбинации, которым нужен определённый командир, показаны отдельно.</string>
+    <string name="combos_no_cards">Искать не по чему: в разделах командира и основной колоды нет карт.</string>
+    <string name="combos_search">Найти комбинации</string>
+    <string name="combos_update">Обновить</string>
+    <string name="combos_searching">Идёт поиск… Для больших колод это может занять до минуты.</string>
+    <string name="combos_outdated">Состав колоды изменился после этого поиска, поэтому результаты могли устареть. Обновите их.</string>
+    <string name="combos_partial_of">Результат неполный: загружено %1$d из %2$d комбинаций, начиная с самых популярных.</string>
+    <string name="combos_partial">Результат неполный: загружено комбинаций — %1$d, начиная с самых популярных.</string>
+    <string name="combos_fetched_at">Поиск выполнен: %1$s</string>
+    <string name="combos_none_title">Комбинации не найдены</string>
+    <string name="combos_none_message">В базе %1$s нет комбинаций, которые есть в колоде или которым не хватает одного элемента.</string>
+    <string name="combos_category_empty">В этой категории комбинаций нет.</string>
+    <string name="combos_attribution">Данные о комбинациях: %1$s</string>
+    <string name="combos_no_deck_title">Нет активной колоды</string>
+    <string name="combos_no_deck_message">Выберите активную колоду или откройте вкладку «Комбо» на странице любой колоды.</string>
+
+    <string name="combo_category_included">Есть в колоде</string>
+    <string name="combo_category_included_explanation">В колоде есть всё, что нужно этим комбинациям.</string>
+    <string name="combo_category_included_other_commander">Нужен другой командир</string>
+    <string name="combo_category_included_other_commander_explanation">Все карты есть в колоде, но командиром должна быть другая карта.</string>
+    <string name="combo_category_almost">Не хватает одного</string>
+    <string name="combo_category_almost_explanation">Комбинации неполные: не хватает одной карты. Они укладываются в цвета колоды.</string>
+    <string name="combo_category_almost_colors">Неполные: другие цвета</string>
+    <string name="combo_category_almost_colors_explanation">Комбинации неполные: не хватает одной карты, и нужны цвета, которых нет в колоде.</string>
+    <string name="combo_category_almost_commander">Неполные: другой командир</string>
+    <string name="combo_category_almost_commander_explanation">Комбинации неполные: не хватает одной карты и нужен другой командир.</string>
+    <string name="combo_category_almost_colors_commander">Неполные: цвета и командир</string>
+    <string name="combo_category_almost_colors_commander_explanation">Комбинации неполные: не хватает одной карты, нужны другие цвета и другой командир.</string>
+
+    <string name="combo_template">любая карта: %1$s</string>
+    <string name="combo_missing">Не хватает: %1$s</string>
+    <string name="combo_missing_template">Не хватает карты такого вида: %1$s</string>
+    <string name="combo_missing_one_of_templates">Не хватает карты одного из видов: %1$s</string>
+    <string name="combo_required_cards">Нужно карт: %1$d</string>
+    <string name="combo_not_legal_in_commander">Запрещена в Commander</string>
+    <string name="combo_spoiler">Есть ещё не выпущенные карты</string>
+    <string name="combo_color_identity">Цветовая принадлежность: %1$s</string>
+
+    <string name="combo_details_title">Комбинация</string>
+    <string name="combo_details_cards">Карты</string>
+    <string name="combo_details_prerequisites">Необходимые условия</string>
+    <string name="combo_details_steps">Порядок действий</string>
+    <string name="combo_details_results">Результат</string>
+    <string name="combo_details_notes">Примечания</string>
+    <string name="combo_zones">Где должна быть: %1$s</string>
+    <string name="combo_must_be_commander">Должна быть вашим командиром</string>
+    <string name="combo_mana_needed">Нужная мана: %1$s</string>
+    <string name="combo_open_in_source">Открыть на %1$s</string>
+    <string name="zone_hand">в руке</string>
+    <string name="zone_battlefield">на поле битвы</string>
+    <string name="zone_command">в командной зоне</string>
+    <string name="zone_exile">в изгнании</string>
+    <string name="zone_graveyard">на кладбище</string>
+    <string name="zone_library">в библиотеке</string>
 
     <!-- feature/settings -->
     <string name="settings_title">Настройки</string>

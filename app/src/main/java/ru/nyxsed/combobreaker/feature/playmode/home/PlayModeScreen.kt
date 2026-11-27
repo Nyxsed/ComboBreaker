@@ -6,39 +6,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,15 +32,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
-import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
+import ru.nyxsed.combobreaker.core.ui.ActiveDeckHeader
+import ru.nyxsed.combobreaker.core.ui.BigChoice
+import ru.nyxsed.combobreaker.core.ui.DeckChoiceList
+import ru.nyxsed.combobreaker.core.ui.GoToDecksButton
+import ru.nyxsed.combobreaker.core.ui.SwitchDeckDialog
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
-import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import java.time.Instant
 
@@ -129,47 +118,37 @@ fun PlayModeContent(state: PlayModeUiState, actions: PlayModeActions) {
             },
         ) { content ->
             when (content) {
-                is PlayHome.ChooseDeck -> ChooseDeck(content.decks, actions, modifier)
+                is PlayHome.ChooseDeck -> DeckChoiceList(
+                    decks = content.decks,
+                    onDeckSelected = actions.onDeckSelected,
+                    deckTestTag = PlayModeTestTags::deck,
+                    modifier = modifier,
+                )
                 is PlayHome.ChooseMatchup -> ChooseMatchup(content, actions, modifier)
             }
         }
     }
 
     if (state.isSwitchingDeck && home != null) {
-        SwitchDeckDialog(home, actions)
-    }
-}
-
-@Composable
-private fun GoToDecksButton(onClick: () -> Unit) {
-    Button(onClick = onClick) { Text(stringResource(R.string.play_mode_go_to_decks)) }
-}
-
-@Composable
-private fun ChooseDeck(decks: List<DeckSummary>, actions: PlayModeActions, modifier: Modifier) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(Spacing.m),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-    ) {
-        item(key = "title") {
-            Text(stringResource(R.string.play_mode_choose_deck), style = MaterialTheme.typography.titleLarge)
-        }
-        items(decks, key = { it.deck.id }) { summary ->
-            BigChoice(
-                title = summary.deck.name,
-                subtitle = deckSubtitle(summary),
-                onClick = { actions.onDeckSelected(summary.deck.id) },
-                modifier = Modifier.testTag(PlayModeTestTags.deck(summary.deck.id)),
-            )
-        }
+        SwitchDeckDialog(
+            decks = home.decks,
+            activeDeckId = (home as? PlayHome.ChooseMatchup)?.activeDeck?.id,
+            onDeckSelected = actions.onDeckSelected,
+            onDismiss = actions.onSwitchDeckDismiss,
+            deckTestTag = PlayModeTestTags::deck,
+        )
     }
 }
 
 @Composable
 private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActions, modifier: Modifier) {
     Column(modifier) {
-        ActiveDeckHeader(content.activeDeck, actions.onSwitchDeckRequest)
+        ActiveDeckHeader(
+            deckName = content.activeDeck.name,
+            onSwitchDeck = actions.onSwitchDeckRequest,
+            switchTestTag = PlayModeTestTags.SWITCH_DECK,
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+        )
         if (content.matchups.isEmpty()) {
             EmptyState(
                 title = stringResource(R.string.play_mode_no_matchups_title),
@@ -191,7 +170,11 @@ private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActi
                         matchup.validation.totalIn,
                         matchup.validation.totalOut,
                     ),
-                    warning = if (matchup.needsReview) stringResource(R.string.matchups_needs_review) else null,
+                    warning = if (matchup.needsReview) {
+                        { ReviewWarning() }
+                    } else {
+                        null
+                    },
                     onClick = { actions.onMatchupSelected(content.activeDeck.id, matchup.id) },
                     modifier = Modifier.testTag(PlayModeTestTags.matchup(matchup.id)),
                 )
@@ -201,102 +184,20 @@ private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActi
 }
 
 @Composable
-private fun ActiveDeckHeader(deck: Deck, onSwitchDeck: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.m, vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            SectionHeader(stringResource(R.string.play_mode_active_deck), Modifier.padding(0.dp))
-            Text(deck.name, style = MaterialTheme.typography.titleLarge)
-        }
-        TextButton(onClick = onSwitchDeck, modifier = Modifier.testTag(PlayModeTestTags.SWITCH_DECK)) {
-            Text(stringResource(R.string.play_mode_switch_deck))
-        }
+private fun ReviewWarning() {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Icon(
+            Icons.Filled.Warning,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            stringResource(R.string.matchups_needs_review),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
-}
-
-/** A large, easy to hit option with big text. */
-@Composable
-private fun BigChoice(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    warning: String? = null,
-) {
-    ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 72.dp)
-                .padding(Spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium)
-                if (warning != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Icon(
-                            Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            Icon(Icons.Filled.PlayArrow, contentDescription = null)
-        }
-    }
-}
-
-@Composable
-private fun deckSubtitle(summary: DeckSummary): String = stringResource(
-    R.string.deck_details_format_and_source,
-    stringResource(summary.deck.format.labelRes()),
-    pluralStringResource(R.plurals.cards_count, summary.deckCardCount, summary.deckCardCount),
-)
-
-@Composable
-private fun SwitchDeckDialog(home: PlayHome, actions: PlayModeActions) {
-    val activeId = (home as? PlayHome.ChooseMatchup)?.activeDeck?.id
-    AlertDialog(
-        onDismissRequest = actions.onSwitchDeckDismiss,
-        title = { Text(stringResource(R.string.play_mode_choose_deck)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                home.decks.forEach { summary ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = summary.deck.id == activeId,
-                                role = Role.RadioButton,
-                                onClick = { actions.onDeckSelected(summary.deck.id) },
-                            )
-                            .testTag(PlayModeTestTags.deck(summary.deck.id))
-                            .padding(vertical = Spacing.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                    ) {
-                        RadioButton(selected = summary.deck.id == activeId, onClick = null)
-                        Column {
-                            Text(summary.deck.name, style = MaterialTheme.typography.titleMedium)
-                            Text(deckSubtitle(summary), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = actions.onSwitchDeckDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
 }
 
 @Preview(showBackground = true)

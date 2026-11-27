@@ -125,7 +125,7 @@ class PlayModeFlowTest {
 
         // 2. No active deck yet: the app asks to choose one.
         waitForTag(PlayModeTestTags.deck(elvesId))
-        composeRule.onNodeWithText(string(R.string.play_mode_choose_deck)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.deck_picker_title)).assertIsDisplayed()
         composeRule.onNodeWithTag(PlayModeTestTags.deck(elvesId)).performClick()
 
         // 3. Choose the matchup of the active deck.
