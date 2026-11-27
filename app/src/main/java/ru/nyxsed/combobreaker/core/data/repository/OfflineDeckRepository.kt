@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.core.data.repository
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.data.error.localCall
 import ru.nyxsed.combobreaker.core.data.error.mapLocalErrors
@@ -13,6 +14,7 @@ import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -32,6 +34,7 @@ import javax.inject.Inject
 class OfflineDeckRepository @Inject constructor(
     private val db: ComboBreakerDatabase,
     private val clock: Clock,
+    private val faceCardSelector: DeckFaceCardSelector,
 ) : DeckRepository {
 
     private val deckDao = db.deckDao()
@@ -39,8 +42,10 @@ class OfflineDeckRepository @Inject constructor(
     private val cardDao = db.cardDao()
 
     override fun observeDeckSummaries(): Flow<List<DeckSummary>> =
-        deckDao.observeDeckSummaries()
-            .map { rows -> rows.map { it.toModel() } }
+        combine(deckDao.observeDeckSummaries(), deckDao.observeFaceRows()) { rows, faces ->
+            val facesByDeck = faces.groupBy { it.deckId }
+            rows.map { row -> row.toModel(facesByDeck[row.deck.id].orEmpty()) }
+        }
             .mapLocalErrors()
 
     override fun observeActiveDeck(): Flow<Deck?> =
@@ -78,6 +83,7 @@ class OfflineDeckRepository @Inject constructor(
                 ),
             )
             insertCards(deckId, content.cards)
+            updateFaceCards(deckId)
             deckId
         }
     }
@@ -99,6 +105,7 @@ class OfflineDeckRepository @Inject constructor(
                 deckCardDao.deleteBoards(deckId, content.replacedBoards)
             }
             insertCards(deckId, content.cards.filter { it.board in content.replacedBoards })
+            updateFaceCards(deckId)
         }
     }
 
@@ -116,6 +123,22 @@ class OfflineDeckRepository @Inject constructor(
     override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = localCall {
         if (deckDao.updateNotes(deckId, notes?.takeIf { it.isNotBlank() }) == 0) {
             throw AppException(AppError.NotFound)
+        }
+    }
+
+    override suspend fun assignMissingFaceCards(): AppResult<Unit> = localCall {
+        db.withTransaction {
+            deckDao.getDeckIdsWithoutFace().forEach { updateFaceCards(it) }
+        }
+    }
+
+    /** Must be called inside a transaction, after the cards of the deck are saved. */
+    private suspend fun updateFaceCards(deckId: Long) {
+        val deck = deckDao.getDeck(deckId) ?: return
+        val current = deck.toModel().faceCardIds
+        val selected = faceCardSelector.select(deckCardDao.getDeckCards(deckId).map { it.toModel() }, current)
+        if (selected != current) {
+            deckDao.setFaceCards(deckId, selected.getOrNull(0), selected.getOrNull(1))
         }
     }
 

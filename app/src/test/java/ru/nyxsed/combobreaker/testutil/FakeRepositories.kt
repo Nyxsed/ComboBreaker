@@ -75,6 +75,8 @@ class FakeDeckRepository : DeckRepository {
         decks.update { all -> all.mapValues { (id, deck) -> deck.copy(isActive = id == deckId) } }
     }
 
+    override suspend fun assignMissingFaceCards(): AppResult<Unit> = write { }
+
     override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = write {
         decks.update { map -> map[deckId]?.let { map + (deckId to it.copy(notes = notes)) } ?: map }
     }

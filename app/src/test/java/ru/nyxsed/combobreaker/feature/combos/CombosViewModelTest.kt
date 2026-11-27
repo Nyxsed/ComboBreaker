@@ -21,6 +21,7 @@ import ru.nyxsed.combobreaker.core.domain.integration.ComboProviderResult
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveDeckCombosUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCombosUseCase
 import ru.nyxsed.combobreaker.core.model.Combo
+import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.ComboCategory
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -180,6 +181,72 @@ class CombosViewModelTest {
         decks.setActiveDeck(1)
 
         assertEquals(1L, viewModel.data.deck.id)
+    }
+
+    private fun named(id: String, category: ComboCategory, vararg cards: String) =
+        ComboProviderEntry(category, Combo(id = id, cards = cards.map { ComboCard(it) }, url = ""))
+
+    private fun seedMixedResult() {
+        provider.result = AppResult.Success(
+            ComboProviderResult(
+                listOf(
+                    named("oracle", ComboCategory.INCLUDED, "Demonic Consultation", "Thassa's Oracle"),
+                    named("bond", ComboCategory.INCLUDED, "Sanguine Bond", "Exquisite Blood"),
+                ) + ComboCategory.entries.filter { it != ComboCategory.INCLUDED }
+                    .map { named(it.name, it, "Thassa's Oracle", "Something else") },
+            ),
+        )
+    }
+
+    private fun CombosViewModel.visibleIds() = uiState.value.visibleCompleteMatches.map { it.combo.id }
+
+    @Test
+    fun `combos tab shows complete combos only, the deck page keeps every category`() = runTest {
+        setDeck(isActive = true)
+        seedMixedResult()
+
+        val tab = createViewModel(deckId = null)
+        assertTrue(tab.uiState.value.onlyComplete)
+        assertEquals(listOf("oracle", "bond"), tab.visibleIds())
+
+        val deckPage = createViewModel(deckId = 1)
+        assertFalse(deckPage.uiState.value.onlyComplete)
+        assertEquals(ComboCategory.entries.toList(), deckPage.data.categories)
+        assertEquals(1, deckPage.data.matches(ComboCategory.ALMOST_INCLUDED).size)
+        assertEquals(1, deckPage.data.matches(ComboCategory.ALMOST_INCLUDED_BY_ADDING_COLORS).size)
+    }
+
+    @Test
+    fun `search by card filters loaded complete combos without new requests`() = runTest {
+        setDeck(isActive = true)
+        seedMixedResult()
+        val viewModel = createViewModel(deckId = null)
+
+        viewModel.onCardQueryChange("thas")
+        // Potential combos with the card do not appear.
+        assertEquals(listOf("oracle"), viewModel.visibleIds())
+        viewModel.onCardQueryChange("BLOOD")
+        assertEquals(listOf("bond"), viewModel.visibleIds())
+        viewModel.onCardQueryChange("Something else")
+        assertEquals(emptyList<String>(), viewModel.visibleIds())
+        assertEquals(2, viewModel.uiState.value.completeMatches.size)
+        viewModel.onCardQueryChange("")
+        assertEquals(listOf("oracle", "bond"), viewModel.visibleIds())
+
+        assertEquals(1, provider.queries.size)
+    }
+
+    @Test
+    fun `another active deck starts with an empty search`() = runTest {
+        setDeck(isActive = true)
+        decks.decks.value = decks.decks.value + (2L to TestData.deck(2, "Second", DeckFormat.MODERN))
+        val viewModel = createViewModel(deckId = null)
+        viewModel.onCardQueryChange("oracle")
+
+        decks.setActiveDeck(2)
+
+        assertEquals(2L, viewModel.data.deck.id)
+        assertEquals("", viewModel.uiState.value.cardQuery)
     }
 
     @Test

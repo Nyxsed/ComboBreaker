@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.model.CardFinish
 import ru.nyxsed.combobreaker.core.model.DeckBoard
@@ -126,3 +127,15 @@ fun Instant.formatAsLocalDateTime(zone: ZoneId = ZoneId.systemDefault()): String
 fun Instant.formatAsLocalDate(zone: ZoneId = ZoneId.systemDefault()): String =
     // The formatter is not cached: it captures the locale, which can change while the app is running.
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(atZone(zone))
+
+@StringRes
+fun CardTypeCategory.labelRes(): Int = when (this) {
+    CardTypeCategory.PLANESWALKER -> R.string.card_type_planeswalkers
+    CardTypeCategory.CREATURE -> R.string.card_type_creatures
+    CardTypeCategory.SORCERY -> R.string.card_type_sorceries
+    CardTypeCategory.INSTANT -> R.string.card_type_instants
+    CardTypeCategory.ARTIFACT -> R.string.card_type_artifacts
+    CardTypeCategory.ENCHANTMENT -> R.string.card_type_enchantments
+    CardTypeCategory.LAND -> R.string.card_type_lands
+    CardTypeCategory.OTHER -> R.string.card_type_other
+}

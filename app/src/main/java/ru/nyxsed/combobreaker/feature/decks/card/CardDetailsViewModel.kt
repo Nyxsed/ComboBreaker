@@ -3,49 +3,96 @@ package ru.nyxsed.combobreaker.feature.decks.card
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
-import ru.nyxsed.combobreaker.feature.decks.navigation.CardDetailsRoute
 import javax.inject.Inject
 
 /** A card and all its entries (sections) inside one deck. */
 data class CardDetails(
     val card: Card,
-    /** Entries in [ru.nyxsed.combobreaker.core.model.DeckBoard] order. */
+    /**
+     * Entries in [ru.nyxsed.combobreaker.core.model.DeckBoard] order; empty for a combo card the
+     * deck does not list.
+     */
     val entries: List<DeckCard>,
+    /** Picture given by the combo database, for a card the deck does not list. */
+    val comboImageUrl: String? = null,
 )
+
+/**
+ * Names of the navigation arguments, shared by the card details routes of all tabs. Either
+ * [CARD_ID] points to a card of the deck, or [COMBO_ID] and the card's identifiers point to a
+ * card of a combo that the deck does not list.
+ */
+object CardDetailsArguments {
+    const val DECK_ID = "deckId"
+    const val CARD_ID = "cardId"
+    const val COMBO_ID = "comboId"
+    const val COMBO_CARD_NAME = "cardName"
+    const val ORACLE_ID = "oracleId"
+}
 
 @HiltViewModel
 class CardDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    deckRepository: DeckRepository,
+    private val deckRepository: DeckRepository,
+    private val comboRepository: ComboRepository,
 ) : ViewModel() {
 
-    private val route = savedStateHandle.toRoute<CardDetailsRoute>()
+    private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
+    private val cardId: Long = savedStateHandle[CardDetailsArguments.CARD_ID] ?: 0
+    private val comboId: String? = savedStateHandle[CardDetailsArguments.COMBO_ID]
+    private val comboCardName: String? = savedStateHandle[CardDetailsArguments.COMBO_CARD_NAME]
+    private val oracleId: String? = savedStateHandle[CardDetailsArguments.ORACLE_ID]
+
     private val retryTrigger = RetryTrigger()
 
     val uiState: StateFlow<UiState<CardDetails>> =
-        retryTrigger.restartable {
-            deckRepository.observeDeckCards(route.deckId)
-                .map { cards ->
-                    val entries = cards.filter { it.card.id == route.cardId }.sortedBy { it.board.ordinal }
-                    if (entries.isEmpty()) throw AppException(AppError.NotFound)
-                    CardDetails(card = entries.first().card, entries = entries)
-                }
-                .asUiState()
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+        retryTrigger.restartable { observeDetails().asUiState() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun onRetry() = retryTrigger.retry()
+
+    private fun observeDetails(): Flow<CardDetails> =
+        if (cardId > 0 || comboId == null) observeDeckCard() else observeComboCard(comboId)
+
+    private fun observeDeckCard(): Flow<CardDetails> =
+        deckRepository.observeDeckCards(deckId).map { cards ->
+            val entries = cards.filter { it.card.id == cardId }.sortedBy { it.board.ordinal }
+            if (entries.isEmpty()) throw AppException(AppError.NotFound)
+            CardDetails(card = entries.first().card, entries = entries)
+        }
+
+    private fun observeComboCard(comboId: String): Flow<CardDetails> =
+        comboRepository.observeMatch(deckId, comboId).map { match ->
+            val cards = match?.combo?.cards.orEmpty()
+            val card = find(cards) ?: throw AppException(AppError.NotFound)
+            CardDetails(
+                card = Card(id = 0, name = card.name, oracleId = card.oracleId, typeLine = card.typeLine),
+                entries = emptyList(),
+                comboImageUrl = card.imageUrl,
+            )
+        }
+
+    /** By Oracle ID when known, so a card is never confused with another one of a similar name. */
+    private fun find(cards: List<ComboCard>): ComboCard? =
+        if (oracleId != null) {
+            cards.firstOrNull { it.oracleId == oracleId }
+        } else {
+            cards.firstOrNull { it.name == comboCardName }
+        }
 }

@@ -50,6 +50,12 @@ interface DeckRepository {
     suspend fun setActiveDeck(deckId: Long): AppResult<Unit>
 
     suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit>
+
+    /**
+     * Chooses face cards for decks that have none (decks saved before face cards existed).
+     * Stored choices are not touched. Saving a deck chooses its face by itself.
+     */
+    suspend fun assignMissingFaceCards(): AppResult<Unit>
 }
 
 /** Validated deck data ready to be stored. */

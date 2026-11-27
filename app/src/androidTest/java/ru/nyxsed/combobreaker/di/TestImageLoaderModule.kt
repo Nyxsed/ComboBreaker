@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.di
 import android.content.Context
 import coil3.ImageLoader
 import coil3.serviceLoaderEnabled
+import coil3.svg.SvgDecoder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,6 +25,8 @@ object TestImageLoaderModule {
     fun provideImageLoader(@ApplicationContext context: Context): ImageLoader =
         ImageLoader.Builder(context)
             .serviceLoaderEnabled(false)
+            // Local SVG files (extra symbols) can still be shown.
+            .components { add(SvgDecoder.Factory()) }
             .diskCache(null)
             .build()
 }

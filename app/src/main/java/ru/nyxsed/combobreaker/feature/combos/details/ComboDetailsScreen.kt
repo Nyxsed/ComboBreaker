@@ -25,10 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.Combo
 import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.ComboCategory
@@ -36,6 +38,8 @@ import ru.nyxsed.combobreaker.core.model.ComboMatch
 import ru.nyxsed.combobreaker.core.model.ComboZone
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
+import ru.nyxsed.combobreaker.core.ui.mana.ManaText
+import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.combos.comboTitle
 import ru.nyxsed.combobreaker.feature.combos.explanationRes
 import ru.nyxsed.combobreaker.feature.combos.labelRes
@@ -44,15 +48,24 @@ import ru.nyxsed.combobreaker.feature.combos.missingText
 object ComboDetailsTestTags {
     const val CONTENT = "combo_details_content"
     const val OPEN_SOURCE = "combo_details_open_source"
+    fun cardImage(cardName: String) = "combo_details_card_image_$cardName"
 }
 
 @Composable
 fun ComboDetailsScreen(
     onNavigateBack: () -> Unit,
+    onOpenCard: (deckId: Long, comboId: String, card: ComboCardEntry) -> Unit,
     viewModel: ComboDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ComboDetailsContent(state = state, onNavigateBack = onNavigateBack, onRetry = viewModel::onRetry)
+    ComboDetailsContent(
+        state = state,
+        onNavigateBack = onNavigateBack,
+        onRetry = viewModel::onRetry,
+        onOpenCard = { entry ->
+            (state as? UiState.Success)?.data?.let { onOpenCard(it.deckId, it.match.combo.id, entry) }
+        },
+    )
 }
 
 @Composable
@@ -60,6 +73,7 @@ fun ComboDetailsContent(
     state: UiState<ComboDetails>,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
+    onOpenCard: (ComboCardEntry) -> Unit = {},
 ) {
     ScreenScaffold(title = stringResource(R.string.combo_details_title), onNavigateBack = onNavigateBack) { padding ->
         val modifier = Modifier
@@ -72,7 +86,7 @@ fun ComboDetailsContent(
                     .testTag(ComboDetailsTestTags.CONTENT),
             ) {
                 Header(details.match)
-                Cards(details.match.combo)
+                Cards(details, onOpenCard)
                 Prerequisites(details.match.combo)
                 Steps(details.match.combo.steps)
                 TextList(R.string.combo_details_results, details.match.combo.results)
@@ -88,11 +102,12 @@ fun ComboDetailsContent(
 @Composable
 private fun Header(match: ComboMatch) {
     Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(comboTitle(match.combo), style = MaterialTheme.typography.headlineSmall)
+        // Names have no braces; a required "any card of a kind" may, e.g. {C}.
+        ManaText(comboTitle(match.combo), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(match.category.labelRes()), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(match.category.explanationRes()), style = MaterialTheme.typography.bodyMedium)
         missingText(match.missing)?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+            ManaText(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
         }
         if (!match.combo.isLegalInCommander) {
             Text(stringResource(R.string.combo_not_legal_in_commander), color = MaterialTheme.colorScheme.error)
@@ -112,32 +127,55 @@ private fun Header(match: ComboMatch) {
 }
 
 @Composable
-private fun Cards(combo: Combo) {
+private fun Cards(details: ComboDetails, onOpenCard: (ComboCardEntry) -> Unit) {
     SectionHeader(stringResource(R.string.combo_details_cards))
-    combo.cards.forEach { card ->
-        Piece(
-            title = stringResource(R.string.deck_details_card_line, card.quantity, card.name),
-            zones = card.zones,
-            notes = card.stateNotes,
-            mustBeCommander = card.mustBeCommander,
+    details.cards.forEach { entry ->
+        val card = entry.card
+        CardListItem(
+            cardName = card.name,
+            imageUrls = comboCardImageUrls(entry),
+            headline = stringResource(R.string.deck_details_card_line, card.quantity, card.name),
+            imageWidth = 56.dp,
+            onImageClick = { onOpenCard(entry) },
+            imageClickLabel = stringResource(R.string.card_finder_open_card),
+            imageModifier = Modifier.testTag(ComboDetailsTestTags.cardImage(card.name)),
+            supportingContent = pieceDetails(card.zones, card.stateNotes, card.mustBeCommander),
         )
     }
-    combo.templates.forEach { template ->
-        Piece(
-            title = stringResource(
-                R.string.deck_details_card_line,
-                template.quantity,
-                stringResource(R.string.combo_template, template.name),
-            ),
-            zones = template.zones,
-            notes = template.stateNotes,
-            mustBeCommander = false,
+    details.match.combo.templates.forEach { template ->
+        // "Any card of a kind" is not a particular card, so it has no picture.
+        ListItem(
+            headlineContent = {
+                ManaText(
+                    stringResource(
+                        R.string.deck_details_card_line,
+                        template.quantity,
+                        stringResource(R.string.combo_template, template.name),
+                    ),
+                )
+            },
+            supportingContent = pieceDetails(template.zones, template.stateNotes, mustBeCommander = false),
         )
     }
 }
 
+/**
+ * The deck's own printing first (the same, already cached picture as on the deck page), then the
+ * combo database's picture. For a card outside the deck the order is the other way round.
+ */
 @Composable
-private fun Piece(title: String, zones: List<ComboZone>, notes: List<String>, mustBeCommander: Boolean) {
+private fun comboCardImageUrls(entry: ComboCardEntry): List<String> {
+    val deckCard = entry.deckCard
+    val sourceUrls = rememberCardImageUrls(
+        deckCard?.card?.name ?: entry.card.name,
+        deckCard?.printing ?: CardPrinting.Unknown,
+    )
+    val databaseUrls = listOfNotNull(entry.card.imageUrl)
+    return if (deckCard != null) sourceUrls + databaseUrls else databaseUrls + sourceUrls
+}
+
+@Composable
+private fun pieceDetails(zones: List<ComboZone>, notes: List<String>, mustBeCommander: Boolean): (@Composable () -> Unit)? {
     val details = buildList {
         if (zones.isNotEmpty()) {
             val names = zones.map { stringResource(it.labelRes()) }
@@ -146,12 +184,9 @@ private fun Piece(title: String, zones: List<ComboZone>, notes: List<String>, mu
         addAll(notes)
         if (mustBeCommander) add(stringResource(R.string.combo_must_be_commander))
     }
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = if (details.isEmpty()) null else {
-            { Text(details.joinToString("\n")) }
-        },
-    )
+    return if (details.isEmpty()) null else {
+        { ManaText(details.joinToString("\n")) }
+    }
 }
 
 /** Conditions required before the combo starts, as written by the database. */
@@ -174,7 +209,7 @@ private fun TextList(titleRes: Int, rows: List<String>) {
             Modifier.padding(horizontal = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            rows.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            rows.forEach { ManaText(it, style = MaterialTheme.typography.bodyLarge) }
         }
     }
 }
@@ -193,7 +228,7 @@ private fun Steps(steps: String) {
             lines.forEachIndexed { index, line ->
                 Row {
                     Text("${index + 1}.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(32.dp))
-                    Text(line, style = MaterialTheme.typography.bodyLarge)
+                    ManaText(line, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

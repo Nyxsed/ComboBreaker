@@ -48,6 +48,7 @@ import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import java.time.Instant
+import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 
 object PlayPlanTestTags {
     const val LIST = "play_plan_list"
@@ -243,7 +244,7 @@ private fun LazyListScope.advice(notes: String?) {
     }
     item(key = "advice") {
         SelectionContainer {
-            Text(
+            ManaText(
                 notes ?: stringResource(R.string.play_plan_no_advice),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(Spacing.m),

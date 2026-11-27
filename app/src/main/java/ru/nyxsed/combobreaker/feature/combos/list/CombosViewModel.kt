@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.core.domain.combo.ComboDeck
+import ru.nyxsed.combobreaker.core.domain.combo.ComboFilter
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -75,7 +76,23 @@ data class CombosUiState(
     val selectedCategory: ComboCategory = ComboCategory.INCLUDED,
     val providerName: String = "",
     val providerUrl: String = "",
-)
+    /**
+     * The "Combos" tab: only combos the deck has in full, searchable by card. The deck page
+     * shows every category.
+     */
+    val onlyComplete: Boolean = false,
+    /** Text of the search by card name. */
+    val cardQuery: String = "",
+) {
+    private val saved: List<ComboMatch>
+        get() = (content as? UiState.Success)?.data?.combos?.saved?.matches.orEmpty()
+
+    /** All complete combos of the deck. */
+    val completeMatches: List<ComboMatch> get() = ComboFilter.complete(saved)
+
+    /** Complete combos that use the searched card. */
+    val visibleCompleteMatches: List<ComboMatch> get() = ComboFilter.withCard(completeMatches, cardQuery)
+}
 
 /**
  * Combos of a deck: of the deck page it is on (`deckId` navigation argument) or, without one,
@@ -100,6 +117,9 @@ class CombosViewModel @Inject constructor(
     private val selectedCategory = MutableStateFlow(ComboCategory.INCLUDED)
     private val autoSearched = mutableSetOf<Long>()
 
+    /** The search text belongs to one deck: another deck starts without it. */
+    private val cardQuery = MutableStateFlow(CardQuery())
+
     private val content: Flow<UiState<CombosData>> = retryTrigger.restartable {
         observeData().asUiState().map { state ->
             when (state) {
@@ -112,7 +132,7 @@ class CombosViewModel @Inject constructor(
     }.onEach { state -> if (state is UiState.Success) searchIfNeverSearched(state.data) }
 
     val uiState: StateFlow<CombosUiState> =
-        combine(content, searches, selectedCategory) { content, searches, category ->
+        combine(content, searches, selectedCategory, cardQuery) { content, searches, category, query ->
             val deckId = (content as? UiState.Success)?.data?.deck?.id
             CombosUiState(
                 content = content,
@@ -120,10 +140,18 @@ class CombosViewModel @Inject constructor(
                 selectedCategory = category,
                 providerName = provider.providerName,
                 providerUrl = provider.websiteUrl,
+                onlyComplete = fixedDeckId == null,
+                cardQuery = if (query.deckId == deckId) query.text else "",
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CombosUiState())
 
     fun onCategorySelected(category: ComboCategory) = selectedCategory.update { category }
+
+    /** Filters the loaded results on the device; nothing is requested. */
+    fun onCardQueryChange(text: String) {
+        val deckId = (uiState.value.content as? UiState.Success)?.data?.deck?.id ?: return
+        cardQuery.update { CardQuery(deckId, text) }
+    }
 
     /** Manual search or update. */
     fun onRefresh() {
@@ -168,6 +196,8 @@ class CombosViewModel @Inject constructor(
             }
         }
     }
+
+    private data class CardQuery(val deckId: Long? = null, val text: String = "")
 
     private companion object {
         /** Argument name of `DeckDetailsRoute`. */

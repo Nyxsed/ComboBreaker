@@ -1,0 +1,170 @@
+package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.ApiTargetCard
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.ApiTargetLines
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.FieldLabel
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.generationFailureText
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.GenerationFailure
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.SendRequest
+
+/** Manual or API, and for the API where the requests would go. */
+@Composable
+internal fun InteractionChoice(
+    interaction: AIInteractionMode,
+    target: ApiTarget,
+    onChange: (AIInteractionMode) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        FieldLabel(stringResource(R.string.ai_interaction))
+        Choice(
+            options = AIInteractionMode.entries.sortedBy { it != AIInteractionMode.MANUAL },
+            selected = interaction,
+            label = {
+                stringResource(
+                    if (it == AIInteractionMode.MANUAL) R.string.ai_interaction_manual else R.string.ai_interaction_api,
+                )
+            },
+            onSelected = onChange,
+            testTag = { AssistantTestTags.interaction(it) },
+        )
+        if (interaction == AIInteractionMode.API) ApiTargetCard(target, onOpenSettings)
+    }
+}
+
+/**
+ * The exchange step of the API mode. A request is sent only by the button and the confirmation
+ * after it; a failed one is not repeated by itself.
+ *
+ * @param failure why the last request gave no result.
+ */
+@Composable
+internal fun ApiExchangeStep(
+    title: String,
+    interaction: AIInteractionMode,
+    target: ApiTarget,
+    isRunning: Boolean,
+    failure: GenerationFailure?,
+    onInteractionChange: (AIInteractionMode) -> Unit,
+    onOpenSettings: () -> Unit,
+    onGenerate: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        if (isRunning) {
+            LinearProgressIndicator(
+                Modifier
+                    .fillMaxWidth()
+                    .testTag(AssistantTestTags.GENERATING),
+            )
+            ApiTargetLines(target)
+            Text(stringResource(R.string.ai_api_waiting), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
+                Text(stringResource(R.string.ai_api_stop))
+            }
+        } else {
+            InteractionChoice(interaction, target, onInteractionChange, onOpenSettings)
+            if (failure != null) {
+                Notice(
+                    generationFailureText(failure),
+                    Modifier.testTag(AssistantTestTags.GENERATION_ERROR),
+                    isError = true,
+                )
+            }
+            Button(
+                onClick = onGenerate,
+                enabled = target.isReady,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(AssistantTestTags.GENERATE),
+            ) { Text(stringResource(if (failure == null) R.string.ai_api_send else R.string.action_retry)) }
+        }
+    }
+}
+
+/** The controls over the plans of a batch in the API mode. */
+@Composable
+internal fun BatchApiControls(
+    waiting: Int,
+    running: Int,
+    onGenerateAll: () -> Unit,
+    onCancel: () -> Unit,
+    isReady: Boolean,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Button(
+            onClick = onGenerateAll,
+            enabled = isReady && waiting > 0,
+            modifier = Modifier.testTag(AssistantTestTags.GENERATE_ALL),
+        ) { Text(stringResource(R.string.ai_api_send_all, waiting)) }
+        if (running > 0) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
+                Text(stringResource(R.string.ai_api_stop))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SendDialog(request: SendRequest, target: ApiTarget, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(pluralStringResource(R.plurals.ai_send_title, request.ids.size, request.ids.size))
+        },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                ApiTargetLines(target)
+                if (request.webSearch) {
+                    Text(stringResource(R.string.ai_send_web), style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(stringResource(R.string.ai_send_data), style = MaterialTheme.typography.bodyMedium)
+                Notice(stringResource(R.string.ai_cost_warning))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = target.isReady,
+                modifier = Modifier.testTag(AssistantTestTags.SEND_CONFIRM),
+            ) { Text(stringResource(R.string.ai_send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}

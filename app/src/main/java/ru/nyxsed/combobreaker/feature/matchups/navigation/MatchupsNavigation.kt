@@ -6,9 +6,12 @@ import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.feature.matchups.editor.MatchupEditorScreen
 
-/** Editor of a deck's matchup; `matchupId == null` means a new matchup. */
+/**
+ * Editor of a deck's matchup; `matchupId == null` means a new matchup. [aiDraft] is the token of
+ * an unsaved draft of the AI assistant to start a new matchup from.
+ */
 @Serializable
-data class MatchupEditorRoute(val deckId: Long, val matchupId: Long? = null)
+data class MatchupEditorRoute(val deckId: Long, val matchupId: Long? = null, val aiDraft: String? = null)
 
 fun NavController.navigateToMatchupEditor(deckId: Long, matchupId: Long?) =
     navigate(MatchupEditorRoute(deckId, matchupId))

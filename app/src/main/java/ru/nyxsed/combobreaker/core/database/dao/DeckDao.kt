@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckFaceRow
 import ru.nyxsed.combobreaker.core.database.entity.DeckSummaryRow
 
 @Dao
@@ -29,6 +30,26 @@ interface DeckDao {
         """,
     )
     fun observeDeckSummaries(): Flow<List<DeckSummaryRow>>
+
+    /** Entries of the face cards of all decks, one row per section the card is in. */
+    @Query(
+        """
+        SELECT dc.deck_id AS deck_id, c.id AS card_id, c.name AS name, dc.board AS board,
+            dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
+            dc.rarity, dc.finish
+        FROM decks AS d
+        INNER JOIN deck_cards AS dc
+            ON dc.deck_id = d.id AND (dc.card_id = d.face_card_id OR dc.card_id = d.second_face_card_id)
+        INNER JOIN cards AS c ON c.id = dc.card_id
+        """,
+    )
+    fun observeFaceRows(): Flow<List<DeckFaceRow>>
+
+    @Query("SELECT id FROM decks WHERE face_card_id IS NULL")
+    suspend fun getDeckIdsWithoutFace(): List<Long>
+
+    @Query("UPDATE decks SET face_card_id = :faceCardId, second_face_card_id = :secondFaceCardId WHERE id = :deckId")
+    suspend fun setFaceCards(deckId: Long, faceCardId: Long?, secondFaceCardId: Long?)
 
     @Query("SELECT * FROM decks WHERE is_active = 1 LIMIT 1")
     fun observeActiveDeck(): Flow<DeckEntity?>

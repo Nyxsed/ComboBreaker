@@ -143,12 +143,14 @@ fun PlayModeContent(state: PlayModeUiState, actions: PlayModeActions) {
 @Composable
 private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActions, modifier: Modifier) {
     Column(modifier) {
-        ActiveDeckHeader(
-            deckName = content.activeDeck.name,
-            onSwitchDeck = actions.onSwitchDeckRequest,
-            switchTestTag = PlayModeTestTags.SWITCH_DECK,
-            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
-        )
+        content.decks.firstOrNull { it.deck.id == content.activeDeck.id }?.let { activeDeck ->
+            ActiveDeckHeader(
+                deck = activeDeck,
+                onSwitchDeck = actions.onSwitchDeckRequest,
+                switchTestTag = PlayModeTestTags.SWITCH_DECK,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            )
+        }
         if (content.matchups.isEmpty()) {
             EmptyState(
                 title = stringResource(R.string.play_mode_no_matchups_title),

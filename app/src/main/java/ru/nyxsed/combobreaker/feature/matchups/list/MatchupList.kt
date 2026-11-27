@@ -67,6 +67,8 @@ fun LazyListScope.matchupList(
     totalCount: Int,
     query: String,
     actions: MatchupListActions,
+    /** Matchups of the AI assistant: `true` if made for an earlier version of the deck. */
+    aiMatchups: Map<Long, Boolean> = emptyMap(),
 ) {
     item(key = "matchup_toolbar") {
         Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
@@ -110,13 +112,13 @@ fun LazyListScope.matchupList(
         }
     }
     items(matchups, key = { "matchup_${it.id}" }) { overview ->
-        MatchupListItem(overview, actions)
+        MatchupListItem(overview, actions, aiMatchups[overview.id])
         HorizontalDivider()
     }
 }
 
 @Composable
-private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActions) {
+private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActions, aiOutdated: Boolean?) {
     val matchup = overview.plan.matchup
     ListItem(
         modifier = Modifier
@@ -137,6 +139,11 @@ private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActio
                         notes,
                     ),
                 )
+                when (aiOutdated) {
+                    true -> StatusLine(R.string.ai_info_outdated_short, isError = false)
+                    false -> Text(stringResource(R.string.ai_info_title), style = MaterialTheme.typography.bodySmall)
+                    null -> Unit
+                }
                 when {
                     overview.needsReview -> StatusLine(R.string.matchups_needs_review, isError = true)
                     overview.validation.isUnbalanced -> StatusLine(R.string.matchups_unbalanced, isError = false)

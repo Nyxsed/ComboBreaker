@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.svg.SvgDecoder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,7 +35,11 @@ object ImageLoaderModule {
             }
             .build()
         return ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient })) }
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { imageClient }))
+                // Symbols missing in Mana Font come as local SVG files.
+                add(SvgDecoder.Factory())
+            }
             .diskCache {
                 DiskCache.Builder()
                     .directory(context.cacheDir.resolve(CACHE_DIR))

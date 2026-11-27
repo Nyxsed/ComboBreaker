@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,33 +37,49 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 
 /*
- * Choosing the active deck, shared by the screens that work with it (play mode, card finder).
+ * Showing and choosing the active deck, shared by play mode, the card finder and combos.
  */
 
-/** The active deck's name with a button to switch to another one. */
+/**
+ * The block of the active deck: its face, name, format and a button to switch to another deck.
+ * The one look of the active deck on every screen that works with it.
+ */
 @Composable
 fun ActiveDeckHeader(
-    deckName: String,
+    deck: DeckSummary,
     onSwitchDeck: () -> Unit,
     switchTestTag: String,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+    OutlinedCard(
+        modifier
+            .fillMaxWidth()
+            .testTag(ActiveDeckTestTags.BLOCK),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.deck_picker_active),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(deckName, style = MaterialTheme.typography.titleLarge)
-        }
-        TextButton(onClick = onSwitchDeck, modifier = Modifier.testTag(switchTestTag)) {
-            Text(stringResource(R.string.deck_picker_switch))
+        Row(
+            modifier = Modifier.padding(Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            DeckFaceImage(deck.faceCards, deck.deck.name, width = 56.dp)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.deck_picker_active),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(deck.deck.name, style = MaterialTheme.typography.titleLarge)
+                Text(deckSubtitle(deck), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = onSwitchDeck, modifier = Modifier.testTag(switchTestTag)) {
+                Text(stringResource(R.string.deck_picker_switch))
+            }
         }
     }
+}
+
+object ActiveDeckTestTags {
+    const val BLOCK = "active_deck_block"
 }
 
 /** Full-screen list shown while no deck is active. */
@@ -86,6 +104,7 @@ fun DeckChoiceList(
                 subtitle = deckSubtitle(summary),
                 onClick = { onDeckSelected(summary.deck.id) },
                 modifier = Modifier.testTag(deckTestTag(summary.deck.id)),
+                leading = { DeckFaceImage(summary.faceCards, summary.deck.name, width = 48.dp) },
             )
         }
     }
@@ -120,6 +139,7 @@ fun SwitchDeckDialog(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                     ) {
                         RadioButton(selected = isActive, onClick = null)
+                        DeckFaceImage(summary.faceCards, summary.deck.name, width = 40.dp)
                         Column {
                             Text(summary.deck.name, style = MaterialTheme.typography.titleMedium)
                             Text(deckSubtitle(summary), style = MaterialTheme.typography.bodySmall)
@@ -146,6 +166,7 @@ fun BigChoice(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     warning: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
@@ -154,6 +175,9 @@ fun BigChoice(
                 .padding(Spacing.m),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (leading != null) {
+                Box(Modifier.padding(end = Spacing.m)) { leading() }
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)

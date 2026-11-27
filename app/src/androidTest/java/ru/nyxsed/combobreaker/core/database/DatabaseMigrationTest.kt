@@ -187,6 +187,103 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate6To7_addsDeckFacesAndKeepsDecksWithTheirMatchupsAndCombos() {
+        helper.createDatabase(testDbName, 6).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, notes, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Elves', 'PAUPER', 'my notes', 1, 'MOXFIELD', 10, 20)",
+            )
+            execSQL(
+                "INSERT INTO cards (id, name, source_key, colors, color_identity) " +
+                    "VALUES (1, 'Llanowar Elves', 'moxfield:k', '', 'G')",
+            )
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAIN', 4)")
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, notes, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'PAUPER', 'advice', 5, 6)",
+            )
+            execSQL(
+                "INSERT INTO matchup_sideboard_changes (id, matchup_id, card_id, action, quantity) " +
+                    "VALUES (1, 1, 1, 'OUT', 2)",
+            )
+            execSQL(
+                "INSERT INTO combo_searches (deck_id, provider, format_version, deck_fingerprint, " +
+                    "fetched_at, is_complete, total_available) VALUES (1, 'Spellbook', 1, 'f', 1, 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO combo_matches (deck_id, position, combo_id, category, payload) " +
+                    "VALUES (1, 0, 'c', 'INCLUDED', '{}')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 7, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT name, notes, is_active, updated_at, face_card_id, second_face_card_id FROM decks").use {
+            it.moveToFirst()
+            assertEquals("Elves", it.getString(0))
+            assertEquals("my notes", it.getString(1))
+            assertEquals(1, it.getInt(2))
+            assertEquals(20L, it.getLong(3))
+            assertEquals(true, it.isNull(4))
+            assertEquals(true, it.isNull(5))
+        }
+        listOf("deck_cards", "matchups", "matchup_sideboard_changes", "combo_searches", "combo_matches")
+            .forEach { table ->
+                db.query("SELECT COUNT(*) FROM $table").use {
+                    it.moveToFirst()
+                    assertEquals(table, 1, it.getInt(0))
+                }
+            }
+    }
+
+    @Test
+    fun migrate7To8_addsAiInfoThatLivesAndDiesWithItsMatchup() {
+        helper.createDatabase(testDbName, 7).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, notes, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Elves', 'PAUPER', 'my notes', 1, 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, colors, color_identity) VALUES (1, 'Llanowar Elves', '', 'G')")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAIN', 4)")
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, notes, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'PAUPER', 'advice', 5, 6)",
+            )
+            execSQL(
+                "INSERT INTO matchup_sideboard_changes (id, matchup_id, card_id, action, quantity) " +
+                    "VALUES (1, 1, 1, 'OUT', 2)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 8, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT opponent_name, notes, updated_at FROM matchups").use {
+            it.moveToFirst()
+            assertEquals("Tron", it.getString(0))
+            assertEquals("advice", it.getString(1))
+            assertEquals(6L, it.getLong(2))
+        }
+        fun rows(table: String): Int = db.query("SELECT COUNT(*) FROM $table").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+        assertEquals(1, rows("decks"))
+        assertEquals(1, rows("deck_cards"))
+        assertEquals(1, rows("matchup_sideboard_changes"))
+        assertEquals(0, rows("matchup_ai_info"))
+
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO matchup_ai_info (matchup_id, deck_fingerprint, generated_at, payload) " +
+                "VALUES (1, 'f', 1, '{}')",
+        )
+        db.execSQL("DELETE FROM matchups WHERE id = 1")
+        assertEquals(0, rows("matchup_ai_info"))
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

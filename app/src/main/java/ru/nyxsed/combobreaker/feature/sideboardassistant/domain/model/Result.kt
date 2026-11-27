@@ -1,0 +1,124 @@
+package ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model
+
+import kotlinx.serialization.Serializable
+
+/*
+ * What comes back. Serializable because it is kept with a saved matchup and across restarts.
+ */
+
+/** A source of web research. */
+@Serializable
+data class ResearchSource(
+    val title: String,
+    val url: String,
+    /** As the source states it; the app does not guess dates. */
+    val publishedAt: String? = null,
+    val accessedAt: String? = null,
+    val description: String? = null,
+)
+
+/** Where the sources of a result come from, which tells how much they can be trusted. */
+enum class SourceOrigin {
+    /** There are none. */
+    NONE,
+
+    /** Reported by the API provider as the pages its search actually used. */
+    PROVIDER_SEARCH,
+
+    /** Written into the answer of an external AI; the app cannot check them. */
+    STATED_BY_AI,
+}
+
+/** How useful preparing is, judged from the available information. Not a share of the metagame. */
+enum class CandidatePriority { HIGH, MEDIUM, LOW }
+
+/** An opponent worth preparing for, proposed by discovery or added by the user. */
+@Serializable
+data class MatchupCandidate(
+    val name: String,
+    val description: String = "",
+    val whyPrepare: String = "",
+    /** What in our deck makes this matchup important. */
+    val deckReason: String = "",
+    val priority: CandidatePriority = CandidatePriority.MEDIUM,
+    /** What the recommendation rests on. */
+    val basis: String = "",
+    val sources: List<ResearchSource> = emptyList(),
+    val isAddedByUser: Boolean = false,
+)
+
+@Serializable
+data class RecommendedChange(
+    val cardRef: String,
+    val quantity: Int,
+    val reason: String,
+)
+
+/** How a result was produced. Never contains keys or other secrets. */
+@Serializable
+data class GenerationInfo(
+    val interaction: AIInteractionMode,
+    /** `null` in the manual mode: the app does not know which AI was used. */
+    val provider: AIProviderType? = null,
+    val model: String? = null,
+    val generatedAtMillis: Long,
+    val promptVersion: Int,
+    val deckFingerprint: String,
+    val mode: SideboardAssistantMode,
+    val knowledgeMode: KnowledgeMode,
+    /** The provider reported that a web search was made. Never true in the manual mode. */
+    val usedWebResearch: Boolean = false,
+)
+
+/** A parsed plan, not yet saved. [matchupName] and [format] are as the answer states them. */
+data class SideboardRecommendationDraft(
+    val schemaVersion: Int,
+    val deckFingerprint: String,
+    val matchupName: String,
+    val format: String,
+    val cardsIn: List<RecommendedChange>,
+    val cardsOut: List<RecommendedChange>,
+    val gamePlan: String,
+    val notes: String = "",
+    val assumptions: List<String> = emptyList(),
+    val warnings: List<String> = emptyList(),
+    val sources: List<ResearchSource> = emptyList(),
+    val sourceOrigin: SourceOrigin = SourceOrigin.NONE,
+    val generation: GenerationInfo? = null,
+)
+
+/** The parsed answer of a discovery request. */
+data class DiscoveryResult(
+    val schemaVersion: Int,
+    val deckFingerprint: String,
+    val format: String,
+    val candidates: List<MatchupCandidate>,
+    val assumptions: List<String> = emptyList(),
+    val warnings: List<String> = emptyList(),
+    val sourceOrigin: SourceOrigin = SourceOrigin.NONE,
+    /** Sources of the whole search that the provider did not attribute to one candidate. */
+    val sources: List<ResearchSource> = emptyList(),
+)
+
+/** The AI information kept with a saved matchup. */
+@Serializable
+data class MatchupAiInfo(
+    val matchupId: Long,
+    val generation: GenerationInfo,
+    /** Explanations of the changes as recommended; the plan may be edited later. */
+    val explanations: List<ChangeExplanation>,
+    val assumptions: List<String>,
+    val warnings: List<String>,
+    val sources: List<ResearchSource>,
+    val sourceOrigin: SourceOrigin,
+    val opponentDescription: String = "",
+)
+
+@Serializable
+data class ChangeExplanation(
+    val cardId: Long,
+    val cardName: String,
+    val isIn: Boolean,
+    val quantity: Int,
+    val reason: String,
+)

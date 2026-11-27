@@ -26,6 +26,8 @@ import ru.nyxsed.combobreaker.core.model.SideboardAction.IN
 import ru.nyxsed.combobreaker.core.model.SideboardAction.OUT
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
+import ru.nyxsed.combobreaker.testutil.FakeAiMatchupRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
@@ -57,7 +59,9 @@ class MatchupEditorViewModelTest {
         matchupId: Long? = null,
         handle: SavedStateHandle = SavedStateHandle(route = MatchupEditorRoute(1, matchupId)),
     ): MatchupEditorViewModel {
-        val viewModel = MatchupEditorViewModel(handle, decks, matchups, SaveMatchupUseCase(decks, matchups))
+        val viewModel = MatchupEditorViewModel(
+            handle, decks, matchups, SaveMatchupUseCase(decks, matchups), FakeAiMatchupRepository(), PendingAiDraftStore(),
+        )
         // Keeps the WhileSubscribed state flow active, like the screen does.
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         return viewModel

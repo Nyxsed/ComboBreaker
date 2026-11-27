@@ -18,6 +18,26 @@ data class CardMatch(
     val activeLocations: List<CardLocation>,
     /** Other decks listing the card, ordered by name. Never empty. */
     val otherDecks: List<DeckOccurrence>,
+) {
+    /**
+     * The most prominent section of the card in the active deck, in [DeckBoard] order: a card of
+     * both the main deck and the sideboard belongs to the main deck.
+     */
+    val activeBoard: DeckBoard get() = activeLocations.first().board
+}
+
+/** The other way round: one other deck and every card of the active deck that it lists. */
+data class DeckMatches(
+    val deckId: Long,
+    val deckName: String,
+    /** Never empty; in the order of the matches. */
+    val cards: List<DeckMatchCard>,
+)
+
+data class DeckMatchCard(
+    val match: CardMatch,
+    /** Sections of the card in that deck. */
+    val locations: List<CardLocation>,
 )
 
 /** One other deck. Quantities are never added up across decks. */
@@ -50,7 +70,8 @@ object DeckCardFinder {
 
     /**
      * @param others the other decks; a list with the id of [active] is ignored.
-     * @return matches ordered by card name.
+     * @return matches ordered by the card's section in the active deck (commander, companion,
+     *   main deck, sideboard), then by name.
      */
     fun find(active: Decklist, others: List<Decklist>): List<CardMatch> {
         val otherEntries = others
@@ -65,8 +86,18 @@ object DeckCardFinder {
                     .distinct()
                 if (found.isEmpty()) null else group.toMatch(found)
             }
-            .sortedWith(compareBy<CardMatch> { it.name.lowercase() }.thenBy { it.cardId })
+            .sortedWith(
+                compareBy<CardMatch> { it.activeBoard }.thenBy { it.name.lowercase() }.thenBy { it.cardId },
+            )
     }
+
+    /** The result of [find] by deck: decks ordered by name, cards in the order of [matches]. */
+    fun groupByDeck(matches: List<CardMatch>): List<DeckMatches> =
+        matches
+            .flatMap { match -> match.otherDecks.map { deck -> deck to DeckMatchCard(match, deck.locations) } }
+            .groupBy({ (deck, _) -> deck.deckId to deck.deckName }, { (_, card) -> card })
+            .map { (deck, cards) -> DeckMatches(deck.first, deck.second, cards) }
+            .sortedWith(compareBy<DeckMatches> { it.deckName.lowercase() }.thenBy { it.deckId })
 
     private fun Decklist.countedCards() = cards.filter { it.board in COUNTED_BOARDS && it.quantity > 0 }
 

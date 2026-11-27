@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,10 @@ import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
 import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.AiMatchupRepository
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
 import javax.inject.Inject
 
 @HiltViewModel
@@ -40,6 +45,8 @@ class MatchupEditorViewModel @Inject constructor(
     private val deckRepository: DeckRepository,
     private val matchupRepository: MatchupRepository,
     private val saveMatchup: SaveMatchupUseCase,
+    private val aiMatchups: AiMatchupRepository,
+    private val pendingAiDrafts: PendingAiDraftStore,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<MatchupEditorRoute>()
@@ -47,6 +54,26 @@ class MatchupEditorViewModel @Inject constructor(
     private val matchupId: Long? = route.matchupId
 
     private val retryTrigger = RetryTrigger()
+
+    /** AI information of an unsaved draft from the assistant; saved together with the matchup. */
+    private var pendingAiInfo: MatchupAiInfo? = savedStateHandle.get<String>(KEY_AI_INFO)
+        ?.let { runCatching { Json.decodeFromString<MatchupAiInfo>(it) }.getOrNull() }
+
+    init {
+        // Taken once; afterwards the draft lives in the saved state like any edit.
+        val pending = route.aiDraft?.takeIf { draftFromSavedState() == null }?.let(pendingAiDrafts::take)
+        if (pending != null) {
+            pendingAiInfo = pending.info
+            savedStateHandle[KEY_AI_INFO] = Json.encodeToString(MatchupAiInfo.serializer(), pending.info)
+        }
+        pending?.content?.let { content ->
+            val selected = MatchupDraft(content.opponentName, content.format, content.notes.orEmpty(), emptyList())
+                .withEntries(content.entries)
+            savedStateHandle[KEY_DRAFT] = Json.encodeToString(MatchupDraft.serializer(), selected)
+        }
+    }
+
+    private fun draftFromSavedState(): String? = savedStateHandle.get<String>(KEY_DRAFT)
 
     /** `null` until the matchup is loaded. Restored after process death. */
     private val draft = MutableStateFlow(
@@ -61,6 +88,8 @@ class MatchupEditorViewModel @Inject constructor(
         val original: MatchupDraft,
         val savedPlan: MatchupPlan?,
         val deckCards: List<DeckCard>,
+        val aiInfo: MatchupAiInfo?,
+        val deckFingerprint: String,
     )
 
     private val stored = retryTrigger.restartable {
@@ -70,9 +99,20 @@ class MatchupEditorViewModel @Inject constructor(
             val original = plan?.let(MatchupDraft::of) ?: MatchupDraft.empty(deck.format)
             draft.compareAndSet(null, original)
             emitAll(
-                combine(deckRepository.observeDeck(deckId), deckRepository.observeDeckCards(deckId)) { current, cards ->
+                combine(
+                    deckRepository.observeDeck(deckId),
+                    deckRepository.observeDeckCards(deckId),
+                    // Without it only the information card is missing.
+                    aiMatchups.observeDeckInfo(deckId).catch { emit(emptyMap()) },
+                ) { current, cards, aiInfo ->
                     if (current == null) throw AppException(AppError.NotFound)
-                    Stored(original, plan, cards)
+                    Stored(
+                        original = original,
+                        savedPlan = plan,
+                        deckCards = cards,
+                        aiInfo = matchupId?.let(aiInfo::get) ?: pendingAiInfo,
+                        deckFingerprint = DeckSnapshotFactory.fingerprint(current.format, cards),
+                    )
                 },
             )
         }.asUiState()
@@ -129,16 +169,19 @@ class MatchupEditorViewModel @Inject constructor(
         if (controls.value.isSaving) return
         controls.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            val result = saveMatchup(
-                matchupId,
-                MatchupContent(
-                    deckId = deckId,
-                    opponentName = current.opponentName,
-                    format = current.format,
-                    notes = current.notes,
-                    entries = current.entries,
-                ),
+            val content = MatchupContent(
+                deckId = deckId,
+                opponentName = current.opponentName,
+                format = current.format,
+                notes = current.notes,
+                entries = current.entries,
             )
+            val aiInfo = pendingAiInfo.takeIf { matchupId == null }
+            val result = if (aiInfo != null) {
+                aiMatchups.saveWithInfo(aiInfo) { saveMatchup(null, content) }
+            } else {
+                saveMatchup(matchupId, content)
+            }
             controls.update {
                 when (result) {
                     is AppResult.Success -> it.copy(isSaving = false, isFinished = true)
@@ -215,10 +258,13 @@ class MatchupEditorViewModel @Inject constructor(
             rowsOut = buildRows(SideboardAction.OUT, draft, deckCards, savedPlan, validation),
             validation = validation,
             isDirty = draft != original,
+            aiInfo = aiInfo,
+            isAiInfoOutdated = aiInfo != null && aiInfo.generation.deckFingerprint != deckFingerprint,
         )
     }
 
     private companion object {
+        const val KEY_AI_INFO = "ai_info"
         const val KEY_DRAFT = "matchup_draft"
     }
 }

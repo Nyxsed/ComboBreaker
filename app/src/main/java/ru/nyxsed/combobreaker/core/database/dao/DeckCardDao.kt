@@ -25,6 +25,18 @@ interface DeckCardDao {
     )
     fun observeDeckCards(deckId: Long): Flow<List<DeckCardRow>>
 
+    @Query(
+        """
+        SELECT c.*, dc.quantity AS quantity, dc.board AS board,
+            dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
+            dc.rarity, dc.finish
+        FROM deck_cards AS dc
+        INNER JOIN cards AS c ON c.id = dc.card_id
+        WHERE dc.deck_id = :deckId
+        """,
+    )
+    suspend fun getDeckCards(deckId: Long): List<DeckCardRow>
+
     /** All decks with their cards of [boards], in one query, i.e. one consistent snapshot. */
     @Query(
         """

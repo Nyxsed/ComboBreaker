@@ -19,6 +19,12 @@ data class DeckEntity(
     val notes: String? = null,
     @ColumnInfo(name = "is_active", defaultValue = "0")
     val isActive: Boolean = false,
+    /** Chosen face card of the deck; cards are never deleted, so there is no foreign key. */
+    @ColumnInfo(name = "face_card_id")
+    val faceCardId: Long? = null,
+    /** Second face card: the other commander of a pair. */
+    @ColumnInfo(name = "second_face_card_id")
+    val secondFaceCardId: Long? = null,
     @Embedded(prefix = "source_")
     val source: DeckSourceEmbedded,
     @ColumnInfo(name = "created_at")

@@ -14,3 +14,7 @@
 .cxx
 local.properties
 .kotlin
+
+# Local secrets: never commit
+/apikey.txt
+*.apikey

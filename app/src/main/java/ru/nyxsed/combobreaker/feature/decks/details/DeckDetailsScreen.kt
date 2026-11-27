@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,25 +42,32 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardFinish
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.DeckFaceCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
 import ru.nyxsed.combobreaker.core.ui.labelRes
+import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.combos.list.CombosPanel
 import ru.nyxsed.combobreaker.feature.decks.library.ActiveBadge
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
@@ -69,10 +77,13 @@ import java.time.Instant
 object DeckDetailsTestTags {
     const val MAKE_ACTIVE = "deck_details_make_active"
     const val MENU = "deck_details_menu"
+    const val CARD_LIST = "deck_details_cards"
+    const val GENERATE_PLANS = "deck_details_generate_plans"
     const val EDIT_NOTES = "deck_details_edit_notes"
     const val NOTES_FIELD = "deck_details_notes_field"
     fun tab(tab: DeckDetailsTab) = "deck_details_tab_$tab"
     fun card(board: DeckBoard, cardId: Long) = "deck_card_${board}_$cardId"
+    fun type(board: DeckBoard, category: CardTypeCategory) = "deck_type_${board}_$category"
 }
 
 data class DeckDetailsActions(
@@ -92,6 +103,7 @@ data class DeckDetailsActions(
     val onDeleteMatchupConfirm: () -> Unit = {},
     val onDeleteMatchupDismiss: () -> Unit = {},
     val onCardClick: (Long) -> Unit = {},
+    val onGeneratePlans: () -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
 )
 
@@ -102,6 +114,7 @@ fun DeckDetailsScreen(
     onOpenCard: (deckId: Long, cardId: Long) -> Unit,
     onReimport: (deckId: Long) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
+    onOpenAssistant: (deckId: Long) -> Unit,
     viewModel: DeckDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,6 +151,7 @@ fun DeckDetailsScreen(
             onDeleteMatchupConfirm = viewModel::onDeleteMatchupConfirm,
             onDeleteMatchupDismiss = viewModel::onDeleteMatchupDismiss,
             onCardClick = { cardId -> onOpenCard(deckId, cardId) },
+            onGeneratePlans = { onOpenAssistant(deckId) },
             onActionErrorShown = viewModel::onActionErrorShown,
         ),
         // Created only when the tab is opened, so combos are searched only then.
@@ -176,13 +190,26 @@ fun DeckDetailsContent(
                 val cardsListState = rememberLazyListState()
                 val matchupsListState = rememberLazyListState()
                 when (state.tab) {
-                    DeckDetailsTab.CARDS -> LazyColumn(Modifier.fillMaxSize(), state = cardsListState) {
-                        deckHeader(content.deck)
+                    DeckDetailsTab.CARDS -> LazyColumn(
+                        Modifier
+                            .fillMaxSize()
+                            .testTag(DeckDetailsTestTags.CARD_LIST),
+                        state = cardsListState,
+                    ) {
+                        deckHeader(content.deck, content.faceCards)
+                        if (content.deck.isActive) generatePlansButton(actions.onGeneratePlans)
                         notesSection(content.deck, actions)
                         cardSections(content.boards, actions)
                     }
                     DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
-                        matchupList(state.visibleMatchups, content.matchups.size, state.matchupQuery, actions.matchups)
+                        generatePlansButton(actions.onGeneratePlans)
+                        matchupList(
+                            state.visibleMatchups,
+                            content.matchups.size,
+                            state.matchupQuery,
+                            actions.matchups,
+                            content.aiMatchups,
+                        )
                     }
                     DeckDetailsTab.COMBOS -> combosTab()
                 }
@@ -293,10 +320,11 @@ private fun TopBarActions(deck: Deck, actions: DeckDetailsActions) {
     }
 }
 
-private fun LazyListScope.deckHeader(deck: Deck) {
+private fun LazyListScope.deckHeader(deck: Deck, faceCards: List<DeckFaceCard>) {
     item(key = "header") {
         val uriHandler = LocalUriHandler.current
         ListItem(
+            leadingContent = { DeckFaceImage(faceCards, deck.name, width = 56.dp) },
             headlineContent = {
                 Text(
                     stringResource(
@@ -323,8 +351,25 @@ private fun LazyListScope.deckHeader(deck: Deck) {
             }
         }
         deck.description?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Spacing.m))
+            ManaText(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = Spacing.m),
+            )
         }
+    }
+}
+
+/** Entry point of the AI Sideboard Assistant. */
+private fun LazyListScope.generatePlansButton(onClick: () -> Unit) {
+    item(key = "generate_plans") {
+        Button(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                .testTag(DeckDetailsTestTags.GENERATE_PLANS),
+        ) { Text(stringResource(R.string.ai_generate_plans)) }
     }
 }
 
@@ -332,7 +377,7 @@ private fun LazyListScope.notesSection(deck: Deck, actions: DeckDetailsActions) 
     item(key = "notes") {
         ListItem(
             headlineContent = { Text(stringResource(R.string.deck_details_notes)) },
-            supportingContent = { Text(deck.notes ?: stringResource(R.string.deck_details_no_notes)) },
+            supportingContent = { ManaText(deck.notes ?: stringResource(R.string.deck_details_no_notes)) },
             trailingContent = {
                 IconButton(onClick = actions.onEditNotes, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT_NOTES)) {
                     Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.deck_details_edit_notes))
@@ -363,16 +408,35 @@ private fun LazyListScope.cardSections(boards: List<BoardSection>, actions: Deck
                 ),
             )
         }
-        items(section.cards, key = { "card_${section.board}_${it.card.id}" }) { deckCard ->
-            ListItem(
-                modifier = Modifier
-                    .clickable { actions.onCardClick(deckCard.card.id) }
-                    .testTag(DeckDetailsTestTags.card(section.board, deckCard.card.id)),
-                headlineContent = {
-                    Text(stringResource(R.string.deck_details_card_line, deckCard.quantity, deckCard.card.name))
-                },
-                supportingContent = printingLabel(deckCard.printing)?.let { { Text(it) } },
-            )
+        section.groups.forEach { group ->
+            item(key = "type_${section.board}_${group.category}") {
+                Text(
+                    stringResource(
+                        R.string.deck_details_section_with_count,
+                        stringResource(group.category.labelRes()),
+                        group.totalQuantity,
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                        .testTag(DeckDetailsTestTags.type(section.board, group.category)),
+                )
+            }
+            items(group.cards, key = { "card_${section.board}_${it.card.id}" }) { deckCard ->
+                CardListItem(
+                    cardName = deckCard.card.name,
+                    imageUrls = rememberCardImageUrls(deckCard.card.name, deckCard.printing),
+                    headline = stringResource(
+                        R.string.deck_details_card_line,
+                        deckCard.quantity,
+                        deckCard.card.name,
+                    ),
+                    modifier = Modifier
+                        .clickable { actions.onCardClick(deckCard.card.id) }
+                        .testTag(DeckDetailsTestTags.card(section.board, deckCard.card.id)),
+                )
+            }
         }
     }
 }

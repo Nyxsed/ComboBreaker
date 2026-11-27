@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.decks.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -24,8 +25,18 @@ data class DeckDetailsRoute(val deckId: Long)
 @Serializable
 data class ImportDeckRoute(val deckId: Long? = null)
 
+/**
+ * A card of a deck ([cardId]), or a card of a deck's combo that the deck does not list
+ * ([comboId] with [cardName] and [oracleId]). See `CardDetailsArguments`.
+ */
 @Serializable
-data class CardDetailsRoute(val deckId: Long, val cardId: Long)
+data class CardDetailsRoute(
+    val deckId: Long,
+    val cardId: Long = 0,
+    val comboId: String? = null,
+    val cardName: String? = null,
+    val oracleId: String? = null,
+)
 
 fun NavController.navigateToDeckDetails(deckId: Long) = navigate(DeckDetailsRoute(deckId))
 
@@ -52,7 +63,9 @@ fun NavGraphBuilder.decksGraph(
     navController: NavController,
     onOpenMatchup: (deckId: Long, matchupId: Long?) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
+    onOpenAssistant: (deckId: Long) -> Unit,
     nestedDestinations: NavGraphBuilder.() -> Unit,
+    returnAction: (entryId: String) -> (() -> Unit)? = { null },
 ) {
     navigation<DecksGraph>(startDestination = DeckLibraryRoute) {
         composable<DeckLibraryRoute> {
@@ -62,11 +75,15 @@ fun NavGraphBuilder.decksGraph(
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
             )
         }
-        composable<DeckDetailsRoute> {
+        composable<DeckDetailsRoute> { entry ->
+            // A deck page opened from another tab leads back there.
+            val returnToTab = returnAction(entry.id)
+            BackHandler(enabled = returnToTab != null) { returnToTab?.invoke() }
             DeckDetailsScreen(
-                onNavigateBack = navController::popBackStack,
+                onNavigateBack = { returnToTab?.invoke() ?: navController.popBackStack() },
                 onOpenMatchup = onOpenMatchup,
                 onOpenCombo = onOpenCombo,
+                onOpenAssistant = onOpenAssistant,
                 onOpenCard = navController::navigateToCardDetails,
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
             )

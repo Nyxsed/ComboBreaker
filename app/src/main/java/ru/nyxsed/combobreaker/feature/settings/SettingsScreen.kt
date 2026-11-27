@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.settings
 
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -37,8 +39,12 @@ import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 
+object SettingsTestTags {
+    const val AI_SETTINGS = "settings_ai"
+}
+
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onOpenAiSettings: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsContent(
         state = state,
@@ -46,6 +52,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onThemeModeSelected = viewModel::onThemeModeSelected,
         onDynamicColorChanged = viewModel::onDynamicColorChanged,
         onActionErrorShown = viewModel::onActionErrorShown,
+        onOpenAiSettings = onOpenAiSettings,
     )
 }
 
@@ -56,6 +63,7 @@ fun SettingsContent(
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onActionErrorShown: () -> Unit,
+    onOpenAiSettings: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val actionErrorMessage = state.actionError?.let { stringResource(it.messageRes()) }
@@ -76,6 +84,7 @@ fun SettingsContent(
         UiStateContent(state = state.settings, modifier = contentModifier) { settings ->
             Column(modifier = contentModifier.verticalScroll(rememberScrollState())) {
                 AppearanceSection(settings, isDynamicColorSupported, onThemeModeSelected, onDynamicColorChanged)
+                AssistantSection(onOpenAiSettings)
                 AboutSection()
             }
         }
@@ -119,6 +128,18 @@ private fun AppearanceSection(
 }
 
 @Composable
+private fun AssistantSection(onOpenAiSettings: () -> Unit) {
+    SectionHeader(stringResource(R.string.ai_title))
+    ListItem(
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onOpenAiSettings)
+            .testTag(SettingsTestTags.AI_SETTINGS),
+        headlineContent = { Text(stringResource(R.string.ai_settings_title)) },
+        supportingContent = { Text(stringResource(R.string.ai_settings_entry_description)) },
+    )
+}
+
+@Composable
 private fun AboutSection() {
     SectionHeader(stringResource(R.string.settings_section_about))
     ListItem(
@@ -137,6 +158,7 @@ private fun SettingsPreview() {
             onThemeModeSelected = {},
             onDynamicColorChanged = {},
             onActionErrorShown = {},
+            onOpenAiSettings = {},
         )
     }
 }

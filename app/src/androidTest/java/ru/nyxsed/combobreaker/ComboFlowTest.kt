@@ -30,6 +30,7 @@ import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.di.TestComboProvider
+import ru.nyxsed.combobreaker.feature.combos.CombosTabTestTags
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetailsTestTags
 import ru.nyxsed.combobreaker.feature.combos.list.CombosTestTags
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
@@ -153,9 +154,10 @@ class ComboFlowTest {
     @Test
     fun bottomCombosTabShowsTheActiveDeck() {
         composeRule.onNode(hasText(string(R.string.nav_combos)) and isSelectable()).performClick()
-        composeRule.onNodeWithText(string(R.string.combos_no_deck_title)).assertIsDisplayed()
 
-        runBlocking { decks.setActiveDeck(deckId) }
+        // No active deck yet: one is chosen right here, like on the other tabs.
+        waitForTag(CombosTabTestTags.deck(deckId))
+        composeRule.onNodeWithTag(CombosTabTestTags.deck(deckId)).performClick()
 
         waitForTag(CombosTestTags.combo("full"))
         composeRule.onNodeWithText("Commander Test").assertIsDisplayed()

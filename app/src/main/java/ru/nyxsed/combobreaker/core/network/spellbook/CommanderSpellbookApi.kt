@@ -135,7 +135,12 @@ data class SpellbookCardInVariantDto(
 )
 
 @Serializable
-data class SpellbookCardDto(val name: String)
+data class SpellbookCardDto(
+    val name: String,
+    val oracleId: String? = null,
+    val typeLine: String? = null,
+    val imageUriFrontNormal: String? = null,
+)
 
 /** Schema `TemplateInVariant`: a requirement any card of a kind can satisfy. */
 @Serializable

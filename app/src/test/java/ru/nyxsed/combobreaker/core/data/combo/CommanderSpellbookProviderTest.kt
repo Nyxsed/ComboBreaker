@@ -145,6 +145,11 @@ class CommanderSpellbookProviderTest {
         val oracle = entries.getValue("742-1295").combo
         assertEquals(listOf("Demonic Consultation", "Thassa's Oracle"), oracle.cards.map { it.name })
         assertEquals(listOf(ComboZone.HAND), oracle.cards.first().zones)
+        // Identifiers and the picture of each card, as the real response gives them.
+        val consultation = oracle.cards.first()
+        assertEquals("9a1412db-45ad-46ea-8f12-a85d203113d8", consultation.oracleId)
+        assertEquals("Instant", consultation.typeLine)
+        assertTrue(consultation.imageUrl!!.startsWith("https://cards.scryfall.io/"))
         // Standalone results come before helper ones.
         assertEquals(listOf("Win the game", "Exile your library"), oracle.results)
         assertEquals("{U}{U}{B}", oracle.manaNeeded)

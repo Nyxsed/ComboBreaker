@@ -24,7 +24,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
@@ -66,14 +66,19 @@ import ru.nyxsed.combobreaker.core.domain.matchup.SideboardValidation
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.DeckFormatDropdown
+import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
+import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.AiInfoCard
+import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 
 object MatchupEditorTestTags {
     const val LIST = "matchup_editor_list"
     const val NAME = "matchup_editor_name"
     const val NOTES = "matchup_editor_notes"
+    const val NOTES_PREVIEW = "matchup_editor_notes_preview"
     const val SAVE = "matchup_editor_save"
     const val MENU = "matchup_editor_menu"
     const val BALANCE_WARNING = "matchup_editor_balance_warning"
@@ -111,8 +116,10 @@ fun MatchupEditorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    // Set while leaving was asked for by a second tap on the tab: it goes to the tab's root.
+    var leaveToTabRoot by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(state.isFinished) {
-        if (state.isFinished) onClose()
+        if (state.isFinished) leaveToTabRoot?.invoke() ?: onClose()
     }
     LaunchedEffect(state.copiedMatchupId) {
         state.copiedMatchupId?.let { onOpenCopy(viewModel.deckId, it) }
@@ -120,6 +127,10 @@ fun MatchupEditorScreen(
     // The system back button must not silently drop unsaved changes.
     val isDirty = (state.content as? UiState.Success)?.data?.isDirty == true
     BackHandler(enabled = isDirty, onBack = viewModel::onBack)
+    InterceptTabReselect(enabled = isDirty) { proceed ->
+        leaveToTabRoot = proceed
+        viewModel.onBack()
+    }
 
     MatchupEditorContent(
         state = state,
@@ -142,7 +153,10 @@ fun MatchupEditorScreen(
             onDeleteConfirm = viewModel::onDeleteConfirm,
             onDeleteDismiss = viewModel::onDeleteDismiss,
             onDiscardConfirm = viewModel::onDiscardConfirm,
-            onDiscardDismiss = viewModel::onDiscardDismiss,
+            onDiscardDismiss = {
+                leaveToTabRoot = null
+                viewModel.onDiscardDismiss()
+            },
             onErrorShown = viewModel::onErrorShown,
         ),
     )
@@ -178,6 +192,15 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
                     .imePadding()
                     .testTag(MatchupEditorTestTags.LIST),
             ) {
+                editor.aiInfo?.let { info ->
+                    item(key = "ai_info") {
+                        AiInfoCard(
+                            info,
+                            editor.isAiInfoOutdated,
+                            Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                        )
+                    }
+                }
                 detailsFields(editor, state.error, actions)
                 sideboardPlan(editor, state.selectedAction, actions)
             }
@@ -223,6 +246,34 @@ private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?,
                 .padding(horizontal = Spacing.m, vertical = Spacing.xs)
                 .testTag(MatchupEditorTestTags.NOTES),
         )
+    }
+    // The field keeps the notations as typed; below it the notes look as in play mode.
+    if (NotesPreview.isUseful(editor.draft.notes)) {
+        item(key = "notes_preview") { NotesPreview(editor.draft.notes) }
+    }
+}
+
+private object NotesPreview {
+    private val NOTATION = Regex("""\{[^{}\s]+\}""")
+
+    /** Only notes with something in braces differ from what the field already shows. */
+    fun isUseful(notes: String): Boolean = NOTATION.containsMatchIn(notes)
+}
+
+@Composable
+private fun NotesPreview(notes: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+            .testTag(MatchupEditorTestTags.NOTES_PREVIEW),
+    ) {
+        Text(
+            stringResource(R.string.matchup_editor_notes_preview),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        ManaText(notes, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -294,7 +345,9 @@ private fun LazyListScope.sideboardPlan(
 @Composable
 private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
     val issueText = row.issue?.let { issueText(it) }
-    ListItem(
+    CardListItem(
+        cardName = row.name,
+        imageUrls = rememberCardImageUrls(row.name, row.printing),
         colors = ListItemDefaults.colors(
             containerColor = if (row.quantity > 0) {
                 MaterialTheme.colorScheme.secondaryContainer
@@ -302,7 +355,6 @@ private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
                 MaterialTheme.colorScheme.surface
             },
         ),
-        headlineContent = { Text(row.name) },
         supportingContent = {
             Column {
                 Text(stringResource(R.string.matchup_editor_available, row.available))

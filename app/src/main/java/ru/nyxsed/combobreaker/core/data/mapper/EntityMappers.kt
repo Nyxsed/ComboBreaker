@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.core.data.mapper
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardRow
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.database.entity.DeckFaceRow
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.DeckSummaryRow
 import ru.nyxsed.combobreaker.core.database.entity.DecklistRow
@@ -14,6 +15,7 @@ import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.DeckFaceCard
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.model.Decklist
@@ -30,6 +32,7 @@ fun DeckEntity.toModel(): Deck = Deck(
     notes = notes,
     source = source.toModel(),
     isActive = isActive,
+    faceCardIds = listOfNotNull(faceCardId, secondFaceCardId),
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -52,12 +55,21 @@ fun DeckSource.toEmbedded(): DeckSourceEmbedded = DeckSourceEmbedded(
     lastSyncedAt = lastSyncedAt,
 )
 
-fun DeckSummaryRow.toModel(): DeckSummary = DeckSummary(
+fun DeckSummaryRow.toModel(faceRows: List<DeckFaceRow> = emptyList()): DeckSummary = DeckSummary(
     deck = deck.toModel(),
+    faceCards = faceRows.toFaceCards(deck.toModel().faceCardIds),
     deckCardCount = deckCardCount,
     sideboardCardCount = sideboardCount,
     commanderNames = commanderNames?.split('\n')?.filter { it.isNotBlank() }?.sorted().orEmpty(),
 )
+
+/** The printing of the most prominent section the face card is in (commander before main deck). */
+private fun List<DeckFaceRow>.toFaceCards(faceCardIds: List<Long>): List<DeckFaceCard> =
+    faceCardIds.mapNotNull { cardId ->
+        filter { it.cardId == cardId }
+            .minByOrNull { it.board.ordinal }
+            ?.let { DeckFaceCard(cardId, it.name, it.printing.toModel()) }
+    }
 
 fun CardEntity.toModel(): Card = Card(
     id = id,

@@ -91,6 +91,7 @@ dependencies {
     // Card pictures
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.coil.svg)
 
     // Unit tests
     testImplementation(libs.junit)

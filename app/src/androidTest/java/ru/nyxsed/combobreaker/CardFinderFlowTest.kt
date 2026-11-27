@@ -28,6 +28,7 @@ import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderTestTags
+import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderViewMode
 import javax.inject.Inject
 
 /** The card finder on local data (in-memory database): results always follow the active deck. */
@@ -82,7 +83,13 @@ class CardFinderFlowTest {
 
     private fun waitUntilGone(tag: String) = composeRule.waitUntil(5_000) { !exists(tag) }
 
+    private fun scrollToTag(tag: String) {
+        composeRule.onNodeWithTag(CardFinderTestTags.LIST).performScrollToNode(hasTestTag(tag))
+    }
+
     private fun switchTo(deckId: Long) {
+        // The deck block is at the top of the list.
+        scrollToTag(CardFinderTestTags.SWITCH_DECK)
         composeRule.onNodeWithTag(CardFinderTestTags.SWITCH_DECK).performClick()
         composeRule.onNodeWithTag(CardFinderTestTags.deck(deckId)).performClick()
     }
@@ -92,8 +99,8 @@ class CardFinderFlowTest {
         waitForTag(tag)
         composeRule.onNodeWithTag(CardFinderTestTags.LIST)
             .performScrollToNode(hasTestTag(CardFinderTestTags.card(card)))
-        val location = string(R.string.card_finder_location, quantity, string(board.labelRes()))
-        listOf(deckName, location).forEach { text ->
+        val deckInSection = string(R.string.card_finder_name_in_section, deckName, string(board.labelRes()))
+        listOf(quantity.toString(), deckInSection).forEach { text ->
             composeRule.onNode(hasTestTag(tag) and hasAnyDescendant(hasText(text)), useUnmergedTree = true)
                 .assertIsDisplayed()
         }
@@ -122,6 +129,19 @@ class CardFinderFlowTest {
         switchTo(deckB)
         assertOccurrence("Card X", deckA, "Deck A", 2, DeckBoard.MAIN)
         assertOccurrence("Card C", deckC, "Deck C", 4, DeckBoard.MAIN)
+
+        // The other view: each deck with all the found cards it lists.
+        scrollToTag(CardFinderTestTags.viewMode(CardFinderViewMode.BY_DECK))
+        composeRule.onNodeWithTag(CardFinderTestTags.viewMode(CardFinderViewMode.BY_DECK)).performClick()
+        waitForTag(CardFinderTestTags.deckGroup(deckA))
+        scrollToTag(CardFinderTestTags.deckGroupCard(deckA, "Card X"))
+        scrollToTag(CardFinderTestTags.deckGroup(deckC))
+        scrollToTag(CardFinderTestTags.deckGroupCard(deckC, "Card C"))
+        assert(!exists(CardFinderTestTags.card("Card X")))
+
+        scrollToTag(CardFinderTestTags.viewMode(CardFinderViewMode.BY_CARD))
+        composeRule.onNodeWithTag(CardFinderTestTags.viewMode(CardFinderViewMode.BY_CARD)).performClick()
+        waitForTag(CardFinderTestTags.card("Card X"))
 
         // Deleting a deck updates the open screen.
         runBlocking { decks.deleteDeck(deckA) }

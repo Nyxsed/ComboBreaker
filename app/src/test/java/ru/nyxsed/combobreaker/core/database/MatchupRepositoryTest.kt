@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
+import ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
@@ -60,7 +61,7 @@ class MatchupRepositoryTest {
         db = Room.databaseBuilder(context, ComboBreakerDatabase::class.java, dbName)
             .allowMainThreadQueries()
             .build()
-        decks = OfflineDeckRepository(db, TestData.CLOCK)
+        decks = OfflineDeckRepository(db, TestData.CLOCK, DeckFaceCardSelector())
         matchups = OfflineMatchupRepository(db, TestData.CLOCK)
         save = SaveMatchupUseCase(decks, matchups)
         overviews = ObserveMatchupOverviewsUseCase(decks, matchups)

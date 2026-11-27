@@ -45,6 +45,9 @@ object SpellbookComboMapper {
         cards = variant.uses.map { use ->
             ComboCard(
                 name = use.card.name,
+                oracleId = use.card.oracleId?.ifBlank { null },
+                typeLine = use.card.typeLine?.ifBlank { null },
+                imageUrl = use.card.imageUriFrontNormal?.takeIf { it.startsWith("https://") },
                 quantity = use.quantity,
                 mustBeCommander = use.mustBeCommander,
                 zones = zones(use.zoneLocations),

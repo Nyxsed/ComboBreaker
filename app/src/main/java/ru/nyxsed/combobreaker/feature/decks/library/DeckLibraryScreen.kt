@@ -58,6 +58,7 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
+import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
@@ -240,6 +241,12 @@ private fun DeckSummaryCard(summary: DeckSummary, actions: DeckLibraryActions) {
             .testTag(DeckLibraryTestTags.deckItem(deck.id)),
     ) {
         Row(verticalAlignment = Alignment.Top) {
+            DeckFaceImage(
+                faces = summary.faceCards,
+                deckName = deck.name,
+                width = 64.dp,
+                modifier = Modifier.padding(start = Spacing.m, top = Spacing.m, bottom = Spacing.m),
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)

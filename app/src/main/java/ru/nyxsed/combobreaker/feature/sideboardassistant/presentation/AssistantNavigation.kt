@@ -1,0 +1,37 @@
+package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import kotlinx.serialization.Serializable
+import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AiSettingsScreen
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.SideboardAssistantScreen
+
+/** The AI settings opened from the assistant; going back returns to it. */
+@Serializable
+data object AssistantAiSettingsRoute
+
+/** The AI Sideboard Assistant of one deck; belongs to the "Decks" tab. */
+@Serializable
+data class SideboardAssistantRoute(val deckId: Long)
+
+fun NavController.navigateToSideboardAssistant(deckId: Long) =
+    navigate(SideboardAssistantRoute(deckId)) { launchSingleTop = true }
+
+fun NavGraphBuilder.sideboardAssistantScreen(navController: NavController) {
+    composable<SideboardAssistantRoute> {
+        SideboardAssistantScreen(
+            onClose = { navController.popBackStack() },
+            onOpenEditor = { deckId, matchupId, draftToken ->
+                navController.navigate(MatchupEditorRoute(deckId, matchupId, draftToken))
+            },
+            onOpenAiSettings = {
+                navController.navigate(AssistantAiSettingsRoute) { launchSingleTop = true }
+            },
+        )
+    }
+    composable<AssistantAiSettingsRoute> {
+        AiSettingsScreen(onNavigateBack = { navController.popBackStack() })
+    }
+}

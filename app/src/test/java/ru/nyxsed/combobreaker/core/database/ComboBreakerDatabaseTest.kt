@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
@@ -56,7 +57,7 @@ class ComboBreakerDatabaseTest {
             ApplicationProvider.getApplicationContext(),
             ComboBreakerDatabase::class.java,
         ).allowMainThreadQueries().build()
-        repository = OfflineDeckRepository(db, TestData.CLOCK)
+        repository = OfflineDeckRepository(db, TestData.CLOCK, DeckFaceCardSelector())
     }
 
     @After
@@ -300,7 +301,7 @@ class ComboBreakerDatabaseTest {
         )
 
         val later = Instant.parse("2026-02-01T00:00:00Z")
-        val laterRepository = OfflineDeckRepository(db, Clock.fixed(later, ZoneOffset.UTC))
+        val laterRepository = OfflineDeckRepository(db, Clock.fixed(later, ZoneOffset.UTC), DeckFaceCardSelector())
         val moxfield = DeckSource(DeckSourceType.MOXFIELD, "https://moxfield.com/decks/x", "x", lastSyncedAt = later)
         laterRepository.updateDeckContent(
             deckId,

@@ -146,6 +146,53 @@ class DeckCardFinderTest {
     }
 
     @Test
+    fun `cards of the active main deck come before those of its sideboard`() {
+        val everything = deck(
+            2, "B",
+            card("Alpha", 1), card("Beta", 1), card("Gamma", 1), card("Delta", 1), card("Commander", 1),
+        )
+        val active = deck(
+            1, "Active",
+            card("Alpha", 1, DeckBoard.SIDEBOARD),
+            card("Gamma", 1),
+            card("Beta", 1, DeckBoard.SIDEBOARD),
+            // In both: it belongs to the main deck.
+            card("Delta", 1, DeckBoard.SIDEBOARD),
+            card("Delta", 2),
+            card("Commander", 1, DeckBoard.COMMANDER),
+        )
+
+        val matches = find(active, everything)
+
+        assertEquals(listOf("Commander", "Delta", "Gamma", "Alpha", "Beta"), matches.map { it.name })
+        assertEquals(
+            listOf(DeckBoard.COMMANDER, DeckBoard.MAIN, DeckBoard.MAIN, DeckBoard.SIDEBOARD, DeckBoard.SIDEBOARD),
+            matches.map { it.activeBoard },
+        )
+    }
+
+    @Test
+    fun `grouped by deck, every deck lists all the found cards it has, in the same order`() {
+        val matches = find(
+            deck(1, "Active", card("Side", 1, DeckBoard.SIDEBOARD), card("Main", 4), card("Only in zoo", 1)),
+            deck(2, "Zoo", card("Side", 2), card("Only in zoo", 1), card("Main", 3, DeckBoard.SIDEBOARD)),
+            deck(3, "burn", card("Side", 1), card("Not of the active deck", 4)),
+        )
+
+        val groups = DeckCardFinder.groupByDeck(matches)
+
+        assertEquals(listOf("burn", "Zoo"), groups.map { it.deckName })
+        assertEquals(listOf("Side"), groups[0].cards.map { it.match.name })
+        assertEquals(listOf("Main", "Only in zoo", "Side"), groups[1].cards.map { it.match.name })
+        // Quantities and sections are those of the listed deck.
+        assertEquals(
+            listOf(CardLocation(DeckBoard.SIDEBOARD, 3, emptyList())),
+            groups[1].cards.first().locations,
+        )
+        assertTrue(DeckCardFinder.groupByDeck(emptyList()).isEmpty())
+    }
+
+    @Test
     fun `identifiers are preferred over names`() {
         val active = deck(
             1, "Active",

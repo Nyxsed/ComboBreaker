@@ -8,11 +8,14 @@ import ru.nyxsed.combobreaker.core.domain.matchup.SideboardValidation
 import ru.nyxsed.combobreaker.core.domain.matchup.toEntry
 import ru.nyxsed.combobreaker.core.domain.repository.SideboardEntry
 import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.CardPrinting
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
 
 /** The editable, not yet saved matchup. Serializable to survive process death. */
 @Serializable
@@ -65,6 +68,8 @@ data class SideboardRow(
     /** Copies in the source section of the deck; 0 if the card is no longer there. */
     val available: Int,
     val issue: SideboardIssue? = null,
+    /** Printing listed in the source section of the deck, for the picture. */
+    val printing: CardPrinting = CardPrinting.Unknown,
 ) {
     val canIncrement: Boolean get() = quantity < available
     val canDecrement: Boolean get() = quantity > 0
@@ -78,6 +83,10 @@ data class EditorContent(
     val validation: SideboardValidation,
     /** There are changes that are not saved yet. */
     val isDirty: Boolean,
+    /** For a plan of the AI assistant. */
+    val aiInfo: MatchupAiInfo? = null,
+    /** The deck changed since the recommendation was made. */
+    val isAiInfoOutdated: Boolean = false,
 ) {
     fun rows(action: SideboardAction) = if (action == SideboardAction.IN) rowsIn else rowsOut
 
@@ -111,6 +120,9 @@ internal fun buildRows(
     val available = SideboardPlanValidator.availableCopies(deckCards, action)
     val knownCards: Map<Long, Card> =
         (savedPlan?.changes?.map { it.card }.orEmpty() + deckCards.map { it.card }).associateBy { it.id }
+    val sourceBoard = if (action == SideboardAction.IN) DeckBoard.SIDEBOARD else DeckBoard.MAIN
+    // The source section's printing first; a card that has left it keeps any other printing.
+    val printings = deckCards.sortedBy { it.board == sourceBoard }.associate { it.card.id to it.printing }
     val selectedIds = draft.lines.filter { it.action == action }.map { it.cardId }
     return (available.keys + selectedIds)
         .map { cardId ->
@@ -121,6 +133,7 @@ internal fun buildRows(
                 quantity = draft.quantityOf(cardId, action),
                 available = available[cardId] ?: 0,
                 issue = validation.issues.firstOrNull { it.cardId == cardId && it.action == action },
+                printing = printings[cardId] ?: CardPrinting.Unknown,
             )
         }
         .sortedBy { it.name.lowercase() }

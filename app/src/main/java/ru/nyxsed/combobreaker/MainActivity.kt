@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
@@ -15,8 +16,12 @@ import dagger.hilt.android.AndroidEntryPoint
 import ru.nyxsed.combobreaker.app.ComboBreakerApp
 import ru.nyxsed.combobreaker.app.MainViewModel
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
+import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
+import ru.nyxsed.combobreaker.core.domain.symbol.ExtraSymbolSource
 import ru.nyxsed.combobreaker.core.model.ThemeMode
+import ru.nyxsed.combobreaker.core.ui.LocalCardImageSource
 import javax.inject.Inject
+import ru.nyxsed.combobreaker.core.ui.mana.LocalExtraSymbolSource
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -25,6 +30,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var imageLoader: Lazy<ImageLoader>
+
+    @Inject
+    lateinit var cardImageSource: CardImageSource
+
+    @Inject
+    lateinit var extraSymbolSource: ExtraSymbolSource
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +52,12 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.DARK -> true
                 }
                 ComboBreakerTheme(darkTheme = darkTheme, dynamicColor = current.useDynamicColor) {
-                    ComboBreakerApp()
+                    CompositionLocalProvider(
+                        LocalCardImageSource provides cardImageSource,
+                        LocalExtraSymbolSource provides extraSymbolSource,
+                    ) {
+                        ComboBreakerApp()
+                    }
                 }
             }
         }

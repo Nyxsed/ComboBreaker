@@ -18,6 +18,18 @@ data class DeckSummaryRow(
     val commanderNames: String?,
 )
 
+/** One printing of a face card of a deck. */
+data class DeckFaceRow(
+    @ColumnInfo(name = "deck_id")
+    val deckId: Long,
+    @ColumnInfo(name = "card_id")
+    val cardId: Long,
+    val name: String,
+    val board: DeckBoard,
+    @Embedded
+    val printing: PrintingEmbedded,
+)
+
 /** Card joined with its quantity, board and printing inside one deck. */
 data class DeckCardRow(
     @Embedded

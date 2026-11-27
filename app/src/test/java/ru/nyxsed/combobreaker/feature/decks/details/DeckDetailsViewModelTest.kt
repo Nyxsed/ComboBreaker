@@ -15,6 +15,7 @@ import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.decks.navigation.DeckDetailsRoute
+import ru.nyxsed.combobreaker.testutil.FakeAiMatchupRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
@@ -35,6 +36,7 @@ class DeckDetailsViewModelTest {
         deckRepository = deckRepository,
         matchupRepository = matchupRepository,
         observeMatchupOverviews = ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
+        FakeAiMatchupRepository(),
     )
 
     @Test

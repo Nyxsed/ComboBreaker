@@ -13,6 +13,11 @@ data class Deck(
     val source: DeckSource = DeckSource.Manual,
     /** The deck the user currently plays with. At most one deck is active. */
     val isActive: Boolean = false,
+    /**
+     * Card ids of the deck's face: empty (no suitable card), one, or two for a pair of
+     * commanders. See [ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector].
+     */
+    val faceCardIds: List<Long> = emptyList(),
     val createdAt: Instant,
     val updatedAt: Instant,
 )
@@ -24,6 +29,15 @@ data class DeckSummary(
     val deckCardCount: Int,
     val sideboardCardCount: Int,
     val commanderNames: List<String>,
+    /** The cards of [Deck.faceCardIds], in the same order, to show their pictures. */
+    val faceCards: List<DeckFaceCard> = emptyList(),
+)
+
+/** A face card with the printing the deck lists. */
+data class DeckFaceCard(
+    val cardId: Long,
+    val name: String,
+    val printing: CardPrinting = CardPrinting.Unknown,
 )
 
 /**

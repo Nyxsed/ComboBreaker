@@ -5,7 +5,8 @@ import java.time.Instant
 
 /*
  * Combos as reported by a combo database. The classes are serializable because search results are
- * cached locally; changing them requires bumping the cache format version.
+ * cached locally. Adding a field with a default keeps old caches readable; any other change
+ * requires bumping the cache format version.
  */
 
 /**
@@ -75,6 +76,11 @@ data class ComboCard(
     val zones: List<ComboZone> = emptyList(),
     /** Extra conditions on the card in its zone, e.g. "attached to ...". */
     val stateNotes: List<String> = emptyList(),
+    /** Scryfall Oracle ID, if the database tells it. */
+    val oracleId: String? = null,
+    val typeLine: String? = null,
+    /** Picture of the card given by the database. */
+    val imageUrl: String? = null,
 )
 
 @Serializable

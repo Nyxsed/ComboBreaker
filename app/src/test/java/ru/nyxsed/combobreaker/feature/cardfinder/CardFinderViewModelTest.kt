@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.cardfinder
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import kotlinx.coroutines.flow.update
@@ -29,7 +30,8 @@ class CardFinderViewModelTest {
         override fun imageUrls(cardName: String, printing: CardPrinting) = listOf("image:$cardName")
     }
 
-    private fun createViewModel() = CardFinderViewModel(
+    private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()) = CardFinderViewModel(
+        savedState,
         decks,
         FindCardsInOtherDecksUseCase(decks, mainDispatcherRule.dispatcher),
         images,
@@ -130,6 +132,30 @@ class CardFinderViewModelTest {
             decks.cards.update { it + (1L to emptyList()) }
             val empty = awaitState { it.rows().isEmpty() }
             assertEquals(false, empty.forDeck()!!.hasCards)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the view can be switched and is remembered`() = runTest {
+        seed(activeId = 1)
+        val savedState = SavedStateHandle()
+        val viewModel = createViewModel(savedState)
+
+        viewModel.uiState.test {
+            assertEquals(CardFinderViewMode.BY_CARD, awaitDeck(1).viewMode)
+
+            viewModel.onViewModeSelected(CardFinderViewMode.BY_DECK)
+            val byDeck = awaitState { it.viewMode == CardFinderViewMode.BY_DECK }
+            val group = byDeck.data()!!.deckGroups.single()
+            assertEquals("Deck B", group.deckName)
+            assertEquals(listOf("Card X"), group.cards.map { it.match.name })
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        // Like after the app was closed by the system and opened again.
+        createViewModel(savedState).uiState.test {
+            assertEquals(CardFinderViewMode.BY_DECK, awaitDeck(1).viewMode)
             cancelAndIgnoreRemainingEvents()
         }
     }
