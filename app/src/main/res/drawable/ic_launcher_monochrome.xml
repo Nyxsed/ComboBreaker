@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Монохромный слой для тематических иконок (Android 13+): тот же веер,
+    но сплошными силуэтами. Каждую карту обрезает левый край следующей
+    (с зазором 2dp), поэтому карты не сливаются в одно пятно.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group android:rotation="-16" android:pivotX="54" android:pivotY="84">
+        <clip-path android:pathData="M-60,-60 H44 V170 H-60 Z" />
+        <group android:rotation="-16" android:pivotX="54" android:pivotY="84">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M48,38 H60 A2,2 0 0 1 62,40 V60 A2,2 0 0 1 60,62 H48 A2,2 0 0 1 46,60 V40 A2,2 0 0 1 48,38 Z" />
+        </group>
+    </group>
+
+    <group android:rotation="0" android:pivotX="54" android:pivotY="84">
+        <clip-path android:pathData="M-60,-60 H44 V170 H-60 Z" />
+        <group android:rotation="-16" android:pivotX="54" android:pivotY="84">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M48,38 H60 A2,2 0 0 1 62,40 V60 A2,2 0 0 1 60,62 H48 A2,2 0 0 1 46,60 V40 A2,2 0 0 1 48,38 Z" />
+        </group>
+    </group>
+
+    <group android:rotation="16" android:pivotX="54" android:pivotY="84">
+        <clip-path android:pathData="M-60,-60 H44 V170 H-60 Z" />
+        <group android:rotation="-16" android:pivotX="54" android:pivotY="84">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M48,38 H60 A2,2 0 0 1 62,40 V60 A2,2 0 0 1 60,62 H48 A2,2 0 0 1 46,60 V40 A2,2 0 0 1 48,38 Z" />
+        </group>
+    </group>
+
+    <group android:rotation="32" android:pivotX="54" android:pivotY="84">
+        <clip-path android:pathData="M-60,-60 H44 V170 H-60 Z" />
+        <group android:rotation="-16" android:pivotX="54" android:pivotY="84">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M48,38 H60 A2,2 0 0 1 62,40 V60 A2,2 0 0 1 60,62 H48 A2,2 0 0 1 46,60 V40 A2,2 0 0 1 48,38 Z" />
+        </group>
+    </group>
+
+    <group android:rotation="32" android:pivotX="54" android:pivotY="84">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M48,38 H60 A2,2 0 0 1 62,40 V60 A2,2 0 0 1 60,62 H48 A2,2 0 0 1 46,60 V40 A2,2 0 0 1 48,38 Z" />
+    </group>
+</vector>
