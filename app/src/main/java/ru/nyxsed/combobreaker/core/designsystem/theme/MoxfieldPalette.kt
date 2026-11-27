@@ -1,0 +1,108 @@
+package ru.nyxsed.combobreaker.core.designsystem.theme
+
+import androidx.compose.ui.graphics.Color
+
+/*
+ * Moxfield Amethyst: neutral graphite or near-white pages with one amethyst accent. The calmest
+ * theme: the cards are what has color.
+ */
+
+internal val MoxfieldDarkColors = AppColors(
+    background = Color(0xFF121216),
+    surface = Color(0xFF17171C),
+    surfaceVariant = Color(0xFF26262E),
+    surfaceElevated = Color(0xFF212128),
+    cardBackground = Color(0xFF1D1D24),
+    primary = Color(0xFFB9A3FF),
+    onPrimary = Color(0xFF1E0F4A),
+    primaryContainer = Color(0xFF392A66),
+    onPrimaryContainer = Color(0xFFE8E0FF),
+    secondary = Color(0xFFA7BADD),
+    onSecondary = Color(0xFF12233F),
+    secondaryContainer = Color(0xFF2B3446),
+    onSecondaryContainer = Color(0xFFDCE5F7),
+    tertiary = Color(0xFFD9ADF2),
+    onTertiary = Color(0xFF35104A),
+    tertiaryContainer = Color(0xFF482F59),
+    onTertiaryContainer = Color(0xFFF4DEFF),
+    accent = Color(0xFF9B6DFF),
+    action = Color(0xFF7452CE),
+    onAction = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFFECEBF1),
+    textSecondary = Color(0xFFB6B3C2),
+    textDisabled = Color(0xFF75727E),
+    disabledContainer = Color(0xFF2A2A31),
+    border = Color(0xFF3A3945),
+    divider = Color(0xFF2B2B33),
+    selected = Color(0xFF332A57),
+    onSelected = Color(0xFFEDE7FF),
+    success = Color(0xFF74D39B),
+    warning = Color(0xFFE9BA5E),
+    warningContainer = Color(0xFF463612),
+    onWarningContainer = Color(0xFFFFE3AC),
+    error = Color(0xFFFF8F8F),
+    onError = Color(0xFF4C0A0A),
+    errorContainer = Color(0xFF59212A),
+    onErrorContainer = Color(0xFFFFDADC),
+)
+
+internal val MoxfieldDarkEffects = AppEffects(
+    cardGradient = listOf(Color(0xFF29233F), Color(0xFF1D1D24)),
+    headerOverlay = listOf(Color(0xB32A1F52), Color(0xD9181624), Color(0xFF121216)),
+    headerArtAlpha = 0.45f,
+    selectedBorder = Color(0xFF9B6DFF),
+    focusBorder = Color(0xFFE8E0FF),
+    shadow = Color(0xFF000000),
+    glow = null,
+    scrim = Color(0xE6000000),
+)
+
+internal val MoxfieldLightColors = AppColors(
+    background = Color(0xFFF5F4F8),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEBE9F1),
+    surfaceElevated = Color(0xFFFFFFFF),
+    cardBackground = Color(0xFFFFFFFF),
+    primary = Color(0xFF5B3FB8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE8DEFF),
+    onPrimaryContainer = Color(0xFF23105C),
+    secondary = Color(0xFF455A80),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDDE5F6),
+    onSecondaryContainer = Color(0xFF14243F),
+    tertiary = Color(0xFF7A3E93),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFF4DDFD),
+    onTertiaryContainer = Color(0xFF35064A),
+    accent = Color(0xFF6D45C7),
+    action = Color(0xFF5B3FB8),
+    onAction = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF1C1B22),
+    textSecondary = Color(0xFF53505E),
+    textDisabled = Color(0xFF8C8996),
+    disabledContainer = Color(0xFFE2E0E8),
+    border = Color(0xFFD3D0DD),
+    divider = Color(0xFFE4E2EA),
+    selected = Color(0xFFE8DEFF),
+    onSelected = Color(0xFF23105C),
+    success = Color(0xFF1B7343),
+    warning = Color(0xFF855600),
+    warningContainer = Color(0xFFFFE6B3),
+    onWarningContainer = Color(0xFF3A2600),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+)
+
+internal val MoxfieldLightEffects = AppEffects(
+    cardGradient = listOf(Color(0xFFF1EBFF), Color(0xFFFFFFFF)),
+    headerOverlay = listOf(Color(0xB3E4DAFF), Color(0xE6F1EDFA), Color(0xFFF5F4F8)),
+    headerArtAlpha = 0.35f,
+    selectedBorder = Color(0xFF6D45C7),
+    focusBorder = Color(0xFF23105C),
+    shadow = Color(0xFF4A4660),
+    glow = null,
+    scrim = Color(0xE6000000),
+)

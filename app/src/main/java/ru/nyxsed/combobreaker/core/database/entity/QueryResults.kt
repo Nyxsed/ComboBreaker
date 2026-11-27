@@ -16,6 +16,12 @@ data class DeckSummaryRow(
     /** Commander names separated by a line feed, or `null` if there is no commander. */
     @ColumnInfo(name = "commander_names")
     val commanderNames: String?,
+    /** The color identity letters of the playing deck's cards, repeated, or `null`. */
+    @ColumnInfo(name = "identity_letters")
+    val identityLetters: String?,
+    /** Whether any of those cards has more than a name. */
+    @ColumnInfo(name = "has_card_data")
+    val hasCardData: Boolean,
 )
 
 /** One printing of a face card of a deck. */

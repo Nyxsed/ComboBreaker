@@ -14,8 +14,9 @@ import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
-import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
-import ru.nyxsed.combobreaker.core.model.AppSettings
+import ru.nyxsed.combobreaker.core.domain.repository.AppThemeRepository
+import ru.nyxsed.combobreaker.core.model.AppTheme
+import ru.nyxsed.combobreaker.core.model.AppThemeSettings
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -134,17 +135,17 @@ class FakeMatchupRepository : MatchupRepository {
     }
 }
 
-class FakeSettingsRepository : SettingsRepository {
-    private val state = MutableStateFlow(AppSettings())
+class FakeAppThemeRepository : AppThemeRepository {
+    private val state = MutableStateFlow(AppThemeSettings())
     var writeFailure: AppError? = null
 
-    override val settings: Flow<AppSettings> = state
+    override val settings: Flow<AppThemeSettings> = state
+
+    override suspend fun setTheme(theme: AppTheme): AppResult<Unit> =
+        write { state.update { it.copy(theme = theme) } }
 
     override suspend fun setThemeMode(mode: ThemeMode): AppResult<Unit> =
         write { state.update { it.copy(themeMode = mode) } }
-
-    override suspend fun setUseDynamicColor(enabled: Boolean): AppResult<Unit> =
-        write { state.update { it.copy(useDynamicColor = enabled) } }
 
     private fun write(block: () -> Unit): AppResult<Unit> {
         writeFailure?.let { return AppResult.Failure(it) }

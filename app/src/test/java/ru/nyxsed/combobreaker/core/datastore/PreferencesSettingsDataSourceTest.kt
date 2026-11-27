@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.core.datastore
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,7 +17,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import ru.nyxsed.combobreaker.core.model.AppSettings
+import ru.nyxsed.combobreaker.core.model.AppTheme
+import ru.nyxsed.combobreaker.core.model.AppThemeSettings
 import ru.nyxsed.combobreaker.core.model.ThemeMode
 import java.io.File
 
@@ -44,7 +46,7 @@ class PreferencesSettingsDataSourceTest {
     fun `defaults are returned when nothing is stored`() = testScope.runTest {
         val dataSource = PreferencesSettingsDataSource(createDataStore())
 
-        assertEquals(AppSettings(), dataSource.settings.first())
+        assertEquals(AppThemeSettings(), dataSource.settings.first())
     }
 
     @Test
@@ -52,16 +54,44 @@ class PreferencesSettingsDataSourceTest {
         val dataSource = PreferencesSettingsDataSource(createDataStore())
 
         dataSource.setThemeMode(ThemeMode.LIGHT)
-        dataSource.setUseDynamicColor(false)
+        dataSource.setTheme(AppTheme.STARDUST)
 
-        assertEquals(AppSettings(themeMode = ThemeMode.LIGHT, useDynamicColor = false), dataSource.settings.first())
+        assertEquals(AppThemeSettings(AppTheme.STARDUST, ThemeMode.LIGHT), dataSource.settings.first())
+    }
+
+    @Test
+    fun `every theme is restored by a new instance`() = testScope.runTest {
+        val dataStore = createDataStore()
+        AppTheme.entries.forEach { theme ->
+            PreferencesSettingsDataSource(dataStore).setTheme(theme)
+
+            // As after a restart: nothing is kept in memory by the data source.
+            assertEquals(theme, PreferencesSettingsDataSource(dataStore).settings.first().theme)
+        }
+    }
+
+    @Test
+    fun `settings of the previous version are read, the wallpaper option is ignored`() = testScope.runTest {
+        val dataStore = createDataStore()
+        dataStore.edit {
+            it[stringPreferencesKey("theme_mode")] = "DARK"
+            it[booleanPreferencesKey("use_dynamic_color")] = true
+        }
+
+        assertEquals(
+            AppThemeSettings(AppTheme.MOXFIELD, ThemeMode.DARK),
+            PreferencesSettingsDataSource(dataStore).settings.first(),
+        )
     }
 
     @Test
     fun `unknown stored theme falls back to default`() = testScope.runTest {
         val dataStore = createDataStore()
-        dataStore.edit { it[stringPreferencesKey("theme_mode")] = "NEON" }
+        dataStore.edit {
+            it[stringPreferencesKey("theme_mode")] = "NEON"
+            it[stringPreferencesKey("app_theme")] = "VAPORWAVE"
+        }
 
-        assertEquals(ThemeMode.SYSTEM, PreferencesSettingsDataSource(dataStore).settings.first().themeMode)
+        assertEquals(AppThemeSettings(), PreferencesSettingsDataSource(dataStore).settings.first())
     }
 }

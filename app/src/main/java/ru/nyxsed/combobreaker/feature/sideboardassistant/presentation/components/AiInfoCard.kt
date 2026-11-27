@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.InfoCard
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
@@ -35,7 +35,7 @@ object AiInfoTestTags {
 @Composable
 fun AiInfoCard(info: MatchupAiInfo, isOutdated: Boolean, modifier: Modifier = Modifier) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
-    OutlinedCard(
+    InfoCard(
         modifier
             .fillMaxWidth()
             .testTag(AiInfoTestTags.CARD),
@@ -46,7 +46,7 @@ fun AiInfoCard(info: MatchupAiInfo, isOutdated: Boolean, modifier: Modifier = Mo
                 Notice(stringResource(R.string.ai_info_outdated), Modifier.testTag(AiInfoTestTags.OUTDATED))
             }
             GenerationLine(info.generation)
-            TextButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.testTag(AiInfoTestTags.TOGGLE)) {
+            TertiaryButton(onClick = { isExpanded = !isExpanded }, modifier = Modifier.testTag(AiInfoTestTags.TOGGLE)) {
                 Text(stringResource(if (isExpanded) R.string.ai_info_hide else R.string.ai_info_show))
             }
             if (isExpanded) {

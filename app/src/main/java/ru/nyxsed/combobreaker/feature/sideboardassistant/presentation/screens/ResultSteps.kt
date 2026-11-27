@@ -10,13 +10,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,8 +21,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
+import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDateTime
 import ru.nyxsed.combobreaker.core.ui.labelRes
@@ -88,7 +88,7 @@ internal fun BatchStep(
         }
         item(key = "controls") { generationControls() }
         items(plans, key = { it.item.id }) { plan ->
-            ElevatedCard(
+            ContentCard(
                 onClick = { onOpen(plan.item.id) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -297,14 +297,14 @@ internal fun GenerationLine(generation: GenerationInfo, modifier: Modifier = Mod
 private fun PreviewButtons(plan: PlanView, isSaving: Boolean, actions: PreviewActions) {
     Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
         if (plan.status == PlanStatus.SAVED) {
-            Button(
+            PrimaryButton(
                 onClick = actions.onEdit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(AssistantTestTags.EDIT),
             ) { Text(stringResource(R.string.ai_open_in_editor)) }
         } else {
-            Button(
+            PrimaryButton(
                 onClick = actions.onSave,
                 enabled = plan.status == PlanStatus.READY && !isSaving,
                 modifier = Modifier
@@ -314,16 +314,16 @@ private fun PreviewButtons(plan: PlanView, isSaving: Boolean, actions: PreviewAc
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             if (plan.status != PlanStatus.SAVED) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = actions.onEdit,
                     enabled = plan.status == PlanStatus.READY,
                     modifier = Modifier.testTag(AssistantTestTags.EDIT),
                 ) { Text(stringResource(R.string.action_edit)) }
             }
-            TextButton(onClick = actions.onRegenerate, modifier = Modifier.testTag(AssistantTestTags.REGENERATE)) {
+            TertiaryButton(onClick = actions.onRegenerate, modifier = Modifier.testTag(AssistantTestTags.REGENERATE)) {
                 Text(stringResource(R.string.ai_regenerate))
             }
-            TextButton(onClick = actions.onDiscard, modifier = Modifier.testTag(AssistantTestTags.DISCARD)) {
+            TertiaryButton(onClick = actions.onDiscard, modifier = Modifier.testTag(AssistantTestTags.DISCARD)) {
                 Text(stringResource(R.string.ai_discard))
             }
         }

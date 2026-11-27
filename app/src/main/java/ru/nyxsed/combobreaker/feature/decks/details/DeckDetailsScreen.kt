@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.decks.details
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,30 +16,23 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,10 +41,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
+import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTab
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTabRow
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardFinish
@@ -58,18 +60,14 @@ import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
-import ru.nyxsed.combobreaker.core.model.DeckFaceCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
-import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
-import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.combos.list.CombosPanel
-import ru.nyxsed.combobreaker.feature.decks.library.ActiveBadge
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
 import ru.nyxsed.combobreaker.feature.matchups.list.matchupList
 import java.time.Instant
@@ -78,6 +76,8 @@ object DeckDetailsTestTags {
     const val MAKE_ACTIVE = "deck_details_make_active"
     const val MENU = "deck_details_menu"
     const val CARD_LIST = "deck_details_cards"
+    const val HERO = "deck_details_hero"
+    const val STATS = "deck_details_stats"
     const val GENERATE_PLANS = "deck_details_generate_plans"
     const val EDIT_NOTES = "deck_details_edit_notes"
     const val NOTES_FIELD = "deck_details_notes_field"
@@ -174,11 +174,26 @@ fun DeckDetailsContent(
         }
     }
     val details = (state.content as? UiState.Success)?.data
+    // Separate list states: each tab keeps its own scroll position.
+    val cardsListState = rememberLazyListState()
+    val matchupsListState = rememberLazyListState()
+    // While the large title of the deck is on screen, the bar does not repeat it.
+    val isDeckTitleVisible by remember {
+        derivedStateOf { cardsListState.firstVisibleItemIndex == 0 }
+    }
+    val barTitle = details?.deck?.name
+        ?.takeUnless { state.tab == DeckDetailsTab.CARDS && isDeckTitleVisible }
+        ?: stringResource(R.string.deck_details_title)
     ScreenScaffold(
-        title = details?.deck?.name ?: stringResource(R.string.deck_details_title),
+        title = barTitle,
         onNavigateBack = actions.onNavigateBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = { if (details != null) TopBarActions(details.deck, actions) },
+        bottomBar = {
+            if (details != null && state.tab == DeckDetailsTab.CARDS && details.boards.isNotEmpty()) {
+                DeckStatsBar(remember(details.boards) { details.stats() })
+            }
+        },
     ) { padding ->
         val contentModifier = Modifier
             .fillMaxSize()
@@ -186,9 +201,6 @@ fun DeckDetailsContent(
         UiStateContent(state = state.content, modifier = contentModifier, onRetry = actions.onRetry) { content ->
             Column(modifier = contentModifier) {
                 DeckTabs(state.tab, content.matchups.size, actions.onTabSelected)
-                // Separate list states: each tab keeps its own scroll position.
-                val cardsListState = rememberLazyListState()
-                val matchupsListState = rememberLazyListState()
                 when (state.tab) {
                     DeckDetailsTab.CARDS -> LazyColumn(
                         Modifier
@@ -196,7 +208,7 @@ fun DeckDetailsContent(
                             .testTag(DeckDetailsTestTags.CARD_LIST),
                         state = cardsListState,
                     ) {
-                        deckHeader(content.deck, content.faceCards)
+                        deckHeader(content)
                         if (content.deck.isActive) generatePlansButton(actions.onGeneratePlans)
                         notesSection(content.deck, actions)
                         cardSections(content.boards, actions)
@@ -222,7 +234,7 @@ fun DeckDetailsContent(
             onDismissRequest = actions.onNotesDismiss,
             title = { Text(stringResource(R.string.deck_details_notes)) },
             text = {
-                OutlinedTextField(
+                ThemedTextField(
                     value = draft.text,
                     onValueChange = actions.onNotesDraftChange,
                     minLines = 4,
@@ -231,8 +243,8 @@ fun DeckDetailsContent(
                         .testTag(DeckDetailsTestTags.NOTES_FIELD),
                 )
             },
-            confirmButton = { TextButton(onClick = actions.onNotesSave) { Text(stringResource(R.string.action_save)) } },
-            dismissButton = { TextButton(onClick = actions.onNotesDismiss) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { TertiaryButton(onClick = actions.onNotesSave) { Text(stringResource(R.string.action_save)) } },
+            dismissButton = { TertiaryButton(onClick = actions.onNotesDismiss) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 
@@ -242,10 +254,10 @@ fun DeckDetailsContent(
             title = { Text(stringResource(R.string.matchup_delete_title)) },
             text = { Text(stringResource(R.string.matchup_delete_message, matchup.plan.matchup.opponentName)) },
             confirmButton = {
-                TextButton(onClick = actions.onDeleteMatchupConfirm) { Text(stringResource(R.string.action_delete)) }
+                DestructiveButton(onClick = actions.onDeleteMatchupConfirm) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = actions.onDeleteMatchupDismiss) { Text(stringResource(R.string.action_cancel)) }
+                TertiaryButton(onClick = actions.onDeleteMatchupDismiss) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -255,28 +267,23 @@ fun DeckDetailsContent(
             onDismissRequest = actions.onDeleteDismiss,
             title = { Text(stringResource(R.string.deck_delete_title)) },
             text = { Text(stringResource(R.string.deck_delete_message, details.deck.name)) },
-            confirmButton = { TextButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { DestructiveButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { TertiaryButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DeckTabs(selected: DeckDetailsTab, matchupCount: Int, onSelected: (DeckDetailsTab) -> Unit) {
-    PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+    ThemedTabRow(selectedIndex = selected.ordinal) {
         DeckDetailsTab.entries.forEach { tab ->
-            Tab(
+            ThemedTab(
                 selected = tab == selected,
                 onClick = { onSelected(tab) },
-                text = {
-                    Text(
-                        when (tab) {
-                            DeckDetailsTab.CARDS -> stringResource(R.string.deck_details_tab_cards)
-                            DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups, matchupCount)
-                            DeckDetailsTab.COMBOS -> stringResource(R.string.deck_details_tab_combos)
-                        },
-                    )
+                text = when (tab) {
+                    DeckDetailsTab.CARDS -> stringResource(R.string.deck_details_tab_cards)
+                    DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups, matchupCount)
+                    DeckDetailsTab.COMBOS -> stringResource(R.string.deck_details_tab_combos)
                 },
                 modifier = Modifier.testTag(DeckDetailsTestTags.tab(tab)),
             )
@@ -286,7 +293,7 @@ private fun DeckTabs(selected: DeckDetailsTab, matchupCount: Int, onSelected: (D
 
 @Composable
 private fun TopBarActions(deck: Deck, actions: DeckDetailsActions) {
-    IconButton(
+    ThemedIconButton(
         onClick = actions.onSetActive,
         enabled = !deck.isActive,
         modifier = Modifier.testTag(DeckDetailsTestTags.MAKE_ACTIVE),
@@ -304,7 +311,7 @@ private fun TopBarActions(deck: Deck, actions: DeckDetailsActions) {
     }
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(DeckDetailsTestTags.MENU)) {
+        ThemedIconButton(onClick = { expanded = true }, modifier = Modifier.testTag(DeckDetailsTestTags.MENU)) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -320,36 +327,15 @@ private fun TopBarActions(deck: Deck, actions: DeckDetailsActions) {
     }
 }
 
-private fun LazyListScope.deckHeader(deck: Deck, faceCards: List<DeckFaceCard>) {
+private fun LazyListScope.deckHeader(details: DeckDetails) {
     item(key = "header") {
-        val uriHandler = LocalUriHandler.current
-        ListItem(
-            leadingContent = { DeckFaceImage(faceCards, deck.name, width = 56.dp) },
-            headlineContent = {
-                Text(
-                    stringResource(
-                        R.string.deck_details_format_and_source,
-                        stringResource(deck.format.labelRes()),
-                        stringResource(deck.source.type.labelRes()),
-                    ),
-                )
-            },
-            supportingContent = {
-                val updated = stringResource(R.string.deck_details_updated, deck.updatedAt.formatAsLocalDate())
-                val author = deck.source.author?.let { stringResource(R.string.deck_details_author, it) }
-                Text(listOfNotNull(author, updated).joinToString("\n"))
-            },
-            trailingContent = if (deck.isActive) {
-                { ActiveBadge() }
-            } else {
-                null
-            },
+        val deck = details.deck
+        DeckHero(
+            deck = deck,
+            faceCards = details.faceCards,
+            colorIdentity = remember(details.boards) { details.colorIdentity() },
+            stats = remember(details.boards) { details.stats() },
         )
-        deck.source.externalUrl?.let { url ->
-            TextButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.padding(horizontal = Spacing.s)) {
-                Text(stringResource(R.string.deck_details_open_source))
-            }
-        }
         deck.description?.let {
             ManaText(
                 it,
@@ -363,7 +349,7 @@ private fun LazyListScope.deckHeader(deck: Deck, faceCards: List<DeckFaceCard>) 
 /** Entry point of the AI Sideboard Assistant. */
 private fun LazyListScope.generatePlansButton(onClick: () -> Unit) {
     item(key = "generate_plans") {
-        Button(
+        PrimaryButton(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
@@ -379,7 +365,7 @@ private fun LazyListScope.notesSection(deck: Deck, actions: DeckDetailsActions) 
             headlineContent = { Text(stringResource(R.string.deck_details_notes)) },
             supportingContent = { ManaText(deck.notes ?: stringResource(R.string.deck_details_no_notes)) },
             trailingContent = {
-                IconButton(onClick = actions.onEditNotes, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT_NOTES)) {
+                ThemedIconButton(onClick = actions.onEditNotes, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT_NOTES)) {
                     Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.deck_details_edit_notes))
                 }
             },
@@ -416,10 +402,12 @@ private fun LazyListScope.cardSections(boards: List<BoardSection>, actions: Deck
                         stringResource(group.category.labelRes()),
                         group.totalQuantity,
                     ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.tokens.typography.technicalLabel,
+                    color = MaterialTheme.tokens.colors.textSecondary,
                     modifier = Modifier
-                        .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.tokens.colors.surfaceVariant)
+                        .padding(horizontal = Spacing.m, vertical = 6.dp)
                         .testTag(DeckDetailsTestTags.type(section.board, group.category)),
                 )
             }
@@ -432,6 +420,7 @@ private fun LazyListScope.cardSections(boards: List<BoardSection>, actions: Deck
                         deckCard.quantity,
                         deckCard.card.name,
                     ),
+                    manaCost = deckCard.card.manaCost,
                     modifier = Modifier
                         .clickable { actions.onCardClick(deckCard.card.id) }
                         .testTag(DeckDetailsTestTags.card(section.board, deckCard.card.id)),

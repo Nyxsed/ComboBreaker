@@ -22,7 +22,19 @@ interface DeckDao {
                 FROM deck_cards AS cdc
                 INNER JOIN cards AS c ON c.id = cdc.card_id
                 WHERE cdc.deck_id = d.id AND cdc.board = 'COMMANDER'
-            ) AS commander_names
+            ) AS commander_names,
+            (
+                SELECT GROUP_CONCAT(c.color_identity, '')
+                FROM deck_cards AS idc
+                INNER JOIN cards AS c ON c.id = idc.card_id
+                WHERE idc.deck_id = d.id AND idc.board IN ('MAIN', 'COMMANDER')
+            ) AS identity_letters,
+            EXISTS (
+                SELECT 1
+                FROM deck_cards AS kdc
+                INNER JOIN cards AS c ON c.id = kdc.card_id
+                WHERE kdc.deck_id = d.id AND kdc.board IN ('MAIN', 'COMMANDER') AND c.type_line IS NOT NULL
+            ) AS has_card_data
         FROM decks AS d
         LEFT JOIN deck_cards AS dc ON dc.deck_id = d.id
         GROUP BY d.id

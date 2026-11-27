@@ -113,7 +113,6 @@
     <string name="deck_library_clear_search">Clear search</string>
     <string name="deck_library_all_formats">All formats</string>
     <string name="deck_library_no_matches">No decks match the search and filter.</string>
-    <string name="deck_library_counts">%1$s · %2$s · sideboard %3$d</string>
     <string name="deck_library_commanders">Commander: %1$s</string>
     <string name="deck_library_source_and_date">%1$s · updated %2$s</string>
     <string name="deck_active">Active</string>
@@ -152,7 +151,6 @@
     <!-- feature/decks: details -->
     <string name="deck_details_title">Deck</string>
     <string name="deck_details_format_and_source" translatable="false">%1$s · %2$s</string>
-    <string name="deck_details_updated">Updated %1$s</string>
     <string name="deck_details_author">Author: %1$s</string>
     <string name="deck_details_open_source">Open in source</string>
     <string name="deck_details_section_with_count" translatable="false">%1$s · %2$d</string>
@@ -335,8 +333,6 @@
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="settings_dynamic_color">Wallpaper colors</string>
-    <string name="settings_dynamic_color_description">Material You: interface colors follow your wallpaper</string>
     <string name="settings_section_about">About</string>
     <string name="settings_local_data">All data is stored only on this device. No sign-up or cloud account is needed.</string>
     <string name="settings_version">Version %1$s</string>
@@ -585,4 +581,36 @@
     <string name="ai_fresh_searched">The service reports a web search. Check the dates of the sources: pages may be older than the answer.</string>
     <string name="ai_fresh_asked">Web research was asked of an external AI; the app cannot check that it searched or that the sources are real.</string>
     <string name="ai_fresh_unverified">No web search is confirmed: the advice may not match the current metagame.</string>
+    <string name="color_identity_description">Color identity: %1$s</string>
+    <string name="color_white">white</string>
+    <string name="color_blue">blue</string>
+    <string name="color_black">black</string>
+    <string name="color_red">red</string>
+    <string name="color_green">green</string>
+    <string name="color_colorless">colorless</string>
+    <string name="notice_error">Error</string>
+    <string name="notice_info">Note</string>
+    <string name="deck_tile_counts">%1$s · sideboard %2$d</string>
+    <string name="deck_stat_deck">Deck</string>
+    <string name="deck_stat_sideboard">Sideboard</string>
+    <string name="deck_stat_lands">Lands</string>
+    <string name="deck_stat_creatures">Creatures</string>
+    <string name="deck_stat_mana_value">Avg. MV</string>
+    <string name="settings_theme_entry">Theme</string>
+    <string name="settings_current_theme">%1$s, light or dark</string>
+    <string name="theme_system_short">System</string>
+    <string name="appearance_mode">Light or dark</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_preview">Preview: %1$s</string>
+    <string name="appearance_apply">Apply theme</string>
+    <string name="appearance_applied">Applied</string>
+    <string name="appearance_unavailable">Unavailable</string>
+    <string name="appearance_sample_error">This is how an error looks.</string>
+    <string name="appearance_sample_advice">Sample advice: keep {G} open early and hold your answer for their key spell.</string>
+    <string name="app_theme_moxfield" translatable="false">Moxfield Amethyst</string>
+    <string name="app_theme_stardust" translatable="false">Stardust</string>
+    <string name="app_theme_cyberpunk" translatable="false">Night City Cyberpunk</string>
+    <string name="app_theme_moxfield_description">Calm and practical, with amethyst accents.</string>
+    <string name="app_theme_stardust_description">Expressive: violet, gold and magenta, slanted shapes, serif headings.</string>
+    <string name="app_theme_cyberpunk_description">Futuristic: cut corners, neon cyan and yellow, restrained glow.</string>
 </resources>

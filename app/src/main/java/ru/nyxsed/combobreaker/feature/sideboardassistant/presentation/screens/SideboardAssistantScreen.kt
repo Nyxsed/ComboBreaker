@@ -11,7 +11,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
@@ -287,7 +287,7 @@ private fun AssistantStepContent(
             itemAction = { plan ->
                 plan.failure?.let { Notice(generationFailureText(it), isError = true) }
                 if (isApi && plan.status == PlanStatus.FAILED) {
-                    TextButton(
+                    TertiaryButton(
                         onClick = { viewModel.onGeneratePlanRequest(plan.item.id) },
                         enabled = state.apiTarget.isReady,
                         modifier = Modifier.testTag(AssistantTestTags.retry(plan.item.parameters.opponentName)),
@@ -333,11 +333,11 @@ private fun QuestionDialog(question: AssistantQuestion, onConfirm: () -> Unit, o
         title = { Text(stringResource(title)) },
         text = { Text(stringResource(message)) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag(AssistantTestTags.QUESTION_CONFIRM)) {
+            TertiaryButton(onClick = onConfirm, modifier = Modifier.testTag(AssistantTestTags.QUESTION_CONFIRM)) {
                 Text(stringResource(confirm))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -352,7 +352,7 @@ private fun DuplicateDialog(state: AssistantUiState, viewModel: SideboardAssista
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.ai_duplicate_message, duplicate.existing.first().matchup.opponentName))
                 duplicate.existing.forEach { plan ->
-                    TextButton(
+                    TertiaryButton(
                         onClick = { viewModel.onDuplicateUpdate(plan.matchup.id) },
                         modifier = Modifier
                             .padding(top = Spacing.xs)
@@ -371,13 +371,13 @@ private fun DuplicateDialog(state: AssistantUiState, viewModel: SideboardAssista
             }
         },
         confirmButton = {
-            TextButton(
+            TertiaryButton(
                 onClick = viewModel::onDuplicateCreateAnother,
                 modifier = Modifier.testTag(AssistantTestTags.DUPLICATE_CREATE),
             ) { Text(stringResource(R.string.ai_duplicate_create)) }
         },
         dismissButton = {
-            TextButton(onClick = viewModel::onDuplicateCancel) { Text(stringResource(R.string.action_cancel)) }
+            TertiaryButton(onClick = viewModel::onDuplicateCancel) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

@@ -15,14 +15,21 @@ data object SettingsGraph
 data object SettingsRoute
 
 @Serializable
+data object AppearanceRoute
+
+@Serializable
 data object AiSettingsRoute
 
 fun NavGraphBuilder.settingsGraph(navController: NavController) {
     navigation<SettingsGraph>(startDestination = SettingsRoute) {
         composable<SettingsRoute> {
             SettingsScreen(
+                onOpenAppearance = { navController.navigate(AppearanceRoute) { launchSingleTop = true } },
                 onOpenAiSettings = { navController.navigate(AiSettingsRoute) { launchSingleTop = true } },
             )
+        }
+        composable<AppearanceRoute> {
+            AppearanceScreen(onNavigateBack = { navController.popBackStack() })
         }
         composable<AiSettingsRoute> {
             AiSettingsScreen(onNavigateBack = { navController.popBackStack() })

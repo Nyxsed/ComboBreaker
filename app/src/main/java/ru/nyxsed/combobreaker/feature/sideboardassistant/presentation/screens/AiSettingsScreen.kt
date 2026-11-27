@@ -15,18 +15,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,8 +38,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedRadioButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSwitch
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderSettings
@@ -151,7 +152,7 @@ private fun SettingsList(
                         headlineContent = {
                             Text(provider?.displayName() ?: stringResource(R.string.ai_settings_manual_only))
                         },
-                        leadingContent = { RadioButton(selected = settings.provider == provider, onClick = null) },
+                        leadingContent = { ThemedRadioButton(selected = settings.provider == provider, onClick = null) },
                         modifier = Modifier
                             .selectable(
                                 selected = settings.provider == provider,
@@ -189,7 +190,7 @@ private fun KeySection(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag(AiSettingsTestTags.KEY_STATUS),
         )
-        OutlinedTextField(
+        ThemedTextField(
             value = key,
             onValueChange = { key = it },
             label = {
@@ -208,7 +209,7 @@ private fun KeySection(
                 .testTag(AiSettingsTestTags.KEY_FIELD),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Button(
+            PrimaryButton(
                 onClick = {
                     viewModel.onKeySave(key)
                     key = ""
@@ -217,7 +218,7 @@ private fun KeySection(
                 modifier = Modifier.testTag(AiSettingsTestTags.KEY_SAVE),
             ) { Text(stringResource(if (data.hasKey) R.string.ai_settings_key_replace else R.string.action_save)) }
             if (data.hasKey) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { isDeleting = true },
                     modifier = Modifier.testTag(AiSettingsTestTags.KEY_DELETE),
                 ) { Text(stringResource(R.string.action_delete)) }
@@ -225,7 +226,7 @@ private fun KeySection(
         }
         Text(stringResource(R.string.ai_settings_key_security), style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = viewModel::onCheckConnection,
                 enabled = data.hasKey && state.connection != ConnectionCheck.Checking,
                 modifier = Modifier.testTag(AiSettingsTestTags.CHECK),
@@ -253,7 +254,7 @@ private fun KeySection(
             title = { Text(stringResource(R.string.ai_settings_key_delete_title)) },
             text = { Text(stringResource(R.string.ai_settings_key_delete_message, provider.displayName())) },
             confirmButton = {
-                TextButton(
+                DestructiveButton(
                     onClick = {
                         isDeleting = false
                         viewModel.onKeyDelete()
@@ -261,7 +262,7 @@ private fun KeySection(
                 ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { isDeleting = false }) { Text(stringResource(R.string.action_cancel)) }
+                TertiaryButton(onClick = { isDeleting = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -287,7 +288,7 @@ private fun CurrentModel(
             modelPrice(model)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = viewModel::onRefreshModels,
                 enabled = hasKey && !state.modelList.isLoading,
                 modifier = Modifier.testTag(AiSettingsTestTags.REFRESH),
@@ -312,7 +313,7 @@ private fun LazyListScope.models(
         words.all { model.id.contains(it, ignoreCase = true) || model.name.contains(it, ignoreCase = true) }
     }
     item(key = "filter") {
-        OutlinedTextField(
+        ThemedTextField(
             value = filter,
             onValueChange = onFilterChange,
             label = { Text(stringResource(R.string.ai_settings_model_filter, matching.size, all.size)) },
@@ -334,7 +335,7 @@ private fun LazyListScope.models(
                     modelPrice(model)?.let { Text(it) }
                 }
             },
-            leadingContent = { RadioButton(selected = selected, onClick = null) },
+            leadingContent = { ThemedRadioButton(selected = selected, onClick = null) },
             modifier = Modifier
                 .selectable(selected = selected, role = Role.RadioButton, onClick = { viewModel.onModelChosen(model) })
                 .testTag(AiSettingsTestTags.model(model.id)),
@@ -359,7 +360,7 @@ private fun ManualModel(onModelIdEntered: (String) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        OutlinedTextField(
+        ThemedTextField(
             value = id,
             onValueChange = { id = it },
             label = { Text(stringResource(R.string.ai_settings_model_id)) },
@@ -369,7 +370,7 @@ private fun ManualModel(onModelIdEntered: (String) -> Unit) {
                 .weight(1f)
                 .testTag(AiSettingsTestTags.MODEL_ID),
         )
-        TextButton(
+        TertiaryButton(
             onClick = {
                 onModelIdEntered(id)
                 id = ""
@@ -443,7 +444,7 @@ private fun NumberField(
     onValue: (String) -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    OutlinedTextField(
+    ThemedTextField(
         value = text,
         onValueChange = {
             text = it
@@ -468,7 +469,7 @@ private fun SwitchRow(
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        trailingContent = { ThemedSwitch(checked = checked, onCheckedChange = null) },
         modifier = Modifier
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .testTag(tag),

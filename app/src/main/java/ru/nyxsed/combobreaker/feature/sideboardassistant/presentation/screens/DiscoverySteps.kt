@@ -15,17 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +29,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedCheckbox
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedFilterChip
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDateTime
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
@@ -102,7 +102,7 @@ internal fun CandidatesStep(session: AssistantSession, actions: CandidateActions
                 )
             }
             item(key = "add") {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { isAdding = true },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -121,7 +121,7 @@ internal fun CandidatesStep(session: AssistantSession, actions: CandidateActions
                 }
             }
         }
-        Button(
+        PrimaryButton(
             onClick = actions.onConfirm,
             enabled = selected > 0,
             modifier = Modifier
@@ -186,7 +186,7 @@ private fun PriorityFilter(selected: CandidatePriority?, onFilterChange: (Candid
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         (listOf<CandidatePriority?>(null) + CandidatePriority.entries).forEach { priority ->
-            FilterChip(
+            ThemedFilterChip(
                 selected = priority == selected,
                 onClick = { onFilterChange(priority) },
                 label = { Text(stringResource(priority?.labelRes() ?: R.string.ai_filter_all)) },
@@ -200,12 +200,12 @@ private fun PriorityFilter(selected: CandidatePriority?, onFilterChange: (Candid
 @Composable
 private fun SelectionButtons(shown: List<CandidateChoice>, onToggle: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        TextButton(
+        TertiaryButton(
             onClick = { shown.filterNot { it.isSelected }.forEach { onToggle(it.id) } },
             enabled = shown.any { !it.isSelected },
             modifier = Modifier.testTag(AssistantTestTags.SELECT_SHOWN),
         ) { Text(stringResource(R.string.ai_select_shown)) }
-        TextButton(
+        TertiaryButton(
             onClick = { shown.filter { it.isSelected }.forEach { onToggle(it.id) } },
             enabled = shown.any { it.isSelected },
         ) { Text(stringResource(R.string.ai_clear_shown)) }
@@ -220,7 +220,7 @@ private fun CandidateCard(
     onRemove: () -> Unit,
 ) {
     val candidate = choice.candidate
-    ElevatedCard(Modifier.fillMaxWidth()) {
+    ContentCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -231,13 +231,13 @@ private fun CandidateCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                 ) {
-                    Checkbox(checked = choice.isSelected, onCheckedChange = null)
+                    ThemedCheckbox(checked = choice.isSelected, onCheckedChange = null)
                     Text(candidate.name, style = MaterialTheme.typography.titleMedium)
                 }
-                IconButton(onClick = onRename) {
+                ThemedIconButton(onClick = onRename) {
                     Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.ai_rename_candidate))
                 }
-                IconButton(onClick = onRemove) {
+                ThemedIconButton(onClick = onRemove) {
                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
                 }
             }
@@ -283,7 +283,7 @@ private fun NameDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                OutlinedTextField(
+                ThemedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.ai_opponent)) },
@@ -291,7 +291,7 @@ private fun NameDialog(
                     modifier = Modifier.testTag(AssistantTestTags.DIALOG_NAME),
                 )
                 if (withDescription) {
-                    OutlinedTextField(
+                    ThemedTextField(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text(stringResource(R.string.ai_candidate_description)) },
@@ -300,12 +300,12 @@ private fun NameDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            TertiaryButton(
                 onClick = { onConfirm(name, description) },
                 enabled = name.isNotBlank(),
                 modifier = Modifier.testTag(AssistantTestTags.DIALOG_CONFIRM),
             ) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.core.data.mapper
 
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.domain.deck.DeckColorIdentity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardRow
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckFaceRow
@@ -61,6 +62,7 @@ fun DeckSummaryRow.toModel(faceRows: List<DeckFaceRow> = emptyList()): DeckSumma
     deckCardCount = deckCardCount,
     sideboardCardCount = sideboardCount,
     commanderNames = commanderNames?.split('\n')?.filter { it.isNotBlank() }?.sorted().orEmpty(),
+    colorIdentity = DeckColorIdentity.of(identityLetters.orEmpty().toColorSet(), hasCardData),
 )
 
 /** The printing of the most prominent section the face card is in (commander before main deck). */

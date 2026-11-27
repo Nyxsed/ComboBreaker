@@ -28,15 +28,19 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class DataStoreModule {
+object DataStoreModule {
+
+    @Provides
+    @Singleton
+    fun provideSettingsDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        context.settingsDataStore
+}
+
+/** Separate from the DataStore so that tests never change the user's appearance. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SettingsDataSourceModule {
 
     @Binds
     abstract fun bindSettingsDataSource(impl: PreferencesSettingsDataSource): SettingsDataSource
-
-    companion object {
-        @Provides
-        @Singleton
-        fun provideSettingsDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-            context.settingsDataStore
-    }
 }

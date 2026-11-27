@@ -59,7 +59,7 @@ class AppLaunchTest {
     fun settingsScreenShowsStoredSettings() {
         tab(R.string.nav_settings).performClick()
         composeRule.onNodeWithText(string(R.string.settings_section_appearance)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.theme_system)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_theme_entry)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_local_data)).assertIsDisplayed()
     }
 }

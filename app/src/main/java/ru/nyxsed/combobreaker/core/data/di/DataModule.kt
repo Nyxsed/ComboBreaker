@@ -5,7 +5,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
-import ru.nyxsed.combobreaker.core.data.repository.DefaultSettingsRepository
+import ru.nyxsed.combobreaker.core.data.repository.DefaultAppThemeRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineComboRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
@@ -13,7 +13,7 @@ import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
-import ru.nyxsed.combobreaker.core.domain.repository.SettingsRepository
+import ru.nyxsed.combobreaker.core.domain.repository.AppThemeRepository
 import javax.inject.Singleton
 
 /** Binds domain repository interfaces to their data-layer implementations. */
@@ -38,5 +38,5 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindSettingsRepository(impl: DefaultSettingsRepository): SettingsRepository
+    abstract fun bindAppThemeRepository(impl: DefaultAppThemeRepository): AppThemeRepository
 }

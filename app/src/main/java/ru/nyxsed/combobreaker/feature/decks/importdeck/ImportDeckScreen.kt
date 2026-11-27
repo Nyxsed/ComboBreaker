@@ -14,18 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,8 +32,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ErrorState
+import ru.nyxsed.combobreaker.core.designsystem.component.InfoCard
 import ru.nyxsed.combobreaker.core.designsystem.component.LoadingState
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
@@ -125,7 +123,7 @@ fun ImportDeckContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onResultAcknowledged(result) }) { Text(stringResource(R.string.import_done_open)) }
+                TertiaryButton(onClick = { onResultAcknowledged(result) }) { Text(stringResource(R.string.import_done_open)) }
             },
         )
     }
@@ -151,26 +149,24 @@ private fun ImportForm(
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         if (!state.isUpdate) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val modes = ImportInputKind.entries
-                modes.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = state.mode == mode,
-                        onClick = { onModeChange(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                        enabled = !state.isImporting,
-                    ) {
-                        Text(stringResource(if (mode == ImportInputKind.LINK) R.string.import_mode_link else R.string.import_mode_text))
-                    }
-                }
-            }
+            ThemedSegmentedControl(
+                options = ImportInputKind.entries,
+                selected = state.mode,
+                label = {
+                    stringResource(
+                        if (it == ImportInputKind.LINK) R.string.import_mode_link else R.string.import_mode_text,
+                    )
+                },
+                onSelected = onModeChange,
+                enabled = !state.isImporting,
+            )
         } else {
-            InfoCard(stringResource(R.string.import_update_info))
+            InfoNote(stringResource(R.string.import_update_info))
         }
 
         when (state.mode) {
             ImportInputKind.LINK -> {
-                OutlinedTextField(
+                ThemedTextField(
                     value = state.link,
                     onValueChange = onLinkChange,
                     label = { Text(stringResource(R.string.import_link_label)) },
@@ -182,10 +178,10 @@ private fun ImportForm(
                         .fillMaxWidth()
                         .testTag(ImportDeckTestTags.LINK),
                 )
-                InfoCard(stringResource(R.string.import_link_info))
+                InfoNote(stringResource(R.string.import_link_info))
             }
             ImportInputKind.TEXT -> {
-                OutlinedTextField(
+                ThemedTextField(
                     value = state.text,
                     onValueChange = onTextChange,
                     label = { Text(stringResource(R.string.import_text_label)) },
@@ -196,13 +192,13 @@ private fun ImportForm(
                         .fillMaxWidth()
                         .testTag(ImportDeckTestTags.TEXT),
                 )
-                InfoCard(stringResource(R.string.import_text_info))
+                InfoNote(stringResource(R.string.import_text_info))
             }
         }
 
         // A link source (Moxfield) provides name and format itself.
         if (state.mode == ImportInputKind.TEXT) {
-            OutlinedTextField(
+            ThemedTextField(
                 value = state.name,
                 onValueChange = onNameChange,
                 label = { Text(stringResource(R.string.import_name_label)) },
@@ -226,7 +222,7 @@ private fun ImportForm(
             )
         }
 
-        Button(
+        PrimaryButton(
             onClick = onSubmit,
             enabled = state.canSubmit,
             modifier = Modifier
@@ -243,8 +239,8 @@ private fun ImportForm(
 }
 
 @Composable
-private fun InfoCard(text: String) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
+private fun InfoNote(text: String) {
+    InfoCard(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(Spacing.m)) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

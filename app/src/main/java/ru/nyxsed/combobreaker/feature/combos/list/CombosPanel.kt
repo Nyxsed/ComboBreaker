@@ -15,18 +15,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,7 +34,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
+import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedFilterChip
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.integration.ComboQuery
@@ -156,20 +156,18 @@ private fun LazyListScope.notices(state: CombosUiState, data: CombosData, action
     }
     if (!data.isCommanderFormat) {
         item(key = "format") {
-            Banner(
+            NoticeBanner(
                 stringResource(R.string.combos_not_commander_format, state.providerName),
-                MaterialTheme.colorScheme.tertiaryContainer,
-                MaterialTheme.colorScheme.onTertiaryContainer,
+                isError = false,
             )
         }
     } else if (data.hasCards && !data.hasCommander) {
         item(key = "no_commander") {
-            Banner(
+            NoticeBanner(
                 stringResource(
                     if (state.onlyComplete) R.string.combos_no_commander_complete else R.string.combos_no_commander,
                 ),
-                MaterialTheme.colorScheme.tertiaryContainer,
-                MaterialTheme.colorScheme.onTertiaryContainer,
+                isError = false,
             )
         }
     }
@@ -183,7 +181,7 @@ private fun LazyListScope.notSearchedYet(state: CombosUiState, data: CombosData,
                 !data.hasCards -> Text(stringResource(R.string.combos_no_cards))
                 else -> {
                     state.search.error?.let { ErrorBanner(it.message()) }
-                    Button(
+                    PrimaryButton(
                         onClick = actions.onRefresh,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -210,10 +208,9 @@ private fun LazyListScope.results(
     item(key = "status") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             if (data.combos.isOutdated) {
-                Banner(
+                NoticeBanner(
                     stringResource(R.string.combos_outdated),
-                    MaterialTheme.colorScheme.errorContainer,
-                    MaterialTheme.colorScheme.onErrorContainer,
+                    isError = true,
                 )
             }
             if (!saved.isComplete) {
@@ -221,10 +218,9 @@ private fun LazyListScope.results(
                     ?.let { stringResource(R.string.combos_partial_of, saved.matches.size, it) }
                     ?: stringResource(R.string.combos_partial, saved.matches.size)
                 val reason = (state.search.incompleteReason as? IncompleteReason.Failed)?.error?.message()
-                Banner(
+                NoticeBanner(
                     listOfNotNull(loaded, reason).joinToString(" "),
-                    MaterialTheme.colorScheme.tertiaryContainer,
-                    MaterialTheme.colorScheme.onTertiaryContainer,
+                    isError = false,
                 )
             }
             // A failed update keeps the cached results on screen.
@@ -236,7 +232,7 @@ private fun LazyListScope.results(
             if (state.search.isSearching) {
                 Searching()
             } else {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = actions.onRefresh,
                     enabled = data.hasCards,
                     modifier = Modifier.testTag(CombosTestTags.SEARCH),
@@ -323,7 +319,7 @@ private fun LazyListScope.completeResults(state: CombosUiState, data: CombosData
 private fun CardSearchField(query: String, onQueryChange: (String) -> Unit) {
     // The field keeps its own text so that typing never waits for the state round trip.
     var text by remember { mutableStateOf(query) }
-    OutlinedTextField(
+    ThemedTextField(
         value = text,
         onValueChange = {
             text = it
@@ -337,7 +333,7 @@ private fun CardSearchField(query: String, onQueryChange: (String) -> Unit) {
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             if (text.isNotEmpty()) {
-                IconButton(
+                ThemedIconButton(
                     onClick = {
                         text = ""
                         onQueryChange("")
@@ -356,7 +352,7 @@ private fun CardSearchField(query: String, onQueryChange: (String) -> Unit) {
 private fun CategoryChips(data: CombosData, selected: ComboCategory, onSelected: (ComboCategory) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         data.categories.forEach { category ->
-            FilterChip(
+            ThemedFilterChip(
                 selected = category == selected,
                 onClick = { onSelected(category) },
                 label = {
@@ -377,7 +373,7 @@ private fun CategoryChips(data: CombosData, selected: ComboCategory, onSelected:
 @Composable
 private fun ComboItem(match: ComboMatch, onClick: () -> Unit) {
     val combo = match.combo
-    ElevatedCard(
+    ContentCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
@@ -424,21 +420,14 @@ private fun Searching() {
 
 @Composable
 private fun ErrorBanner(message: String) {
-    Banner(message, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-}
-
-@Composable
-private fun Banner(text: String, container: Color, content: Color) {
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Spacing.s))
-    }
+    NoticeBanner(message, isError = true)
 }
 
 /** Credit and link to the data source, as its API guidelines ask. */
 @Composable
 fun Attribution(providerName: String, url: String) {
     val uriHandler = LocalUriHandler.current
-    TextButton(onClick = { uriHandler.openUri(url) }) {
+    TertiaryButton(onClick = { uriHandler.openUri(url) }) {
         Text(stringResource(R.string.combos_attribution, providerName))
     }
 }

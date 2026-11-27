@@ -8,18 +8,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
@@ -92,7 +92,7 @@ internal fun ApiExchangeStep(
             )
             ApiTargetLines(target)
             Text(stringResource(R.string.ai_api_waiting), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
+            SecondaryButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
                 Text(stringResource(R.string.ai_api_stop))
             }
         } else {
@@ -104,7 +104,7 @@ internal fun ApiExchangeStep(
                     isError = true,
                 )
             }
-            Button(
+            PrimaryButton(
                 onClick = onGenerate,
                 enabled = target.isReady,
                 modifier = Modifier
@@ -125,13 +125,13 @@ internal fun BatchApiControls(
     isReady: Boolean,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Button(
+        PrimaryButton(
             onClick = onGenerateAll,
             enabled = isReady && waiting > 0,
             modifier = Modifier.testTag(AssistantTestTags.GENERATE_ALL),
         ) { Text(stringResource(R.string.ai_api_send_all, waiting)) }
         if (running > 0) {
-            OutlinedButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
+            SecondaryButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
                 Text(stringResource(R.string.ai_api_stop))
             }
         }
@@ -159,12 +159,12 @@ internal fun SendDialog(request: SendRequest, target: ApiTarget, onConfirm: () -
             }
         },
         confirmButton = {
-            TextButton(
+            TertiaryButton(
                 onClick = onConfirm,
                 enabled = target.isReady,
                 modifier = Modifier.testTag(AssistantTestTags.SEND_CONFIRM),
             ) { Text(stringResource(R.string.ai_send)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

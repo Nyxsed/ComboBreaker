@@ -5,8 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
@@ -51,7 +53,14 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.LIGHT -> false
                     ThemeMode.DARK -> true
                 }
-                ComboBreakerTheme(darkTheme = darkTheme, dynamicColor = current.useDynamicColor) {
+                // The icons of the system bars follow the app's own light or dark choice.
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).run {
+                        isAppearanceLightStatusBars = !darkTheme
+                        isAppearanceLightNavigationBars = !darkTheme
+                    }
+                }
+                ComboBreakerTheme(theme = current.theme, darkTheme = darkTheme) {
                     CompositionLocalProvider(
                         LocalCardImageSource provides cardImageSource,
                         LocalExtraSymbolSource provides extraSymbolSource,

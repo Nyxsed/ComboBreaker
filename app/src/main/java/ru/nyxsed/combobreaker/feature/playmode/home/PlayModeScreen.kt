@@ -37,7 +37,7 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckHeader
+import ru.nyxsed.combobreaker.core.ui.ActiveDeckCard
 import ru.nyxsed.combobreaker.core.ui.BigChoice
 import ru.nyxsed.combobreaker.core.ui.DeckChoiceList
 import ru.nyxsed.combobreaker.core.ui.GoToDecksButton
@@ -144,7 +144,7 @@ fun PlayModeContent(state: PlayModeUiState, actions: PlayModeActions) {
 private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActions, modifier: Modifier) {
     Column(modifier) {
         content.decks.firstOrNull { it.deck.id == content.activeDeck.id }?.let { activeDeck ->
-            ActiveDeckHeader(
+            ActiveDeckCard(
                 deck = activeDeck,
                 onSwitchDeck = actions.onSwitchDeckRequest,
                 switchTestTag = PlayModeTestTags.SWITCH_DECK,

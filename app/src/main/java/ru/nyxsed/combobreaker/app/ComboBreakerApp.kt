@@ -2,11 +2,7 @@ package ru.nyxsed.combobreaker.app
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -20,6 +16,8 @@ import androidx.navigation.compose.rememberNavController
 import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.app.navigation.isOnTopLevel
 import ru.nyxsed.combobreaker.app.navigation.rememberTabNavigator
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedBottomNavigation
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedNavigationItem
 import ru.nyxsed.combobreaker.core.ui.LocalTabReselectGuard
 import ru.nyxsed.combobreaker.core.ui.TabReselectGuard
 import ru.nyxsed.combobreaker.feature.cardfinder.cardFinderGraph
@@ -52,17 +50,17 @@ fun ComboBreakerApp(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            NavigationBar {
-                TopLevelDestination.entries.forEach { destination ->
-                    NavigationBarItem(
+            ThemedBottomNavigation(
+                TopLevelDestination.entries.map { destination ->
+                    ThemedNavigationItem(
+                        label = stringResource(destination.labelRes),
+                        icon = destination.icon,
                         selected = currentDestination.isOnTopLevel(destination),
                         onClick = { tabs.onTabClick(destination) },
                         modifier = Modifier.testTag(AppTestTags.tab(destination)),
-                        icon = { Icon(destination.icon, contentDescription = null) },
-                        label = { Text(stringResource(destination.labelRes)) },
                     )
-                }
-            }
+                },
+            )
         },
     ) { innerPadding ->
         CompositionLocalProvider(LocalTabReselectGuard provides reselectGuard) {

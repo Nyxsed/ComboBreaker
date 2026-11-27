@@ -5,14 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.InfoCard
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMModel
@@ -30,7 +30,7 @@ object ApiTestTags {
 /** Where a request would go: the user sees the service and the model before sending. */
 @Composable
 fun ApiTargetCard(target: ApiTarget, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedCard(
+    InfoCard(
         modifier
             .fillMaxWidth()
             .testTag(ApiTestTags.TARGET),
@@ -41,7 +41,7 @@ fun ApiTargetCard(target: ApiTarget, onOpenSettings: () -> Unit, modifier: Modif
             if (target.isReady) {
                 Text(stringResource(R.string.ai_cost_warning), style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onOpenSettings, modifier = Modifier.testTag(ApiTestTags.OPEN_SETTINGS)) {
+            TertiaryButton(onClick = onOpenSettings, modifier = Modifier.testTag(ApiTestTags.OPEN_SETTINGS)) {
                 Text(stringResource(R.string.ai_settings_title))
             }
         }

@@ -87,7 +87,6 @@
     <string name="deck_library_clear_search">Очистить поиск</string>
     <string name="deck_library_all_formats">Все форматы</string>
     <string name="deck_library_no_matches">Нет колод, подходящих под поиск и фильтр.</string>
-    <string name="deck_library_counts">%1$s · %2$s · сайдборд %3$d</string>
     <string name="deck_library_commanders">Командир: %1$s</string>
     <string name="deck_library_source_and_date">%1$s · обновлено %2$s</string>
     <string name="deck_active">Активная</string>
@@ -122,7 +121,6 @@
 
     <!-- feature/decks: details -->
     <string name="deck_details_title">Колода</string>
-    <string name="deck_details_updated">Обновлено %1$s</string>
     <string name="deck_details_author">Автор: %1$s</string>
     <string name="deck_details_open_source">Открыть в источнике</string>
     <string name="deck_details_no_cards">В колоде пока нет карт.</string>
@@ -297,8 +295,6 @@
     <string name="theme_system">Как в системе</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
-    <string name="settings_dynamic_color">Цвета обоев</string>
-    <string name="settings_dynamic_color_description">Material You: цвета интерфейса подстраиваются под обои</string>
     <string name="settings_section_about">О приложении</string>
     <string name="settings_local_data">Все данные хранятся только на этом устройстве. Регистрация и облачный аккаунт не нужны.</string>
     <string name="settings_version">Версия %1$s</string>
@@ -547,4 +543,33 @@
     <string name="ai_fresh_searched">Сервис сообщает о веб-поиске. Проверьте даты источников: страницы могут быть старше ответа.</string>
     <string name="ai_fresh_asked">Веб-поиск запрошен у внешнего ИИ; приложение не может проверить, что он искал и что источники настоящие.</string>
     <string name="ai_fresh_unverified">Веб-поиск не подтверждён: советы могут не соответствовать текущему метагейму.</string>
+    <string name="color_identity_description">Цвета колоды: %1$s</string>
+    <string name="color_white">белый</string>
+    <string name="color_blue">синий</string>
+    <string name="color_black">чёрный</string>
+    <string name="color_red">красный</string>
+    <string name="color_green">зелёный</string>
+    <string name="color_colorless">бесцветная</string>
+    <string name="notice_error">Ошибка</string>
+    <string name="notice_info">Обратите внимание</string>
+    <string name="deck_tile_counts">%1$s · сайдборд %2$d</string>
+    <string name="deck_stat_deck">Колода</string>
+    <string name="deck_stat_sideboard">Сайдборд</string>
+    <string name="deck_stat_lands">Земли</string>
+    <string name="deck_stat_creatures">Существа</string>
+    <string name="deck_stat_mana_value">Ср. мана</string>
+    <string name="settings_theme_entry">Тема</string>
+    <string name="settings_current_theme">%1$s, светлая или тёмная</string>
+    <string name="theme_system_short">Система</string>
+    <string name="appearance_mode">Светлая или тёмная</string>
+    <string name="appearance_theme">Тема</string>
+    <string name="appearance_preview">Предпросмотр: %1$s</string>
+    <string name="appearance_apply">Применить тему</string>
+    <string name="appearance_applied">Применена</string>
+    <string name="appearance_unavailable">Недоступно</string>
+    <string name="appearance_sample_error">Так выглядит ошибка.</string>
+    <string name="appearance_sample_advice">Пример совета: на ранних ходах держите {G} открытой и приберегите ответ на их ключевое заклинание.</string>
+    <string name="app_theme_moxfield_description">Спокойная и практичная, с аметистовыми акцентами.</string>
+    <string name="app_theme_stardust_description">Выразительная: фиолетовый, золото и маджента, скошенные формы, заголовки с засечками.</string>
+    <string name="app_theme_cyberpunk_description">Футуристичная: срезанные углы, неоновые циан и жёлтый, сдержанное свечение.</string>
 </resources>

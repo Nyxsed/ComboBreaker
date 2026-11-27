@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,6 +34,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
+import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
@@ -47,8 +48,8 @@ import ru.nyxsed.combobreaker.core.model.Matchup
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
-import java.time.Instant
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
+import java.time.Instant
 
 object PlayPlanTestTags {
     const val LIST = "play_plan_list"
@@ -81,7 +82,7 @@ fun PlayPlanScreenContent(
         title = content?.plan?.matchup?.opponentName ?: stringResource(R.string.play_mode_title),
         onNavigateBack = onBackToMatchups,
         bottomBar = {
-            Button(
+            PrimaryButton(
                 onClick = onBackToMatchups,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -121,32 +122,18 @@ private fun Totals(deckName: String, guide: SideboardGuide) {
             modifier = Modifier.testTag(PlayPlanTestTags.TOTALS),
         )
         if (guide.needsReview) {
-            Notice(
+            NoticeBanner(
                 stringResource(R.string.play_plan_needs_review),
-                MaterialTheme.colorScheme.errorContainer,
-                MaterialTheme.colorScheme.onErrorContainer,
+                Modifier.padding(top = Spacing.s),
+                isError = true,
             )
         } else if (guide.isUnbalanced) {
-            Notice(
+            NoticeBanner(
                 stringResource(R.string.play_plan_unbalanced),
-                MaterialTheme.colorScheme.tertiaryContainer,
-                MaterialTheme.colorScheme.onTertiaryContainer,
+                Modifier.padding(top = Spacing.s),
+                isError = false,
             )
         }
-    }
-}
-
-@Composable
-private fun Notice(text: String, container: Color, content: Color) {
-    Surface(
-        color = container,
-        contentColor = content,
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = Spacing.s),
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Spacing.s))
     }
 }
 

@@ -31,6 +31,8 @@ data class DeckSummary(
     val commanderNames: List<String>,
     /** The cards of [Deck.faceCardIds], in the same order, to show their pictures. */
     val faceCards: List<DeckFaceCard> = emptyList(),
+    /** Colors of the commanders and main deck; `null` when the cards are known only by name. */
+    val colorIdentity: Set<MtgColor>? = null,
 )
 
 /** A face card with the printing the deck lists. */

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.theme.CardPictureShape
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 
 /** Width to height of a Magic card. */
@@ -84,7 +85,7 @@ fun CardImage(
     Box(
         modifier = modifier
             .aspectRatio(CARD_ASPECT_RATIO)
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(CardPictureShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .then(clickModifier),
         contentAlignment = Alignment.Center,

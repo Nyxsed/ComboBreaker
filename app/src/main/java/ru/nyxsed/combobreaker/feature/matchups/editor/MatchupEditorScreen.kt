@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.matchups.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,29 +13,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,13 +38,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -57,9 +52,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
+import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardValidation
@@ -71,8 +73,8 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.AiInfoCard
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.AiInfoCard
 
 object MatchupEditorTestTags {
     const val LIST = "matchup_editor_list"
@@ -212,7 +214,7 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
 
 private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?, actions: MatchupEditorActions) {
     item(key = "name") {
-        OutlinedTextField(
+        ThemedTextField(
             value = editor.draft.opponentName,
             onValueChange = actions.onOpponentNameChange,
             label = { Text(stringResource(R.string.matchup_editor_opponent)) },
@@ -233,7 +235,7 @@ private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?,
         )
     }
     item(key = "notes") {
-        OutlinedTextField(
+        ThemedTextField(
             value = editor.draft.notes,
             onValueChange = actions.onNotesChange,
             label = { Text(stringResource(R.string.matchup_editor_notes)) },
@@ -287,28 +289,23 @@ private fun LazyListScope.sideboardPlan(
         item(key = "issues") { IssuesBanner(editor.validation, actions.onFitToDeck) }
     }
     item(key = "selector") {
-        SingleChoiceSegmentedButtonRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.m, vertical = Spacing.s),
-        ) {
-            SideboardAction.entries.forEachIndexed { index, action ->
-                val total = if (action == SideboardAction.IN) editor.validation.totalIn else editor.validation.totalOut
-                SegmentedButton(
-                    selected = action == selected,
-                    onClick = { actions.onActionSelected(action) },
-                    shape = SegmentedButtonDefaults.itemShape(index, SideboardAction.entries.size),
-                    modifier = Modifier.testTag(MatchupEditorTestTags.action(action)),
-                ) {
-                    Text(
-                        stringResource(
-                            if (action == SideboardAction.IN) R.string.matchup_editor_in else R.string.matchup_editor_out,
-                            total,
-                        ),
-                    )
-                }
-            }
-        }
+        val totals = mapOf(
+            SideboardAction.IN to editor.validation.totalIn,
+            SideboardAction.OUT to editor.validation.totalOut,
+        )
+        ThemedSegmentedControl(
+            options = SideboardAction.entries,
+            selected = selected,
+            label = {
+                stringResource(
+                    if (it == SideboardAction.IN) R.string.matchup_editor_in else R.string.matchup_editor_out,
+                    totals.getValue(it),
+                )
+            },
+            onSelected = actions.onActionSelected,
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            testTag = { MatchupEditorTestTags.action(it) },
+        )
     }
     item(key = "list_title") {
         Text(
@@ -348,13 +345,12 @@ private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
     CardListItem(
         cardName = row.name,
         imageUrls = rememberCardImageUrls(row.name, row.printing),
-        colors = ListItemDefaults.colors(
-            containerColor = if (row.quantity > 0) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-        ),
+        // A chosen card is also told by its quantity, not only by the color of the row.
+        containerColor = if (row.quantity > 0) {
+            MaterialTheme.tokens.colors.selected
+        } else {
+            Color.Transparent
+        },
         supportingContent = {
             Column {
                 Text(stringResource(R.string.matchup_editor_available, row.available))
@@ -365,6 +361,7 @@ private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val removeDescription = stringResource(R.string.matchup_editor_remove_copy, row.name)
                 FilledTonalIconButton(
+                    shape = MaterialTheme.tokens.shapes.chip,
                     onClick = { actions.onDecrement(row) },
                     enabled = row.canDecrement,
                     modifier = Modifier
@@ -383,6 +380,7 @@ private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
                         .testTag(MatchupEditorTestTags.quantity(row.action, row.name)),
                 )
                 FilledTonalIconButton(
+                    shape = MaterialTheme.tokens.shapes.chip,
                     onClick = { actions.onIncrement(row) },
                     enabled = row.canIncrement,
                     modifier = Modifier.testTag(MatchupEditorTestTags.increment(row.action, row.name)),
@@ -414,17 +412,21 @@ private fun issueText(issue: SideboardIssue): String = when (issue) {
 @Composable
 private fun IssuesBanner(validation: SideboardValidation, onFitToDeck: () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.tokens.colors.errorContainer,
+        contentColor = MaterialTheme.tokens.colors.onErrorContainer,
+        shape = MaterialTheme.tokens.shapes.card,
+        border = BorderStroke(MaterialTheme.tokens.shapes.borderWidth, MaterialTheme.tokens.colors.error),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.m, vertical = Spacing.s),
     ) {
         Column(Modifier.padding(Spacing.m)) {
             val inIssues = validation.issues.count { it.action == SideboardAction.IN }
-            Text(stringResource(R.string.matchup_editor_issues, inIssues, validation.issues.size - inIssues))
-            TextButton(onClick = onFitToDeck) { Text(stringResource(R.string.matchup_editor_fit_to_deck)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Icon(Icons.Filled.Warning, contentDescription = stringResource(R.string.notice_error))
+                Text(stringResource(R.string.matchup_editor_issues, inIssues, validation.issues.size - inIssues))
+            }
+            TertiaryButton(onClick = onFitToDeck) { Text(stringResource(R.string.matchup_editor_fit_to_deck)) }
         }
     }
 }
@@ -432,7 +434,7 @@ private fun IssuesBanner(validation: SideboardValidation, onFitToDeck: () -> Uni
 /** Always visible: the IN/OUT balance and the save button. */
 @Composable
 private fun SaveBar(editor: EditorContent, isSaving: Boolean, actions: MatchupEditorActions) {
-    Surface(tonalElevation = 3.dp) {
+    Surface(color = MaterialTheme.tokens.colors.surfaceElevated) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -451,7 +453,7 @@ private fun SaveBar(editor: EditorContent, isSaving: Boolean, actions: MatchupEd
                     modifier = Modifier.testTag(MatchupEditorTestTags.BALANCE_WARNING),
                 )
             }
-            Button(
+            PrimaryButton(
                 onClick = actions.onSave,
                 enabled = editor.canSave && !isSaving,
                 modifier = Modifier
@@ -467,7 +469,7 @@ private fun SaveBar(editor: EditorContent, isSaving: Boolean, actions: MatchupEd
 @Composable
 private fun EditorMenu(editor: EditorContent, actions: MatchupEditorActions) {
     var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(MatchupEditorTestTags.MENU)) {
+    ThemedIconButton(onClick = { expanded = true }, modifier = Modifier.testTag(MatchupEditorTestTags.MENU)) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -497,12 +499,12 @@ private fun EditorDialogs(state: MatchupEditorUiState, editor: EditorContent?, a
             title = { Text(stringResource(R.string.matchup_editor_discard_title)) },
             text = { Text(stringResource(R.string.matchup_editor_discard_message)) },
             confirmButton = {
-                TextButton(onClick = actions.onDiscardConfirm) {
+                DestructiveButton(onClick = actions.onDiscardConfirm) {
                     Text(stringResource(R.string.matchup_editor_discard_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = actions.onDiscardDismiss) {
+                TertiaryButton(onClick = actions.onDiscardDismiss) {
                     Text(stringResource(R.string.matchup_editor_keep_editing))
                 }
             },
@@ -514,10 +516,10 @@ private fun EditorDialogs(state: MatchupEditorUiState, editor: EditorContent?, a
             title = { Text(stringResource(R.string.matchup_delete_title)) },
             text = { Text(stringResource(R.string.matchup_delete_message, editor.draft.opponentName)) },
             confirmButton = {
-                TextButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) }
+                DestructiveButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) }
+                TertiaryButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }

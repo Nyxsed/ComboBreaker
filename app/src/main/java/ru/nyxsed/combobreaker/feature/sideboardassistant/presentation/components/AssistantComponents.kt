@@ -6,45 +6,28 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
 
-/** A colored note: [isError] for what blocks saving, otherwise something to be aware of. */
+/** A note of the assistant: [isError] for what blocks saving, otherwise something to be aware of. */
 @Composable
 fun Notice(text: String, modifier: Modifier = Modifier, isError: Boolean = false) {
-    val container: Color
-    val content: Color
-    if (isError) {
-        container = MaterialTheme.colorScheme.errorContainer
-        content = MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        container = MaterialTheme.colorScheme.tertiaryContainer
-        content = MaterialTheme.colorScheme.onTertiaryContainer
-    }
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth()) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Spacing.s))
-    }
+    NoticeBanner(text, modifier, isError)
 }
 
 /** A titled list of sentences; nothing if the list is empty. Symbols such as {G} are drawn. */
@@ -93,7 +76,6 @@ fun SourceList(sources: List<ResearchSource>, origin: SourceOrigin, modifier: Mo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> Choice(
     options: List<T>,
@@ -103,20 +85,7 @@ fun <T> Choice(
     testTag: (T) -> String,
     modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(
-        modifier
-            .fillMaxWidth()
-            .selectableGroup(),
-    ) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelected(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                modifier = Modifier.testTag(testTag(option)),
-            ) { Text(label(option)) }
-        }
-    }
+    ThemedSegmentedControl(options, selected, label, onSelected, modifier, testTag = testTag)
 }
 
 /** A labelled row of a form. */

@@ -9,10 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +21,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.PlanWarning
@@ -67,7 +67,7 @@ internal fun ModeStep(onModeChosen: (SideboardAssistantMode) -> Unit, modifier: 
 
 @Composable
 private fun ModeCard(title: String, description: String, tag: String, onClick: () -> Unit) {
-    ElevatedCard(
+    ContentCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
@@ -169,7 +169,7 @@ internal fun FormStep(
             Text(stringResource(R.string.ai_web_notice), style = MaterialTheme.typography.bodySmall)
         }
         generationOptions()
-        Button(
+        PrimaryButton(
             onClick = onSubmit,
             enabled = canSubmit && (!isDirect || form.opponentName.isNotBlank()),
             modifier = Modifier
@@ -215,7 +215,7 @@ private fun TextField(
 ) {
     // The field keeps its own text so that typing never waits for the state round trip.
     var text by remember { mutableStateOf(value) }
-    OutlinedTextField(
+    ThemedTextField(
         value = text,
         onValueChange = {
             text = it

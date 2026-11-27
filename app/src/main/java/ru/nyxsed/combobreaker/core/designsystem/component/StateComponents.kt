@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 
 object StateTestTags {
     const val LOADING = "state_loading"
@@ -41,7 +41,7 @@ fun LoadingState(modifier: Modifier = Modifier) {
             .testTag(StateTestTags.LOADING),
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator()
+        CircularProgressIndicator(color = MaterialTheme.tokens.colors.primary)
     }
 }
 
@@ -55,7 +55,12 @@ fun EmptyState(
 ) {
     CenteredMessage(modifier = modifier.testTag(StateTestTags.EMPTY)) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(48.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.tokens.colors.primary,
+                modifier = Modifier.size(48.dp),
+            )
         }
         if (title.isNotEmpty()) {
             Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -88,7 +93,7 @@ fun ErrorState(
         )
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         if (onRetry != null) {
-            Button(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            PrimaryButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
     }
 }

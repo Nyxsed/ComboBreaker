@@ -20,33 +20,12 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.res.ResourcesCompat
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.theme.ManaPalette
 import ru.nyxsed.combobreaker.core.domain.symbol.ManaFill
 import ru.nyxsed.combobreaker.core.domain.symbol.ManaSymbol
 
 /** Mana Font 1.18.0 from the app's resources, so symbols never need the network. */
 val ManaFontFamily = FontFamily(Font(R.font.mana))
-
-/** Colors of the CSS of Mana Font. */
-private fun ManaFill.color(): Color = Color(
-    when (this) {
-        ManaFill.GENERIC -> 0xFFBEB9B2
-        ManaFill.WHITE -> 0xFFF0F2C0
-        ManaFill.BLUE -> 0xFFB5CDE3
-        ManaFill.BLACK -> 0xFFACA29A
-        ManaFill.RED -> 0xFFDB8664
-        ManaFill.GREEN -> 0xFF93B483
-        ManaFill.UNTAP -> 0xFF111111
-        ManaFill.HALF_COLORLESS -> 0xFFD0C6BB
-        ManaFill.HALF_WHITE -> 0xFFFDFBCE
-        ManaFill.HALF_BLUE -> 0xFFBCDAF7
-        ManaFill.HALF_BLACK -> 0xFFA7999E
-        ManaFill.HALF_RED -> 0xFFF19B79
-        ManaFill.HALF_GREEN -> 0xFF9FCBA6
-    },
-)
-
-private val GLYPH_DARK = Color(0xFF111111)
-private val SNOW_DARK = Color(0xFF333333)
 
 /** Glyph size relative to the circle: in a whole circle, and in a half of a hybrid one. */
 private const val CIRCLE_GLYPH = 0.76f
@@ -63,7 +42,7 @@ private const val SNOW_OVER_GLYPH = 0.76f
  * its own: whatever shows it names the notation.
  */
 @Composable
-fun ManaSymbolIcon(symbol: ManaSymbol, modifier: Modifier = Modifier, plainColor: Color = GLYPH_DARK) {
+fun ManaSymbolIcon(symbol: ManaSymbol, modifier: Modifier = Modifier, plainColor: Color = ManaPalette.glyphDark) {
     val context = LocalContext.current
     val typeface = remember(context) { ResourcesCompat.getFont(context, R.font.mana) ?: Typeface.DEFAULT }
     val paint = remember(typeface) {
@@ -84,27 +63,27 @@ fun ManaSymbolIcon(symbol: ManaSymbol, modifier: Modifier = Modifier, plainColor
         when (symbol) {
             is ManaSymbol.Plain -> glyph(symbol.glyph, center, 1f, plainColor)
             is ManaSymbol.Circle -> {
-                drawCircle(symbol.fill.color(), side / 2, center)
-                val color = if (symbol.fill == ManaFill.UNTAP) Color.White else GLYPH_DARK
+                drawCircle(ManaPalette.fill(symbol.fill), side / 2, center)
+                val color = if (symbol.fill == ManaFill.UNTAP) ManaPalette.glyphLight else ManaPalette.glyphDark
                 glyph(symbol.glyph, center, CIRCLE_GLYPH, color)
             }
             is ManaSymbol.Split -> {
-                drawCircle(symbol.secondFill.color(), side / 2, center)
+                drawCircle(ManaPalette.fill(symbol.secondFill), side / 2, center)
                 val upperLeft = Path().apply {
                     moveTo(origin.x, origin.y)
                     lineTo(origin.x + side, origin.y)
                     lineTo(origin.x, origin.y + side)
                     close()
                 }
-                clipPath(upperLeft) { drawCircle(symbol.firstFill.color(), side / 2, center) }
+                clipPath(upperLeft) { drawCircle(ManaPalette.fill(symbol.firstFill), side / 2, center) }
                 val scale = if (symbol.firstGlyph == symbol.secondGlyph) PHYREXIAN_SCALE else 1f
-                glyph(symbol.firstGlyph, at(HALF_FIRST_CENTER, HALF_FIRST_CENTER), HALF_GLYPH * scale, GLYPH_DARK)
-                glyph(symbol.secondGlyph, at(HALF_SECOND_CENTER, HALF_SECOND_CENTER), HALF_GLYPH * scale, GLYPH_DARK)
+                glyph(symbol.firstGlyph, at(HALF_FIRST_CENTER, HALF_FIRST_CENTER), HALF_GLYPH * scale, ManaPalette.glyphDark)
+                glyph(symbol.secondGlyph, at(HALF_SECOND_CENTER, HALF_SECOND_CENTER), HALF_GLYPH * scale, ManaPalette.glyphDark)
             }
             is ManaSymbol.Snow -> {
-                drawCircle(ManaFill.GENERIC.color(), side / 2, center)
-                glyph(symbol.glyph, center, SNOW_UNDER_GLYPH, Color.White)
-                glyph(symbol.glyph, center, SNOW_OVER_GLYPH, SNOW_DARK)
+                drawCircle(ManaPalette.fill(ManaFill.GENERIC), side / 2, center)
+                glyph(symbol.glyph, center, SNOW_UNDER_GLYPH, ManaPalette.glyphLight)
+                glyph(symbol.glyph, center, SNOW_OVER_GLYPH, ManaPalette.snowGlyph)
             }
         }
     }

@@ -11,12 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +26,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
@@ -69,7 +69,7 @@ internal fun ExchangeStep(
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.ai_manual_steps), style = MaterialTheme.typography.bodyMedium)
-        Button(
+        PrimaryButton(
             onClick = {
                 context.copyToClipboard("prompt", prompt.text)
                 copied = R.string.ai_prompt_copied
@@ -79,11 +79,11 @@ internal fun ExchangeStep(
                 .testTag(AssistantTestTags.COPY_PROMPT),
         ) { Text(stringResource(R.string.ai_copy_prompt)) }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { isPreviewing = true },
                 modifier = Modifier.testTag(AssistantTestTags.PREVIEW_PROMPT),
             ) { Text(stringResource(R.string.ai_preview_prompt)) }
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     context.copyToClipboard("schema", schemaText)
                     copied = R.string.ai_schema_copied
@@ -94,7 +94,7 @@ internal fun ExchangeStep(
         copied?.let {
             Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
-        OutlinedTextField(
+        ThemedTextField(
             value = answer,
             onValueChange = { answer = it },
             label = { Text(stringResource(R.string.ai_response_field)) },
@@ -105,10 +105,10 @@ internal fun ExchangeStep(
                 .testTag(AssistantTestTags.RESPONSE),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            OutlinedButton(onClick = { context.clipboardText()?.let { answer = it } }) {
+            SecondaryButton(onClick = { context.clipboardText()?.let { answer = it } }) {
                 Text(stringResource(R.string.ai_paste))
             }
-            Button(
+            PrimaryButton(
                 onClick = { onImport(answer) },
                 enabled = answer.isNotBlank(),
                 modifier = Modifier.testTag(AssistantTestTags.IMPORT),
@@ -145,7 +145,7 @@ internal fun ExchangeStep(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { isPreviewing = false }) { Text(stringResource(R.string.ai_close)) }
+                TertiaryButton(onClick = { isPreviewing = false }) { Text(stringResource(R.string.ai_close)) }
             },
         )
     }

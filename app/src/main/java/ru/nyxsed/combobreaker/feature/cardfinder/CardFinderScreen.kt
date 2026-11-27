@@ -7,24 +7,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -49,8 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.CardThumbnailWidth
+import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.cardfinder.CardLocation
@@ -61,7 +58,7 @@ import ru.nyxsed.combobreaker.core.domain.usecase.CardFinderResult
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckSummary
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckHeader
+import ru.nyxsed.combobreaker.core.ui.ActiveDeckCard
 import ru.nyxsed.combobreaker.core.ui.DeckChoiceList
 import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
 import ru.nyxsed.combobreaker.core.ui.GoToDecksButton
@@ -217,7 +214,7 @@ private fun Results(
     ) {
         decksById[result.deckId]?.let { activeDeck ->
             item(key = "deck") {
-                ActiveDeckHeader(activeDeck, actions.onSwitchDeckRequest, CardFinderTestTags.SWITCH_DECK)
+                ActiveDeckCard(activeDeck, actions.onSwitchDeckRequest, CardFinderTestTags.SWITCH_DECK)
             }
         }
         item(key = "disclaimer") {
@@ -263,28 +260,22 @@ private fun Results(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewModeSwitch(selected: CardFinderViewMode, onSelected: (CardFinderViewMode) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        CardFinderViewMode.entries.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = mode == selected,
-                onClick = { onSelected(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, CardFinderViewMode.entries.size),
-                modifier = Modifier.testTag(CardFinderTestTags.viewMode(mode)),
-            ) {
-                Text(
-                    stringResource(
-                        when (mode) {
-                            CardFinderViewMode.BY_CARD -> R.string.card_finder_view_by_card
-                            CardFinderViewMode.BY_DECK -> R.string.card_finder_view_by_deck
-                        },
-                    ),
-                )
-            }
-        }
-    }
+    ThemedSegmentedControl(
+        options = CardFinderViewMode.entries,
+        selected = selected,
+        label = {
+            stringResource(
+                when (it) {
+                    CardFinderViewMode.BY_CARD -> R.string.card_finder_view_by_card
+                    CardFinderViewMode.BY_DECK -> R.string.card_finder_view_by_deck
+                },
+            )
+        },
+        onSelected = onSelected,
+        testTag = { CardFinderTestTags.viewMode(it) },
+    )
 }
 
 /** A block per card: first the cards of the active deck's main part, then those of its sideboard. */
@@ -371,7 +362,7 @@ private fun ActiveSectionTitle(board: DeckBoard, testTag: String? = null) {
 /** The deck in which the cards below were found. */
 @Composable
 private fun FoundDeckCard(group: DeckMatches, summary: DeckSummary?, onClick: () -> Unit) {
-    ElevatedCard(
+    ContentCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
@@ -435,7 +426,7 @@ private fun MatchCard(
     onOpenDeck: (Long) -> Unit,
 ) {
     val match = item.match
-    ElevatedCard(
+    ContentCard(
         Modifier
             .fillMaxWidth()
             .testTag(CardFinderTestTags.card(match.name)),

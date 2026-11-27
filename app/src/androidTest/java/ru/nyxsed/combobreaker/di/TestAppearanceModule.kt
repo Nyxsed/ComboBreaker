@@ -1,0 +1,30 @@
+package ru.nyxsed.combobreaker.di
+
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.components.SingletonComponent
+import dagger.hilt.testing.TestInstallIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
+import ru.nyxsed.combobreaker.core.datastore.di.SettingsDataSourceModule
+import ru.nyxsed.combobreaker.core.model.AppTheme
+import ru.nyxsed.combobreaker.core.model.AppThemeSettings
+import ru.nyxsed.combobreaker.core.model.ThemeMode
+import javax.inject.Singleton
+
+/** The appearance settings of UI tests, in memory. */
+@Module
+@TestInstallIn(components = [SingletonComponent::class], replaces = [SettingsDataSourceModule::class])
+object TestAppearanceModule {
+
+    @Provides
+    @Singleton
+    fun provideSettingsDataSource(): SettingsDataSource = object : SettingsDataSource {
+        override val settings = MutableStateFlow(AppThemeSettings())
+
+        override suspend fun setTheme(theme: AppTheme) = settings.update { it.copy(theme = theme) }
+
+        override suspend fun setThemeMode(mode: ThemeMode) = settings.update { it.copy(themeMode = mode) }
+    }
+}

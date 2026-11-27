@@ -8,14 +8,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
-import ru.nyxsed.combobreaker.core.domain.usecase.ObserveAppSettingsUseCase
-import ru.nyxsed.combobreaker.core.model.AppSettings
+import ru.nyxsed.combobreaker.core.domain.usecase.ObserveThemeSettingsUseCase
+import ru.nyxsed.combobreaker.core.model.AppThemeSettings
 import javax.inject.Inject
 
 /** App-wide state: settings that affect the whole UI (theme), and start-up upkeep of local data. */
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    observeAppSettings: ObserveAppSettingsUseCase,
+    observeThemeSettings: ObserveThemeSettingsUseCase,
     deckRepository: DeckRepository,
 ) : ViewModel() {
 
@@ -26,6 +26,6 @@ class MainViewModel @Inject constructor(
     }
 
     /** `null` until the settings are read for the first time. */
-    val settings: StateFlow<AppSettings?> =
-        observeAppSettings().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val settings: StateFlow<AppThemeSettings?> =
+        observeThemeSettings().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 }

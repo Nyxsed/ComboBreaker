@@ -20,11 +20,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +34,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupOverview
 import ru.nyxsed.combobreaker.core.ui.labelRes
@@ -72,7 +72,7 @@ fun LazyListScope.matchupList(
 ) {
     item(key = "matchup_toolbar") {
         Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = actions.onAdd,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -82,7 +82,7 @@ fun LazyListScope.matchupList(
                 Text(stringResource(R.string.matchups_add))
             }
             if (totalCount > 0) {
-                OutlinedTextField(
+                ThemedTextField(
                     value = query,
                     onValueChange = actions.onQueryChange,
                     singleLine = true,
@@ -90,7 +90,7 @@ fun LazyListScope.matchupList(
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { actions.onQueryChange("") }) {
+                            ThemedIconButton(onClick = { actions.onQueryChange("") }) {
                                 Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
                             }
                         }
@@ -167,7 +167,7 @@ private fun StatusLine(textRes: Int, isError: Boolean) {
 private fun MatchupMenu(overview: MatchupOverview, actions: MatchupListActions) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(
+        ThemedIconButton(
             onClick = { expanded = true },
             modifier = Modifier.testTag(MatchupListTestTags.menu(overview.id)),
         ) {

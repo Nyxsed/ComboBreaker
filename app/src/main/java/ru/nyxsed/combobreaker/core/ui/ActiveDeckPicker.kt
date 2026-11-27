@@ -3,6 +3,8 @@ package ru.nyxsed.combobreaker.core.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,14 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,9 +28,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
+import ru.nyxsed.combobreaker.core.designsystem.component.HighlightCard
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedRadioButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 
 /*
@@ -41,37 +46,55 @@ import ru.nyxsed.combobreaker.core.model.DeckSummary
  */
 
 /**
- * The block of the active deck: its face, name, format and a button to switch to another deck.
- * The one look of the active deck on every screen that works with it.
+ * The block of the active deck: its face, name, format, colors and a button to switch to another
+ * deck. The one look of the active deck on every screen that works with it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ActiveDeckHeader(
+fun ActiveDeckCard(
     deck: DeckSummary,
     onSwitchDeck: () -> Unit,
     switchTestTag: String,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedCard(
-        modifier
+    HighlightCard(
+        modifier = modifier
             .fillMaxWidth()
             .testTag(ActiveDeckTestTags.BLOCK),
+        glows = true,
     ) {
         Row(
-            modifier = Modifier.padding(Spacing.m),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            DeckFaceImage(deck.faceCards, deck.deck.name, width = 56.dp)
-            Column(Modifier.weight(1f)) {
+            DeckFaceImage(deck.faceCards, deck.deck.name, width = 64.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
                     stringResource(R.string.deck_picker_active),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.tokens.typography.technicalLabel,
+                    color = MaterialTheme.tokens.colors.primary,
                 )
-                Text(deck.deck.name, style = MaterialTheme.typography.titleLarge)
-                Text(deckSubtitle(deck), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    deck.deck.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FormatBadge(deck.deck.format)
+                    ColorIdentityIndicator(deck.colorIdentity)
+                }
+                Text(
+                    pluralStringResource(R.plurals.cards_count, deck.deckCardCount, deck.deckCardCount),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            TextButton(onClick = onSwitchDeck, modifier = Modifier.testTag(switchTestTag)) {
+            SecondaryButton(onClick = onSwitchDeck, modifier = Modifier.testTag(switchTestTag)) {
                 Text(stringResource(R.string.deck_picker_switch))
             }
         }
@@ -138,7 +161,7 @@ fun SwitchDeckDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                     ) {
-                        RadioButton(selected = isActive, onClick = null)
+                        ThemedRadioButton(selected = isActive, onClick = null)
                         DeckFaceImage(summary.faceCards, summary.deck.name, width = 40.dp)
                         Column {
                             Text(summary.deck.name, style = MaterialTheme.typography.titleMedium)
@@ -149,13 +172,13 @@ fun SwitchDeckDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
 @Composable
 fun GoToDecksButton(onClick: () -> Unit) {
-    Button(onClick = onClick) { Text(stringResource(R.string.action_go_to_decks)) }
+    PrimaryButton(onClick = onClick) { Text(stringResource(R.string.action_go_to_decks)) }
 }
 
 /** A large, easy to hit option with big text. */
@@ -168,7 +191,7 @@ fun BigChoice(
     warning: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    ContentCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .heightIn(min = 72.dp)

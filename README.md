@@ -16,6 +16,7 @@ Android-приложение-помощник для игроков Magic: The G
 > - **Поиск карт.** В каких других сохранённых колодах есть карты активной колоды. Локально, без сети.
 > - **AI-помощник.** Планы сайдбординга с помощью любого ИИ: вручную (запрос копируется, ответ вставляется) или через API Gemini и OpenRouter с вашим ключом. Без подтверждения ничего не сохраняется.
 > - **Картинки.** Лицевая карта у каждой колоды, картинки в списках карт, в редакторе матчапов, комбо и на странице карты.
+> - **Темы.** Moxfield Amethyst, Stardust и Night City Cyberpunk, каждая светлая и тёмная, с предпросмотром перед применением.
 
 ## Запуск
 
@@ -422,6 +423,81 @@ Commander Spellbook — база Commander/EDH. На каждом экране �
 
 UI и ViewModel знают только `ComboProvider` (`core/domain/integration`). HTTP, DTO и маппинг Spellbook — внутри `core/data/combo` и `core/network/spellbook`. Другая база — это новая реализация интерфейса и замена биндинга в `ComboProviderModule`.
 
+## Дизайн-система и темы
+
+Три темы — это три набора значений одной системы. Экраны, компоненты и функции у них общие: компоненты читают токены и не спрашивают, какая тема выбрана. Каждая тема есть в светлом и тёмном варианте («Система / Светлая / Тёмная»). Цвета обоев Android (Dynamic Color) не используются.
+
+**Где выбрать:** «Настройки → Тема». Нажатие на тему показывает предпросмотр: настоящие компоненты на одних и тех же демонстрационных данных. Всё приложение меняется после «Применить тему». Выбор хранится в DataStore (`app_theme`, `theme_mode`). Смена темы меняет только значения, переданные в `MaterialTheme`, поэтому навигация и состояние экранов сохраняются.
+
+| | Moxfield Amethyst | Stardust | Night City Cyberpunk |
+|---|---|---|---|
+| Идея | спокойная и практичная | контраст фиолетового и золота, маджента и бирюза | иссиня-чёрный, жёлтый — главное действие, циан — активное |
+| Формы | скругления 8–12 dp | скруглена одна диагональ, вторая острая | срезанные углы 4–8 dp |
+| Заголовки | системный sans-serif | жирный serif | узкий sans-serif; моноширинный только в коротких технических подписях |
+| Орнамент (`Ornament`) | нет | наклонные штрихи и толстая линия | HUD: квадрат-метка и отрезки |
+| Свечение | нет | нет | только в тёмной: главное действие, выбранная вкладка, активная колода, ключевая цифра |
+
+Текст о картах, советы и описания комбо во всех темах набраны одним читаемым шрифтом. Градиенты есть только у выделенных карточек и шапки колоды. Свои шрифты не добавлялись: используются системные, в них есть кириллица. Чужие логотипы и иллюстрации не используются; палитры составлены для приложения, это не официальные цвета Moxfield, JoJo или Cyberpunk 2077.
+
+### Структура
+
+```
+core/model/AppThemeSettings.kt          AppTheme, ThemeMode, AppThemeSettings
+core/domain/repository/AppThemeRepository.kt
+core/designsystem/
+├── theme/     AppColors и AppEffects (токены), палитры трёх тем, AppShapes, AppTypography,
+│              AppThemeTokens, AppColorScheme (токены → Material 3), ManaPalette, ComboBreakerTheme
+├── effect/    themeGlow, focusFrame
+└── component/ Buttons, Cards, Inputs, Navigation, Banners, StatusBadge, CardImage, CardListItem, ...
+core/ui/       DeckTile, ActiveDeckCard, DeckBadges (FormatBadge, ColorIdentityIndicator), DeckFaceImage, mana/
+```
+
+Оформление берётся из `MaterialTheme` (`colorScheme`, `typography`, `shapes`) и `MaterialTheme.tokens`.
+
+### Компоненты
+
+| Группа | Компоненты |
+|---|---|
+| Кнопки | `PrimaryButton`, `SecondaryButton`, `TertiaryButton`, `ThemedIconButton`, `DestructiveButton`, `PrimaryFloatingButton` |
+| Карточки | `DeckTile`, `ActiveDeckCard`, `ContentCard`, `HighlightCard`, `InfoCard` |
+| Ввод | `ThemedTextField`, `ThemedSearchField`, `ThemedDropdown`, `ThemedCheckbox`, `ThemedRadioButton`, `ThemedSwitch`, `ThemedSegmentedControl`, `ThemedFilterChip` |
+| Навигация | `ThemedBottomNavigation`, `ThemedTabRow` и `ThemedTab`, `ThemedTopBar` |
+| MTG | `CardImage`, `DeckFaceImage`, `CardListItem`, `ManaCost`, `ManaText`, `FormatBadge`, `ColorIdentityIndicator` |
+| Состояния | `LoadingState`, `EmptyState`, `ErrorState`, `NoticeBanner`, `StatusBadge`, `SectionHeader` |
+
+Карточка библиотеки называется `DeckTile`, потому что имя `DeckCard` занято моделью (карта в колоде), а кнопка с иконкой — `ThemedIconButton`, чтобы не путаться с Material.
+
+### Правила
+
+- **Цвета** пишутся только в `core/designsystem/theme`. Это проверяет `NoHardcodedColorsTest`.
+- **Картинки карт** не перекрашиваются и не обрезаются; их углы (`CardPictureShape`) одинаковы во всех темах. В шапке колоды за названием лежит отдельная увеличенная полупрозрачная копия картинки под градиентом темы, а сама лицевая карта показана целиком. Перед публикацией стоит сверить такой кадрированный фон с правилами Scryfall об использовании картинок.
+- **Не только цвет:** у ошибок и предупреждений есть значок и озвучиваемое название, у выбранных сегментов, фильтров и пунктов списка — галочка, у активной колоды — звезда и слово, у выбранной вкладки — плашка и жирная подпись.
+- **Контраст** всех шести вариантов проверяет `ThemeTokensTest`: текст на поверхностях и заливках не ниже 4,5:1, рамки выбора и фокуса — 3:1, текст шапки колоды — 4,5:1 даже поверх полностью белого или чёрного арта. Отключённые элементы бледнее вторичного текста, но не ниже 2,4:1.
+
+### Цвета тем и изменения в данных
+
+Полные значения всех токенов — в `MoxfieldPalette.kt`, `StardustPalette.kt`, `NightCityPalette.kt`.
+
+| Токен (тёмная / светлая) | Moxfield | Stardust | Cyberpunk |
+|---|---|---|---|
+| `background` | `#121216` / `#F5F4F8` | `#150F28` / `#FBF5EA` | `#07090E` / `#EEF1EC` |
+| `surface` | `#17171C` / `#FFFFFF` | `#1B1433` / `#FFFBF3` | `#0C1018` / `#FAFBF7` |
+| `cardBackground` | `#1D1D24` / `#FFFFFF` | `#21193D` / `#FFFDF7` | `#0F151F` / `#FCFDF9` |
+| `primary` | `#B9A3FF` / `#5B3FB8` | `#F6C654` / `#5B2A91` | `#45E6EE` / `#005F6A` |
+| `action` | `#7452CE` / `#5B3FB8` | `#F6C654` / `#5B2A91` | `#FCEE0A` / `#F5E200` |
+| `secondary` | `#A7BADD` / `#455A80` | `#FF7DB6` / `#A3125A` | `#F7EA3A` / `#5B5200` |
+| `tertiary` | `#D9ADF2` / `#7A3E93` | `#55D8CD` / `#00645E` | `#FF6B86` / `#AD1038` |
+| `accent` | `#9B6DFF` / `#6D45C7` | `#FF4F9C` / `#D21E72` | `#FCEE0A` / `#007C89` |
+| `textPrimary` | `#ECEBF1` / `#1C1B22` | `#FBF3E5` / `#251538` | `#E8F2F4` / `#0D141A` |
+| `textSecondary` | `#B6B3C2` / `#53505E` | `#D0C2E4` / `#56436E` | `#A3B7C1` / `#3D4B54` |
+| `border` | `#3A3945` / `#D3D0DD` | `#51408A` / `#C9B3DD` | `#255260` / `#86A0A6` |
+| `selected` | `#332A57` / `#E8DEFF` | `#4B2D7A` / `#F0DEFF` | `#0F3A42` / `#CBEEF1` |
+| `success` | `#74D39B` / `#1B7343` | `#72DD9D` / `#1A6A3C` | `#55F0A2` / `#106635` |
+| `warning` | `#E9BA5E` / `#855600` | `#FFB84D` / `#794B00` | `#FFB22E` / `#754600` |
+| `error` | `#FF8F8F` / `#B3261E` | `#FF8B7D` / `#AE221B` | `#FF6676` / `#A8001E` |
+
+Настройки оформления прежней версии читаются: выбор светлой или тёмной темы сохраняется, опция цветов обоев игнорируется. База данных не менялась. В `DeckSummary` добавлено вычисляемое поле `colorIdentity` (цвета командира и основной колоды из запроса библиотеки). У колоды из текстового списка цвета неизвестны и не показываются.
+
 ## Локализация
 
 | Файл | Язык |
@@ -584,7 +660,8 @@ Data-слой переводит исключения в `AppError`. Для им
 | Combos | `CombosRoute` (граф `CombosGraph`), вкладка на странице колоды | комбинации активной или открытой колоды |
 | Combo Details | `DeckComboDetailsRoute` / `ActiveComboDetailsRoute(deckId, comboId)` | подробности комбинации |
 | Card Finder | `CardFinderRoute` (граф `CardFinderGraph`) | карты активной колоды в других сохранённых колодах; выбор и смена активной колоды |
-| Settings | `SettingsRoute` (граф `SettingsGraph`) | тема, цвета обоев, вход в настройки ИИ |
+| Settings | `SettingsRoute` (граф `SettingsGraph`) | входы в оформление и настройки ИИ |
+| Appearance | `AppearanceRoute` | тема, светлый или тёмный вариант, предпросмотр |
 | AI Sideboard Assistant | `SideboardAssistantRoute(deckId)` | оба сценария, ручной и API-режим, предпросмотр, сохранение |
 | AI Settings | `AiSettingsRoute` (настройки), `AssistantAiSettingsRoute` (из помощника) | провайдер, ключ, модель, параметры запроса |
 
@@ -725,10 +802,14 @@ erDiagram
 | `test/feature/sideboardassistant/ApiAssistantViewModelTest`, `ApiSettingsAndKeysTest` | API-режим до сохранения матчапов, частичные ошибки пакета, лимит параллельности, ключи и настройки |
 | `test/feature/sideboardassistant/RealGeminiCheckTest` | проверка настоящего Gemini API; без явного включения пропускается |
 | `androidTest/SideboardAssistantFlowTest`, `core/KeystoreCipherTest` | помощник в UI (ИИ-сервис, ключи и настройки подменены); шифрование настоящим Android Keystore |
+| `test/core/designsystem/ThemeTokensTest`, `NoHardcodedColorsTest` | контраст шести вариантов тем, отличия тем, отсутствие цветов вне темы |
+| `test/feature/settings/AppearanceViewModelTest`, `datastore/PreferencesSettingsDataSourceTest` | предпросмотр и применение, восстановление выбора после перезапуска |
+| `test/core/domain/deck/DeckFiguresTest`, `database/DeckColorIdentityRepositoryTest` | цвета колоды и цифры нижней панели |
+| `androidTest/ThemeFlowTest` | предпросмотр и применение с сохранением навигации; основные экраны во всех темах, светлых и тёмных |
 | `androidTest/AppLaunchTest` | запуск, вкладки, настройки |
 | `androidTest/core/database/DatabaseMigrationTest` | миграция 1→2 с данными, открытие актуальной схемой |
 
-Инструментальные тесты подменяют базу на in-memory (`androidTest/.../di/TestDatabaseModule`), поэтому данные на устройстве не затрагиваются. Загрузчик картинок в них тоже подменён на офлайн (`TestImageLoaderModule`), а база комбинаций — на тестовую (`TestComboProviderModule`). ИИ-провайдеры, хранилище ключей и настройки ИИ заменены (`TestAiModules`).
+Инструментальные тесты подменяют базу на in-memory (`androidTest/.../di/TestDatabaseModule`), поэтому данные на устройстве не затрагиваются. Загрузчик картинок в них тоже подменён на офлайн (`TestImageLoaderModule`), а база комбинаций — на тестовую (`TestComboProviderModule`). ИИ-провайдеры, хранилище ключей и настройки ИИ заменены (`TestAiModules`), настройки оформления — тоже (`TestAppearanceModule`).
 
 Обычные тесты настоящие ИИ-сервисы не вызывают. Проверка Gemini расходует квоту ключа и отправляет только выдуманную тестовую колоду. Ключ кладётся в `apikey.txt` в корне проекта (файл в `.gitignore`):
 

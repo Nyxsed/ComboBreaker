@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -14,24 +12,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,29 +29,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryFloatingButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
-import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedFilterChip
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSearchField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
-import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
+import ru.nyxsed.combobreaker.core.ui.DeckTile
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
-import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import java.time.Instant
@@ -71,6 +63,7 @@ object DeckLibraryTestTags {
     const val SEARCH = "deck_library_search"
     fun deckItem(deckId: Long) = "deck_item_$deckId"
     fun deckMenu(deckId: Long) = "deck_menu_$deckId"
+    fun deckActivate(deckId: Long) = "deck_activate_$deckId"
 }
 
 @Composable
@@ -128,10 +121,10 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
         title = stringResource(R.string.deck_library_title),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            PrimaryFloatingButton(
                 onClick = actions.onAddDeck,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.deck_library_add)) },
+                text = stringResource(R.string.deck_library_add),
+                icon = Icons.Filled.Add,
                 modifier = Modifier.testTag(DeckLibraryTestTags.ADD_DECK),
             )
         },
@@ -176,10 +169,10 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
             title = { Text(stringResource(R.string.deck_delete_title)) },
             text = { Text(stringResource(R.string.deck_delete_message, pending.deck.name)) },
             confirmButton = {
-                TextButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) }
+                DestructiveButton(onClick = actions.onDeleteConfirm) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) }
+                TertiaryButton(onClick = actions.onDeleteDismiss) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -188,23 +181,15 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
 
 @Composable
 private fun SearchAndFilters(state: DeckLibraryUiState, formats: List<DeckFormat>, actions: DeckLibraryActions) {
-    OutlinedTextField(
-        value = state.query,
-        onValueChange = actions.onQueryChange,
+    ThemedSearchField(
+        query = state.query,
+        onQueryChange = actions.onQueryChange,
+        placeholder = stringResource(R.string.deck_library_search),
+        clearDescription = stringResource(R.string.deck_library_clear_search),
         modifier = Modifier
-            .fillMaxWidth()
             .padding(horizontal = Spacing.m)
+            .padding(top = Spacing.s)
             .testTag(DeckLibraryTestTags.SEARCH),
-        singleLine = true,
-        placeholder = { Text(stringResource(R.string.deck_library_search)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (state.query.isNotEmpty()) {
-                IconButton(onClick = { actions.onQueryChange("") }) {
-                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.deck_library_clear_search))
-                }
-            }
-        },
     )
     if (formats.size > 1) {
         LazyRow(
@@ -212,14 +197,14 @@ private fun SearchAndFilters(state: DeckLibraryUiState, formats: List<DeckFormat
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             item {
-                FilterChip(
+                ThemedFilterChip(
                     selected = state.formatFilter == null,
                     onClick = { actions.onFormatFilterChange(null) },
                     label = { Text(stringResource(R.string.deck_library_all_formats)) },
                 )
             }
             items(formats) { format ->
-                FilterChip(
+                ThemedFilterChip(
                     selected = state.formatFilter == format,
                     onClick = { actions.onFormatFilterChange(if (state.formatFilter == format) null else format) },
                     label = { Text(stringResource(format.labelRes())) },
@@ -233,75 +218,26 @@ private fun SearchAndFilters(state: DeckLibraryUiState, formats: List<DeckFormat
 
 @Composable
 private fun DeckSummaryCard(summary: DeckSummary, actions: DeckLibraryActions) {
-    val deck = summary.deck
-    ElevatedCard(
-        onClick = { actions.onDeckClick(deck.id) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(DeckLibraryTestTags.deckItem(deck.id)),
+    val deckId = summary.deck.id
+    DeckTile(
+        summary = summary,
+        onClick = { actions.onDeckClick(deckId) },
+        modifier = Modifier.testTag(DeckLibraryTestTags.deckItem(deckId)),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            DeckFaceImage(
-                faces = summary.faceCards,
-                deckName = deck.name,
-                width = 64.dp,
-                modifier = Modifier.padding(start = Spacing.m, top = Spacing.m, bottom = Spacing.m),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = Spacing.m, top = Spacing.m, bottom = Spacing.m),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        DeckMenu(summary, actions)
+        // The quick way to start playing with another deck.
+        if (!summary.deck.isActive) {
+            ThemedIconButton(
+                onClick = { actions.onSetActive(deckId) },
+                modifier = Modifier.testTag(DeckLibraryTestTags.deckActivate(deckId)),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    Text(
-                        deck.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (deck.isActive) ActiveBadge()
-                }
-                Text(
-                    stringResource(
-                        R.string.deck_library_counts,
-                        stringResource(deck.format.labelRes()),
-                        pluralStringResource(R.plurals.cards_count, summary.deckCardCount, summary.deckCardCount),
-                        summary.sideboardCardCount,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (summary.commanderNames.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.deck_library_commanders, summary.commanderNames.joinToString(", ")),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Text(
-                    stringResource(
-                        R.string.deck_library_source_and_date,
-                        stringResource(deck.source.type.labelRes()),
-                        deck.updatedAt.formatAsLocalDate(),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = stringResource(R.string.deck_action_make_active),
+                    tint = MaterialTheme.tokens.colors.textDisabled,
                 )
             }
-            DeckMenu(summary, actions)
         }
-    }
-}
-
-@Composable
-fun ActiveBadge(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Filled.Star,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        StatusBadge(text = stringResource(R.string.deck_active))
     }
 }
 
@@ -310,7 +246,7 @@ private fun DeckMenu(summary: DeckSummary, actions: DeckLibraryActions) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val deckId = summary.deck.id
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(DeckLibraryTestTags.deckMenu(deckId))) {
+        ThemedIconButton(onClick = { expanded = true }, modifier = Modifier.testTag(DeckLibraryTestTags.deckMenu(deckId))) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

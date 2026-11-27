@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
@@ -135,6 +135,7 @@ private fun Cards(details: ComboDetails, onOpenCard: (ComboCardEntry) -> Unit) {
             cardName = card.name,
             imageUrls = comboCardImageUrls(entry),
             headline = stringResource(R.string.deck_details_card_line, card.quantity, card.name),
+            manaCost = entry.deckCard?.card?.manaCost,
             imageWidth = 56.dp,
             onImageClick = { onOpenCard(entry) },
             imageClickLabel = stringResource(R.string.card_finder_open_card),
@@ -239,7 +240,7 @@ private fun Steps(steps: String) {
 private fun SourceLink(details: ComboDetails) {
     val uriHandler = LocalUriHandler.current
     Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Button(
+        PrimaryButton(
             onClick = { uriHandler.openUri(details.match.combo.url) },
             modifier = Modifier
                 .fillMaxWidth()

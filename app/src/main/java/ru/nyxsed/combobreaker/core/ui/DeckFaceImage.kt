@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,6 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.core.designsystem.component.CARD_ASPECT_RATIO
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
+import ru.nyxsed.combobreaker.core.designsystem.theme.CardPictureShape
 import ru.nyxsed.combobreaker.core.model.DeckFaceCard
 
 object DeckFaceTestTags {
@@ -53,7 +53,7 @@ fun DeckFaceImage(
                     Modifier
                         .fillMaxWidth(PAIR_CARD_FRACTION)
                         .align(Alignment.BottomEnd)
-                        .shadow(4.dp, MaterialTheme.shapes.extraSmall),
+                        .shadow(4.dp, CardPictureShape),
                 )
             }
         }

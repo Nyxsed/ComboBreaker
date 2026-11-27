@@ -1,26 +1,61 @@
 package ru.nyxsed.combobreaker.core.designsystem.component
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 
-/** A small colored label, e.g. "Active". */
+enum class BadgeStyle {
+    /** A state worth noticing, e.g. "Active" or "Saved". */
+    ACCENT,
+
+    /** A plain fact, e.g. a format or a count. */
+    NEUTRAL,
+
+    WARNING,
+}
+
+/** A small label in the shape of the theme, with an optional icon. */
 @Composable
-fun StatusBadge(text: String, modifier: Modifier = Modifier) {
+fun StatusBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: BadgeStyle = BadgeStyle.ACCENT,
+    icon: ImageVector? = null,
+) {
+    val tokens = MaterialTheme.tokens
+    val (container, content, edge) = when (style) {
+        BadgeStyle.ACCENT -> Triple(tokens.colors.selected, tokens.colors.onSelected, tokens.effects.selectedBorder)
+        BadgeStyle.NEUTRAL -> Triple(tokens.colors.surfaceVariant, tokens.colors.textPrimary, tokens.colors.border)
+        BadgeStyle.WARNING ->
+            Triple(tokens.colors.warningContainer, tokens.colors.onWarningContainer, tokens.colors.warning)
+    }
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = tokens.shapes.badge,
+        color = container,
+        contentColor = content,
+        border = BorderStroke(tokens.shapes.borderWidth, edge),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.s, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Text(text = text, style = tokens.typography.technicalLabel)
+        }
     }
 }

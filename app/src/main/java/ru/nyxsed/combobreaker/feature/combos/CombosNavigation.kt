@@ -24,7 +24,7 @@ import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckHeader
+import ru.nyxsed.combobreaker.core.ui.ActiveDeckCard
 import ru.nyxsed.combobreaker.core.ui.DeckChoiceList
 import ru.nyxsed.combobreaker.core.ui.GoToDecksButton
 import ru.nyxsed.combobreaker.core.ui.SwitchDeckDialog
@@ -156,7 +156,7 @@ fun CombosScreen(
                 .padding(padding),
         ) {
             state.activeDeck?.let { activeDeck ->
-                ActiveDeckHeader(
+                ActiveDeckCard(
                     deck = activeDeck,
                     onSwitchDeck = viewModel::onSwitchDeckRequest,
                     switchTestTag = CombosTabTestTags.SWITCH_DECK,
