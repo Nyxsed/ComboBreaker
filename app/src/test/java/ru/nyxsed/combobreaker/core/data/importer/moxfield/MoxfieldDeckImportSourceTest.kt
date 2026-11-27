@@ -179,6 +179,29 @@ class MoxfieldDeckImportSourceTest {
     }
 
     @Test
+    fun `power, toughness and flavor text are read, of the faces when the card has none`() = runTest {
+        // Field names as in real responses of the v3 endpoint.
+        respond(
+            200,
+            """{"publicId":"x","name":"Deck","boards":{"mainboard":{"cards":{
+              "a":{"quantity":1,"card":{"name":"Elf","power":"1","toughness":"*","flavor_text":" A story. "}},
+              "b":{"quantity":1,"card":{"name":"Two // Faces","card_faces":[
+                {"name":"Two","power":"2","toughness":"3"},{"name":"Faces","power":"4","toughness":"5"}]}},
+              "c":{"quantity":1,"card":{"name":"Spell"}}}}}}""",
+        )
+
+        val cards = importOk().cards.associateBy { it.cardName }
+
+        val elf = cards.getValue("Elf")
+        assertEquals("1" to "*", elf.cardData?.power to elf.cardData?.toughness)
+        assertEquals("A story.", elf.printing.flavorText)
+        val faces = cards.getValue("Two // Faces").cardData
+        assertEquals("2 // 4" to "3 // 5", faces?.power to faces?.toughness)
+        assertNull(cards.getValue("Spell").cardData?.power)
+        assertNull(cards.getValue("Spell").printing.flavorText)
+    }
+
+    @Test
     fun `private or missing deck is DeckNotAvailable without fallback`() = runTest {
         respond(404, """{"title":"Not Found","status":404}""")
 

@@ -23,6 +23,7 @@ data class PlayPlanRoute(val deckId: Long, val matchupId: Long)
 fun NavGraphBuilder.playModeGraph(
     navController: NavController,
     onOpenDecks: () -> Unit,
+    onOpenDeck: (deckId: Long) -> Unit,
 ) {
     navigation<PlayModeGraph>(startDestination = PlayModeRoute) {
         composable<PlayModeRoute> {
@@ -31,6 +32,7 @@ fun NavGraphBuilder.playModeGraph(
                     navController.navigate(PlayPlanRoute(deckId, matchupId)) { launchSingleTop = true }
                 },
                 onOpenDecks = onOpenDecks,
+                onOpenDeck = onOpenDeck,
             )
         }
         composable<PlayPlanRoute> {

@@ -47,6 +47,7 @@ class DeckImportFlowTest {
     }
 
     private fun importTextDeck(name: String, list: String) {
+        composeRule.runOnUiThread { composeRule.activity.clearClipboard() }
         composeRule.onNodeWithTag(DeckLibraryTestTags.ADD_DECK).performClick()
         composeRule.onNode(hasText(string(R.string.import_mode_text)) and isSelectable()).performClick()
         composeRule.onNodeWithTag(ImportDeckTestTags.TEXT).performTextInput(list)
@@ -98,6 +99,10 @@ class DeckImportFlowTest {
         // The junk line is also in the text field behind the dialog; check the dialog text only.
         composeRule.onNode(hasText("this line is junk", substring = true) and !hasSetTextAction()).assertIsDisplayed()
         text(string(R.string.import_done_open)).performClick()
+        // The deck page loads after the navigation.
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("4 × Lightning Bolt").fetchSemanticsNodes().isNotEmpty()
+        }
         text("4 × Lightning Bolt").assertIsDisplayed()
     }
 

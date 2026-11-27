@@ -87,7 +87,6 @@
     <string name="deck_library_clear_search">Очистить поиск</string>
     <string name="deck_library_all_formats">Все форматы</string>
     <string name="deck_library_no_matches">Нет колод, подходящих под поиск и фильтр.</string>
-    <string name="deck_library_commanders">Командир: %1$s</string>
     <string name="deck_library_source_and_date">%1$s · обновлено %2$s</string>
     <string name="deck_active">Активная</string>
     <string name="deck_action_open">Открыть</string>
@@ -133,20 +132,7 @@
 
     <!-- feature/decks: card details -->
     <string name="card_details_title">Карта</string>
-    <string name="card_details_in_deck">В колоде</string>
-    <string name="card_details_data">Данные карты</string>
     <string name="card_details_no_data">Источник импорта передал только название карты. Данные карты появятся после импорта колоды из Moxfield, где она есть.</string>
-    <string name="card_details_mana_cost">Мана-стоимость</string>
-    <string name="card_details_mana_value">Мана-ценность</string>
-    <string name="card_details_colors">Цвета</string>
-    <string name="card_details_color_identity">Цветовая принадлежность</string>
-    <string name="card_details_printings">Издание и отделка</string>
-    <string name="card_details_type">Тип</string>
-    <string name="card_details_text">Текст</string>
-    <string name="card_details_identifiers">Идентификаторы</string>
-    <string name="card_details_no_identifiers">Источник не передал идентификаторы карты.</string>
-    <string name="card_details_source_card_id">ID карты в источнике</string>
-    <string name="card_details_printing_id">ID издания</string>
 
     <!-- feature/matchups: list on the deck page -->
     <string name="matchups_add">Добавить матчап</string>
@@ -246,7 +232,6 @@
     <string name="combos_none_title">Комбинации не найдены</string>
     <string name="combos_none_message">В базе %1$s нет комбинаций, которые есть в колоде или которым не хватает одного элемента.</string>
     <string name="combos_category_empty">В этой категории комбинаций нет.</string>
-    <string name="combos_attribution">Данные о комбинациях: %1$s</string>
     <string name="combos_no_deck_title">Нет активной колоды</string>
     <string name="combos_no_deck_message">Добавьте колоду, чтобы увидеть здесь её комбинации.</string>
 
@@ -270,7 +255,7 @@
     <string name="combo_required_cards">Нужно карт: %1$d</string>
     <string name="combo_not_legal_in_commander">Запрещена в Commander</string>
     <string name="combo_spoiler">Есть ещё не выпущенные карты</string>
-    <string name="combo_color_identity">Цветовая принадлежность: %1$s</string>
+    <string name="combo_color_identity">Цвета комбинации:</string>
 
     <string name="combo_details_title">Комбинация</string>
     <string name="combo_details_cards">Карты</string>
@@ -570,6 +555,8 @@
     <string name="appearance_sample_error">Так выглядит ошибка.</string>
     <string name="appearance_sample_advice">Пример совета: на ранних ходах держите {G} открытой и приберегите ответ на их ключевое заклинание.</string>
     <string name="app_theme_moxfield_description">Спокойная и практичная, с аметистовыми акцентами.</string>
-    <string name="app_theme_stardust_description">Выразительная: фиолетовый, золото и маджента, скошенные формы, заголовки с засечками.</string>
-    <string name="app_theme_cyberpunk_description">Футуристичная: срезанные углы, неоновые циан и жёлтый, сдержанное свечение.</string>
+    <string name="app_theme_stardust_description">Выразительная: фиолетовый, золото и маджента, скруглённые формы, заголовки с засечками.</string>
+    <string name="app_theme_cyberpunk_description">Футуристичная: сигнальный жёлтый с цианом и красным, срезанные углы, сдержанное свечение.</string>
+    <string name="import_from_clipboard">Ссылка взята из буфера обмена</string>
+    <string name="card_details_open_scryfall">Открыть на Scryfall</string>
 </resources>

@@ -59,6 +59,7 @@ data class PlayModeActions(
     val onSwitchDeckDismiss: () -> Unit = {},
     val onMatchupSelected: (deckId: Long, matchupId: Long) -> Unit = { _, _ -> },
     val onOpenDecks: () -> Unit = {},
+    val onOpenDeck: (deckId: Long) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
     val onRetry: () -> Unit = {},
 )
@@ -67,6 +68,7 @@ data class PlayModeActions(
 fun PlayModeScreen(
     onMatchupSelected: (deckId: Long, matchupId: Long) -> Unit,
     onOpenDecks: () -> Unit,
+    onOpenDeck: (deckId: Long) -> Unit,
     viewModel: PlayModeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +80,7 @@ fun PlayModeScreen(
             onSwitchDeckDismiss = viewModel::onSwitchDeckDismiss,
             onMatchupSelected = onMatchupSelected,
             onOpenDecks = onOpenDecks,
+            onOpenDeck = onOpenDeck,
             onActionErrorShown = viewModel::onActionErrorShown,
             onRetry = viewModel::onRetry,
         ),
@@ -148,6 +151,7 @@ private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActi
                 deck = activeDeck,
                 onSwitchDeck = actions.onSwitchDeckRequest,
                 switchTestTag = PlayModeTestTags.SWITCH_DECK,
+                onOpenDeck = actions.onOpenDeck,
                 modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
             )
         }

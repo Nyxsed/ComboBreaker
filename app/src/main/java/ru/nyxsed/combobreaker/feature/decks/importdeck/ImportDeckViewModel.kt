@@ -37,6 +37,8 @@ data class ImportDeckUiState(
     /** Error that prevents showing the form at all (e.g. the deck to update was deleted). */
     val loadError: AppError? = null,
     val isImporting: Boolean = false,
+    /** The link was taken from the clipboard and its import started by itself. */
+    val isFromClipboard: Boolean = false,
     val error: AppError? = null,
     /** Set when the deck is saved; the screen shows warnings (if any) and navigates on. */
     val result: ImportResult? = null,
@@ -56,18 +58,33 @@ data class ImportResult(
 
 @HiltViewModel
 class ImportDeckViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val importDeck: ImportDeckUseCase,
     private val deckRepository: DeckRepository,
 ) : ViewModel() {
 
-    private val targetDeckId: Long? = savedStateHandle.toRoute<ImportDeckRoute>().deckId
+    private val route = savedStateHandle.toRoute<ImportDeckRoute>()
+    private val targetDeckId: Long? = route.deckId
 
     private val _uiState = MutableStateFlow(ImportDeckUiState(isUpdate = targetDeckId != null))
     val uiState: StateFlow<ImportDeckUiState> = _uiState.asStateFlow()
 
     init {
-        if (targetDeckId != null) prefillFromDeck(targetDeckId)
+        val clipboardLink = route.clipboardLink
+        when {
+            targetDeckId != null -> prefillFromDeck(targetDeckId)
+            clipboardLink != null -> importFromClipboard(clipboardLink)
+        }
+    }
+
+    private fun importFromClipboard(link: String) {
+        // Only once: a screen restored after the process died must not import the deck again.
+        val isStarted = savedStateHandle.get<Boolean>(CLIPBOARD_STARTED) == true
+        _uiState.update { it.copy(link = link, isFromClipboard = !isStarted) }
+        if (!isStarted) {
+            savedStateHandle[CLIPBOARD_STARTED] = true
+            onSubmit()
+        }
     }
 
     fun onModeChange(mode: ImportInputKind) {
@@ -137,5 +154,9 @@ class ImportDeckViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val CLIPBOARD_STARTED = "clipboard_import_started"
     }
 }

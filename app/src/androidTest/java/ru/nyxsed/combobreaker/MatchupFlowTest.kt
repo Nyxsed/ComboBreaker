@@ -62,6 +62,7 @@ class MatchupFlowTest {
     }
 
     private fun importDeckAndOpenMatchups() {
+        composeRule.runOnUiThread { composeRule.activity.clearClipboard() }
         composeRule.onNodeWithTag(DeckLibraryTestTags.ADD_DECK).performClick()
         composeRule.onNode(hasText(string(R.string.import_mode_text)) and isSelectable()).performClick()
         composeRule.onNodeWithTag(ImportDeckTestTags.TEXT)

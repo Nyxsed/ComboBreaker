@@ -16,7 +16,7 @@ interface DeckCardDao {
         """
         SELECT c.*, dc.quantity AS quantity, dc.board AS board,
             dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
-            dc.rarity, dc.finish
+            dc.rarity, dc.finish, dc.flavor_text
         FROM deck_cards AS dc
         INNER JOIN cards AS c ON c.id = dc.card_id
         WHERE dc.deck_id = :deckId
@@ -29,7 +29,7 @@ interface DeckCardDao {
         """
         SELECT c.*, dc.quantity AS quantity, dc.board AS board,
             dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
-            dc.rarity, dc.finish
+            dc.rarity, dc.finish, dc.flavor_text
         FROM deck_cards AS dc
         INNER JOIN cards AS c ON c.id = dc.card_id
         WHERE dc.deck_id = :deckId
@@ -43,7 +43,7 @@ interface DeckCardDao {
         SELECT d.id AS deck_id, d.name AS deck_name, d.is_active AS deck_is_active,
             c.*, dc.quantity AS quantity, dc.board AS board,
             dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
-            dc.rarity, dc.finish
+            dc.rarity, dc.finish, dc.flavor_text
         FROM decks AS d
         LEFT JOIN deck_cards AS dc ON dc.deck_id = d.id AND dc.board IN (:boards)
         LEFT JOIN cards AS c ON c.id = dc.card_id

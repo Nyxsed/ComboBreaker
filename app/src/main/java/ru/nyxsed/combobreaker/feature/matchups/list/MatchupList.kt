@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -56,6 +59,12 @@ data class MatchupListActions(
     val onDelete: (MatchupOverview) -> Unit = {},
 )
 
+/** The one gap between the controls above the matchup list. */
+val MatchupControlGap = 12.dp
+
+/** At least the touch size, so a button takes no invisible space of its own around it. */
+val MatchupControlHeight = 48.dp
+
 /**
  * Matchups section of a deck page.
  *
@@ -71,14 +80,19 @@ fun LazyListScope.matchupList(
     aiMatchups: Map<Long, Boolean> = emptyMap(),
 ) {
     item(key = "matchup_toolbar") {
-        Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+        Column(
+            Modifier.padding(horizontal = Spacing.m, vertical = MatchupControlGap),
+            verticalArrangement = Arrangement.spacedBy(MatchupControlGap),
+        ) {
             SecondaryButton(
                 onClick = actions.onAdd,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = MatchupControlHeight)
                     .testTag(MatchupListTestTags.ADD),
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(Spacing.s))
                 Text(stringResource(R.string.matchups_add))
             }
             if (totalCount > 0) {

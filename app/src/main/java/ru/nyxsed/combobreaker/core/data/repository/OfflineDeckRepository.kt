@@ -175,6 +175,8 @@ class OfflineDeckRepository @Inject constructor(
                 colors = data.colors.takeIf { it.isNotEmpty() }?.toColorString(),
                 colorIdentity = data.colorIdentity.takeIf { it.isNotEmpty() }?.toColorString(),
                 layout = data.layout,
+                power = data.power,
+                toughness = data.toughness,
             )
         }
         return cardId

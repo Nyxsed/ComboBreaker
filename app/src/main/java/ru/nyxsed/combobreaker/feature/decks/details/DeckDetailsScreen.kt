@@ -4,9 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -45,6 +49,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
+import ru.nyxsed.combobreaker.core.designsystem.component.SparklesIcon
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTab
@@ -68,6 +73,8 @@ import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.combos.list.CombosPanel
+import ru.nyxsed.combobreaker.feature.matchups.list.MatchupControlGap
+import ru.nyxsed.combobreaker.feature.matchups.list.MatchupControlHeight
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
 import ru.nyxsed.combobreaker.feature.matchups.list.matchupList
 import java.time.Instant
@@ -209,7 +216,6 @@ fun DeckDetailsContent(
                         state = cardsListState,
                     ) {
                         deckHeader(content)
-                        if (content.deck.isActive) generatePlansButton(actions.onGeneratePlans)
                         notesSection(content.deck, actions)
                         cardSections(content.boards, actions)
                     }
@@ -353,9 +359,15 @@ private fun LazyListScope.generatePlansButton(onClick: () -> Unit) {
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+                // The same gap as between the other controls above the list.
+                .padding(start = Spacing.m, end = Spacing.m, top = MatchupControlGap)
+                .heightIn(min = MatchupControlHeight)
                 .testTag(DeckDetailsTestTags.GENERATE_PLANS),
-        ) { Text(stringResource(R.string.ai_generate_plans)) }
+        ) {
+            Icon(SparklesIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(Spacing.s))
+            Text(stringResource(R.string.ai_generate_plans))
+        }
     }
 }
 
@@ -394,39 +406,44 @@ private fun LazyListScope.cardSections(boards: List<BoardSection>, actions: Deck
                 ),
             )
         }
-        section.groups.forEach { group ->
-            item(key = "type_${section.board}_${group.category}") {
-                Text(
-                    stringResource(
-                        R.string.deck_details_section_with_count,
-                        stringResource(group.category.labelRes()),
-                        group.totalQuantity,
-                    ),
-                    style = MaterialTheme.tokens.typography.technicalLabel,
-                    color = MaterialTheme.tokens.colors.textSecondary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.tokens.colors.surfaceVariant)
-                        .padding(horizontal = Spacing.m, vertical = 6.dp)
-                        .testTag(DeckDetailsTestTags.type(section.board, group.category)),
-                )
+        if (section.board == DeckBoard.MAIN) {
+            section.groups.forEach { group ->
+                item(key = "type_${section.board}_${group.category}") {
+                    Text(
+                        stringResource(
+                            R.string.deck_details_section_with_count,
+                            stringResource(group.category.labelRes()),
+                            group.totalQuantity,
+                        ),
+                        style = MaterialTheme.tokens.typography.technicalLabel,
+                        color = MaterialTheme.tokens.colors.textSecondary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.tokens.colors.surfaceVariant)
+                            .padding(horizontal = Spacing.m, vertical = 6.dp)
+                            .testTag(DeckDetailsTestTags.type(section.board, group.category)),
+                    )
+                }
+                cardRows(section.board, group.cards, actions)
             }
-            items(group.cards, key = { "card_${section.board}_${it.card.id}" }) { deckCard ->
-                CardListItem(
-                    cardName = deckCard.card.name,
-                    imageUrls = rememberCardImageUrls(deckCard.card.name, deckCard.printing),
-                    headline = stringResource(
-                        R.string.deck_details_card_line,
-                        deckCard.quantity,
-                        deckCard.card.name,
-                    ),
-                    manaCost = deckCard.card.manaCost,
-                    modifier = Modifier
-                        .clickable { actions.onCardClick(deckCard.card.id) }
-                        .testTag(DeckDetailsTestTags.card(section.board, deckCard.card.id)),
-                )
-            }
+        } else {
+            // The same order, by type and then by name, without headers between the types.
+            cardRows(section.board, section.groups.flatMap { it.cards }, actions)
         }
+    }
+}
+
+private fun LazyListScope.cardRows(board: DeckBoard, cards: List<DeckCard>, actions: DeckDetailsActions) {
+    items(cards, key = { "card_${board}_${it.card.id}" }) { deckCard ->
+        CardListItem(
+            cardName = deckCard.card.name,
+            imageUrls = rememberCardImageUrls(deckCard.card.name, deckCard.printing),
+            headline = stringResource(R.string.deck_details_card_line, deckCard.quantity, deckCard.card.name),
+            manaCost = deckCard.card.manaCost,
+            modifier = Modifier
+                .clickable { actions.onCardClick(deckCard.card.id) }
+                .testTag(DeckDetailsTestTags.card(board, deckCard.card.id)),
+        )
     }
 }
 

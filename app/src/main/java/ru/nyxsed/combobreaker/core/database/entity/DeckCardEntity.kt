@@ -56,4 +56,6 @@ data class PrintingEmbedded(
     val collectorNumber: String? = null,
     val rarity: String? = null,
     val finish: CardFinish? = null,
+    @ColumnInfo(name = "flavor_text")
+    val flavorText: String? = null,
 )

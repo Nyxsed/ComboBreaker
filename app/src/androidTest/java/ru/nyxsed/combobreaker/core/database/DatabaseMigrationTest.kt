@@ -284,6 +284,37 @@ class DatabaseMigrationTest {
         assertEquals(0, rows("matchup_ai_info"))
     }
 
+    @Test
+    fun migrate8To9_addsCardFiguresAndKeepsCards() {
+        helper.createDatabase(testDbName, 8).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, notes, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Elves', 'PAUPER', 'my notes', 1, 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, colors, color_identity) VALUES (1, 'Wellwisher', '', 'G')")
+            execSQL(
+                "INSERT INTO deck_cards (deck_id, card_id, board, quantity, set_code) " +
+                    "VALUES (1, 1, 'MAIN', 4, 'ONS')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 9, true, *DatabaseMigrations.ALL)
+
+        db.query(
+            "SELECT c.name, c.power, c.toughness, dc.quantity, dc.set_code, dc.flavor_text " +
+                "FROM deck_cards AS dc JOIN cards AS c ON c.id = dc.card_id",
+        ).use {
+            it.moveToFirst()
+            assertEquals("Wellwisher", it.getString(0))
+            assertEquals(true, it.isNull(1))
+            assertEquals(true, it.isNull(2))
+            assertEquals(4, it.getInt(3))
+            assertEquals("ONS", it.getString(4))
+            assertEquals(true, it.isNull(5))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

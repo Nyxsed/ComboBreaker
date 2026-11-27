@@ -37,6 +37,23 @@ class CardImageLoadingTest {
     }
 
     @Test
+    fun `the page of a card is its printing or a search for the exact name`() {
+        val source = ScryfallCardImageSource()
+        val printing = CardPrinting(
+            printingId = "0000579f-7b35-4ed3-b44c-db2a538066fe",
+            setCode = "LTR",
+            collectorNumber = "169",
+        )
+
+        assertEquals("https://scryfall.com/card/ltr/169", source.pageUrl("Generous Ent", printing))
+        // Numbers of a text list may come from another numbering.
+        assertEquals(
+            "https://scryfall.com/search?q=%21%22Generous%20Ent%22",
+            source.pageUrl("Generous Ent", printing.copy(printingId = null)),
+        )
+    }
+
+    @Test
     fun `requests to the limited host are spaced out`() {
         var now = 1_000L
         val interceptor = RequestSpacingInterceptor("api.example", 500, now = { now })

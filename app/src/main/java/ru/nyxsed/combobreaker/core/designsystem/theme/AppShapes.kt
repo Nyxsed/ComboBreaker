@@ -48,24 +48,21 @@ internal val MoxfieldShapes = AppShapes(
     cardElevation = 1.dp,
 )
 
-/** Rounded on one diagonal, sharp on the other: the movement of a manga panel. */
-private fun slanted(large: Dp, small: Dp) =
-    RoundedCornerShape(topStart = large, topEnd = small, bottomEnd = large, bottomStart = small)
-
+/** Stardust: only rounded corners, all four alike, and rounder than in the calm theme. */
 internal val StardustShapes = AppShapes(
     material = Shapes(
-        extraSmall = slanted(8.dp, 2.dp),
-        small = slanted(10.dp, 2.dp),
-        medium = slanted(16.dp, 4.dp),
-        large = slanted(18.dp, 4.dp),
-        extraLarge = slanted(24.dp, 6.dp),
+        extraSmall = RoundedCornerShape(10.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(18.dp),
+        large = RoundedCornerShape(20.dp),
+        extraLarge = RoundedCornerShape(26.dp),
     ),
-    card = slanted(16.dp, 4.dp),
-    button = slanted(14.dp, 3.dp),
-    field = slanted(10.dp, 2.dp),
-    chip = slanted(10.dp, 2.dp),
-    badge = slanted(8.dp, 1.dp),
-    indicator = slanted(14.dp, 3.dp),
+    card = RoundedCornerShape(18.dp),
+    button = RoundedCornerShape(16.dp),
+    field = RoundedCornerShape(14.dp),
+    chip = RoundedCornerShape(14.dp),
+    badge = RoundedCornerShape(10.dp),
+    indicator = RoundedCornerShape(16.dp),
     borderWidth = 1.5.dp,
     cardElevation = 2.dp,
 )

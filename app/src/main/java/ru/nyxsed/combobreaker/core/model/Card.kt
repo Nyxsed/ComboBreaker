@@ -27,6 +27,9 @@ data class Card(
     val colorIdentity: Set<MtgColor> = emptySet(),
     /** Scryfall layout, e.g. `normal`, `transform`, `modal_dfc`, `token`. */
     val layout: String? = null,
+    /** Of a creature or vehicle, as printed: may be `*`. For several faces, joined by ` // `. */
+    val power: String? = null,
+    val toughness: String? = null,
 )
 
 /** The five colors of Magic. [symbol] is the standard single-letter mana symbol. */

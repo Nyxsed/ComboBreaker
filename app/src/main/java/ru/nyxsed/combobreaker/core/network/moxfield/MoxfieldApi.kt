@@ -96,6 +96,9 @@ data class MoxfieldCardDto(
     val colors: List<String> = emptyList(),
     @SerialName("color_identity") val colorIdentity: List<String> = emptyList(),
     @SerialName("card_faces") val cardFaces: List<MoxfieldCardFaceDto> = emptyList(),
+    val power: String? = null,
+    val toughness: String? = null,
+    @SerialName("flavor_text") val flavorText: String? = null,
 )
 
 @Serializable
@@ -104,4 +107,6 @@ data class MoxfieldCardFaceDto(
     @SerialName("mana_cost") val manaCost: String? = null,
     @SerialName("type_line") val typeLine: String? = null,
     @SerialName("oracle_text") val oracleText: String? = null,
+    val power: String? = null,
+    val toughness: String? = null,
 )

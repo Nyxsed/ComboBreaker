@@ -24,6 +24,12 @@ interface DeckImportSource {
     fun canHandle(input: String): Boolean
 
     suspend fun import(input: String): AppResult<ImportedDeck>
+
+    /**
+     * The service's id of the deck [input] links to, found without the network; `null` for what
+     * is not a deck link of this source.
+     */
+    fun externalDeckId(input: String): String? = null
 }
 
 /** What the user gives to the importer. */
@@ -74,6 +80,8 @@ data class ImportedCardData(
     val colors: Set<MtgColor> = emptySet(),
     val colorIdentity: Set<MtgColor> = emptySet(),
     val layout: String? = null,
+    val power: String? = null,
+    val toughness: String? = null,
 )
 
 sealed interface ImportWarning {

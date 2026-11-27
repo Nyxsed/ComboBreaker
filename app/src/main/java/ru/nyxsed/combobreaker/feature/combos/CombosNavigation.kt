@@ -65,6 +65,7 @@ data class ComboTabCardDetailsRoute(
 fun NavGraphBuilder.combosGraph(
     navController: NavController,
     onOpenDecks: () -> Unit,
+    onOpenDeck: (deckId: Long) -> Unit,
 ) {
     navigation<CombosGraph>(startDestination = CombosRoute) {
         composable<CombosRoute> {
@@ -73,6 +74,7 @@ fun NavGraphBuilder.combosGraph(
                     navController.navigate(ActiveComboDetailsRoute(deckId, comboId)) { launchSingleTop = true }
                 },
                 onOpenDecks = onOpenDecks,
+                onOpenDeck = onOpenDeck,
             )
         }
         composable<ActiveComboDetailsRoute> {
@@ -134,6 +136,7 @@ object CombosTabTestTags {
 fun CombosScreen(
     onComboClick: (deckId: Long, comboId: String) -> Unit,
     onOpenDecks: () -> Unit,
+    onOpenDeck: (deckId: Long) -> Unit,
     viewModel: CombosTabViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -160,6 +163,7 @@ fun CombosScreen(
                     deck = activeDeck,
                     onSwitchDeck = viewModel::onSwitchDeckRequest,
                     switchTestTag = CombosTabTestTags.SWITCH_DECK,
+                    onOpenDeck = onOpenDeck,
                     modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
                 )
             }

@@ -39,10 +39,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,19 +71,16 @@ private fun Modifier.barEdge(atTop: Boolean): Modifier {
         drawRect(line, Offset(0f, y), Size(size.width, thin))
         when (tokens.ornament) {
             Ornament.NONE -> Unit
-            // A thick stroke of the accent with a slanted end.
-            Ornament.SLANT -> {
-                val height = 3.dp.toPx()
+            // A thick rounded stroke of the accent.
+            Ornament.CAPSULE -> {
+                val height = 4.dp.toPx()
                 val top = if (atTop) 0f else size.height - height
-                val end = size.width * 0.38f
-                val path = Path().apply {
-                    moveTo(0f, top)
-                    lineTo(end + height * 2, top)
-                    lineTo(end, top + height)
-                    lineTo(0f, top + height)
-                    close()
-                }
-                drawPath(path, accent)
+                drawRoundRect(
+                    accent,
+                    topLeft = Offset(16.dp.toPx(), top),
+                    size = Size(size.width * 0.34f, height),
+                    cornerRadius = CornerRadius(height / 2),
+                )
             }
             // A short bright segment and a tick, like the frame of a display.
             Ornament.HUD -> {

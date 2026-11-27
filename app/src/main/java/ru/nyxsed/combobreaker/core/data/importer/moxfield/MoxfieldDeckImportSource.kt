@@ -47,6 +47,8 @@ class MoxfieldDeckImportSource @Inject constructor(
     override val type = DeckSourceType.MOXFIELD
     override val kind = ImportInputKind.LINK
 
+    override fun externalDeckId(input: String): String? = parseDeckId(input)
+
     override fun canHandle(input: String): Boolean = parseDeckId(input) != null
 
     override suspend fun import(input: String): AppResult<ImportedDeck> {

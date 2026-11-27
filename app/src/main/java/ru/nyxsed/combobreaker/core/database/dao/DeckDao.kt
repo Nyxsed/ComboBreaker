@@ -48,7 +48,7 @@ interface DeckDao {
         """
         SELECT dc.deck_id AS deck_id, c.id AS card_id, c.name AS name, dc.board AS board,
             dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
-            dc.rarity, dc.finish
+            dc.rarity, dc.finish, dc.flavor_text
         FROM decks AS d
         INNER JOIN deck_cards AS dc
             ON dc.deck_id = d.id AND (dc.card_id = d.face_card_id OR dc.card_id = d.second_face_card_id)

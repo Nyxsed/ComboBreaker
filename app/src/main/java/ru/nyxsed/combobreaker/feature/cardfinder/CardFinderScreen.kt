@@ -214,7 +214,7 @@ private fun Results(
     ) {
         decksById[result.deckId]?.let { activeDeck ->
             item(key = "deck") {
-                ActiveDeckCard(activeDeck, actions.onSwitchDeckRequest, CardFinderTestTags.SWITCH_DECK)
+                ActiveDeckCard(activeDeck, actions.onSwitchDeckRequest, CardFinderTestTags.SWITCH_DECK, actions.onOpenDeck)
             }
         }
         item(key = "disclaimer") {

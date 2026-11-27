@@ -31,3 +31,6 @@ object ManaPalette {
         },
     )
 }
+
+/** The drawing color of the app's own vector icons; whatever shows an icon tints it. */
+val IconInk = Color(0xFF000000)

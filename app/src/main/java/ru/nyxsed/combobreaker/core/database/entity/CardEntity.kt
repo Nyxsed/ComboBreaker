@@ -40,4 +40,6 @@ data class CardEntity(
     val colors: String = "",
     /** Scryfall layout, e.g. `normal`, `transform`. */
     val layout: String? = null,
+    val power: String? = null,
+    val toughness: String? = null,
 )

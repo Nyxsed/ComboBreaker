@@ -85,6 +85,8 @@ fun CardEntity.toModel(): Card = Card(
     colors = colors.toColorSet(),
     colorIdentity = colorIdentity.toColorSet(),
     layout = layout,
+    power = power,
+    toughness = toughness,
 )
 
 fun DeckCardRow.toModel(): DeckCard = DeckCard(
@@ -122,6 +124,7 @@ fun PrintingEmbedded.toModel(): CardPrinting = CardPrinting(
     collectorNumber = collectorNumber,
     rarity = rarity,
     finish = finish,
+    flavorText = flavorText,
 )
 
 fun CardPrinting.toEmbedded(): PrintingEmbedded = PrintingEmbedded(
@@ -132,6 +135,7 @@ fun CardPrinting.toEmbedded(): PrintingEmbedded = PrintingEmbedded(
     collectorNumber = collectorNumber,
     rarity = rarity,
     finish = finish,
+    flavorText = flavorText,
 )
 
 fun MatchupEntity.toModel(): Matchup = Matchup(

@@ -122,7 +122,12 @@ internal fun ThemePreview(modifier: Modifier = Modifier) {
             ) {
                 DeckTile(ThemeSample.activeDeck, onClick = {})
                 DeckTile(ThemeSample.libraryDeck, onClick = {})
-                ActiveDeckCard(ThemeSample.activeDeck, onSwitchDeck = {}, switchTestTag = "theme_preview_switch")
+                ActiveDeckCard(
+                    ThemeSample.activeDeck,
+                    onSwitchDeck = {},
+                    switchTestTag = "theme_preview_switch",
+                    onOpenDeck = {},
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s),

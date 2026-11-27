@@ -24,6 +24,32 @@ class ScryfallCardImageSource @Inject constructor() : CardImageSource {
         }
     }
 
+    /**
+     * `scryfall.com/card/{set}/{number}` of a printing known by its Scryfall id, whose set code
+     * and number are therefore Scryfall's own; otherwise a search for the exact name. Both
+     * addresses lead to the page of the card.
+     */
+    override fun pageUrl(cardName: String, printing: CardPrinting): String? {
+        val set = printing.setCode?.takeIf { it.isNotBlank() }
+        val number = printing.collectorNumber?.takeIf { it.isNotBlank() }
+        val isScryfallPrinting = printing.printingId?.let(SCRYFALL_ID::matches) == true
+        return when {
+            isScryfallPrinting && set != null && number != null -> SITE_URL.newBuilder()
+                .addPathSegment("card")
+                .addPathSegment(set.lowercase())
+                .addPathSegment(number)
+                .build()
+                .toString()
+            cardName.isNotBlank() -> SITE_URL.newBuilder()
+                .addPathSegment("search")
+                // "!" asks for a card of exactly this name.
+                .addQueryParameter("q", "!\"$cardName\"")
+                .build()
+                .toString()
+            else -> null
+        }
+    }
+
     private fun imageUrl(path: okhttp3.HttpUrl.Builder.() -> Unit): String =
         CARDS_URL.newBuilder()
             .apply(path)
@@ -35,6 +61,7 @@ class ScryfallCardImageSource @Inject constructor() : CardImageSource {
     companion object {
         const val API_HOST = "api.scryfall.com"
         private val CARDS_URL = "https://$API_HOST/cards".toHttpUrl()
+        private val SITE_URL = "https://scryfall.com/".toHttpUrl()
         private val SCRYFALL_ID =
             Regex("""[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}""")
     }

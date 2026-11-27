@@ -21,9 +21,13 @@ data object DeckLibraryRoute
 @Serializable
 data class DeckDetailsRoute(val deckId: Long)
 
-/** Import of a new deck, or re-import (update) of [deckId]. */
+/**
+ * Import of a new deck, or re-import (update) of [deckId].
+ *
+ * @param clipboardLink a new deck's link from the clipboard, imported without further taps.
+ */
 @Serializable
-data class ImportDeckRoute(val deckId: Long? = null)
+data class ImportDeckRoute(val deckId: Long? = null, val clipboardLink: String? = null)
 
 /**
  * A card of a deck ([cardId]), or a card of a deck's combo that the deck does not list
@@ -40,7 +44,8 @@ data class CardDetailsRoute(
 
 fun NavController.navigateToDeckDetails(deckId: Long) = navigate(DeckDetailsRoute(deckId))
 
-fun NavController.navigateToImport(deckId: Long?) = navigate(ImportDeckRoute(deckId))
+fun NavController.navigateToImport(deckId: Long?, clipboardLink: String? = null) =
+    navigate(ImportDeckRoute(deckId, clipboardLink)) { launchSingleTop = true }
 
 fun NavController.navigateToCardDetails(deckId: Long, cardId: Long) = navigate(CardDetailsRoute(deckId, cardId))
 
@@ -71,7 +76,7 @@ fun NavGraphBuilder.decksGraph(
         composable<DeckLibraryRoute> {
             DeckLibraryScreen(
                 onDeckClick = navController::navigateToDeckDetails,
-                onAddDeck = { navController.navigateToImport(null) },
+                onAddDeck = { link -> navController.navigateToImport(null, link) },
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
             )
         }

@@ -86,23 +86,6 @@ fun DeckTile(
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                if (summary.commanderNames.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.deck_library_commanders, summary.commanderNames.joinToString(", ")),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    stringResource(
-                        R.string.deck_library_source_and_date,
-                        stringResource(deck.source.type.labelRes()),
-                        deck.updatedAt.formatAsLocalDate(),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textSecondary,
-                )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, content = actions)
         }

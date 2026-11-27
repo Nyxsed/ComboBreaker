@@ -86,6 +86,7 @@ fun ComboBreakerApp(
                 playModeGraph(
                     navController = navController,
                     onOpenDecks = { tabs.switchTo(TopLevelDestination.DECKS) },
+                    onOpenDeck = { deckId -> tabs.openDeck(deckId, from = TopLevelDestination.PLAY_MODE) },
                 )
                 cardFinderGraph(
                     navController = navController,
@@ -95,6 +96,7 @@ fun ComboBreakerApp(
                 combosGraph(
                     navController = navController,
                     onOpenDecks = { tabs.switchTo(TopLevelDestination.DECKS) },
+                    onOpenDeck = { deckId -> tabs.openDeck(deckId, from = TopLevelDestination.COMBOS) },
                 )
                 settingsGraph(navController)
             }

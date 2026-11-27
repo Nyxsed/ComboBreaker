@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -151,5 +152,38 @@ class ThemeTokensTest {
         assertEquals(1, dark.map { it.typography.material.bodyMedium }.toSet().size)
         assertTrue(appThemeTokens(AppTheme.CYBERPUNK, true).shapes.card is CutCornerShape)
         assertTrue(appThemeTokens(AppTheme.MOXFIELD, true).shapes.card is RoundedCornerShape)
+    }
+
+    @Test
+    fun `stardust is only round and upright`() {
+        val tokens = appThemeTokens(AppTheme.STARDUST, isDark = true)
+        val shapes = with(tokens.shapes) {
+            listOf(card, button, field, chip, badge, indicator) +
+                with(material) { listOf(extraSmall, small, medium, large, extraLarge) }
+        }
+        shapes.forEach { shape ->
+            assertTrue(shape is RoundedCornerShape)
+            assertEquals("all four corners alike", 1, setOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).size)
+        }
+        val headings = with(tokens.typography) {
+            listOf(sectionTitle, technicalLabel, material.titleLarge, material.headlineSmall, material.titleMedium)
+        }
+        assertTrue(headings.none { it.fontStyle == FontStyle.Italic })
+    }
+
+    @Test
+    fun `in cyberpunk yellow leads and the red has no orange in it`() {
+        val dark = appThemeTokens(AppTheme.CYBERPUNK, isDark = true)
+        val yellow = dark.colors.action
+        assertEquals(yellow, dark.colors.primary)
+        assertEquals(yellow, dark.colors.accent)
+        assertEquals(yellow, dark.effects.selectedBorder)
+        listOf(false, true).map { appThemeTokens(AppTheme.CYBERPUNK, it).colors }.forEach { colors ->
+            listOf(colors.error, colors.tertiary).forEach { red ->
+                // Orange is a red with more green than blue.
+                assertTrue("$red", red.blue > red.green)
+                assertTrue("$red", red.red > 0.7f && red.green < 0.15f)
+            }
+        }
     }
 }

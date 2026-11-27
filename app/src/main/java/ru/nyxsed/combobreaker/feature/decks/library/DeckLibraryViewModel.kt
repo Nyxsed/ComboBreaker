@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.feature.decks.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.error.onFailure
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.usecase.FindNewDeckLinkUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
@@ -37,11 +39,17 @@ data class DeckLibraryUiState(
     val formatFilter: DeckFormat? = null,
     val deckPendingDeletion: DeckSummary? = null,
     val actionError: AppError? = null,
+    /** The import screen should be opened. */
+    val addDeck: AddDeckRequest? = null,
 )
+
+/** @param clipboardLink a new deck's link to import right away, taken from the clipboard. */
+data class AddDeckRequest(val clipboardLink: String?)
 
 @HiltViewModel
 class DeckLibraryViewModel @Inject constructor(
     private val deckRepository: DeckRepository,
+    private val findNewDeckLink: FindNewDeckLinkUseCase,
 ) : ViewModel() {
 
     private val retryTrigger = RetryTrigger()
@@ -49,12 +57,14 @@ class DeckLibraryViewModel @Inject constructor(
     private val formatFilter = MutableStateFlow<DeckFormat?>(null)
     private val pendingDeletion = MutableStateFlow<DeckSummary?>(null)
     private val actionError = MutableStateFlow<AppError?>(null)
+    private val addDeck = MutableStateFlow<AddDeckRequest?>(null)
+    private var addDeckJob: Job? = null
 
     private val decks = retryTrigger.restartable {
         deckRepository.observeDeckSummaries().asUiState(isEmpty = List<DeckSummary>::isEmpty)
     }
 
-    val uiState: StateFlow<DeckLibraryUiState> =
+    private val library =
         combine(decks, query, formatFilter, pendingDeletion, actionError) { decks, query, format, pending, error ->
             DeckLibraryUiState(
                 content = decks.toContent(query, format),
@@ -63,7 +73,22 @@ class DeckLibraryViewModel @Inject constructor(
                 deckPendingDeletion = pending,
                 actionError = error,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckLibraryUiState())
+        }
+
+    val uiState: StateFlow<DeckLibraryUiState> =
+        combine(library, addDeck) { state, request -> state.copy(addDeck = request) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckLibraryUiState())
+
+    /** @param clipboardText what the clipboard holds at the moment of the tap. */
+    fun onAddDeck(clipboardText: String?) {
+        if (addDeckJob?.isActive == true || addDeck.value != null) return
+        addDeckJob = viewModelScope.launch {
+            val link = findNewDeckLink(clipboardText)
+            addDeck.value = AddDeckRequest(link)
+        }
+    }
+
+    fun onAddDeckHandled() = addDeck.update { null }
 
     fun onQueryChange(value: String) = query.update { value }
 

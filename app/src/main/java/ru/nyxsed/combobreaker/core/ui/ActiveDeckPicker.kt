@@ -48,6 +48,8 @@ import ru.nyxsed.combobreaker.core.model.DeckSummary
 /**
  * The block of the active deck: its face, name, format, colors and a button to switch to another
  * deck. The one look of the active deck on every screen that works with it.
+ *
+ * @param onOpenDeck a tap on the block opens the page of the deck.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,12 +57,14 @@ fun ActiveDeckCard(
     deck: DeckSummary,
     onSwitchDeck: () -> Unit,
     switchTestTag: String,
+    onOpenDeck: (deckId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HighlightCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag(ActiveDeckTestTags.BLOCK),
+        onClick = { onOpenDeck(deck.deck.id) },
         glows = true,
     ) {
         Row(

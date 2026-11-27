@@ -38,7 +38,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         ComboMatchEntity::class,
         MatchupAiInfoEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -56,6 +56,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 6, to = 7),
         // v8: how AI-assisted matchups were produced (new table only).
         AutoMigration(from = 7, to = 8),
+        // v9: power, toughness and flavor text, shown on the page of a card.
+        AutoMigration(from = 8, to = 9),
     ],
 )
 @TypeConverters(InstantConverter::class)

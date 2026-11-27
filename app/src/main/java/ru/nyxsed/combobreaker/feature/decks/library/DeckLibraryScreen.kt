@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,6 +55,7 @@ import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.ui.DeckTile
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
+import ru.nyxsed.combobreaker.core.ui.clipboardText
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import java.time.Instant
@@ -69,16 +71,23 @@ object DeckLibraryTestTags {
 @Composable
 fun DeckLibraryScreen(
     onDeckClick: (deckId: Long) -> Unit,
-    onAddDeck: () -> Unit,
+    onAddDeck: (clipboardLink: String?) -> Unit,
     onReimport: (deckId: Long) -> Unit,
     viewModel: DeckLibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(state.addDeck) {
+        state.addDeck?.let { request ->
+            viewModel.onAddDeckHandled()
+            onAddDeck(request.clipboardLink)
+        }
+    }
     DeckLibraryContent(
         state = state,
         actions = DeckLibraryActions(
             onDeckClick = onDeckClick,
-            onAddDeck = onAddDeck,
+            onAddDeck = { viewModel.onAddDeck(context.clipboardText()) },
             onReimport = onReimport,
             onQueryChange = viewModel::onQueryChange,
             onFormatFilterChange = viewModel::onFormatFilterChange,

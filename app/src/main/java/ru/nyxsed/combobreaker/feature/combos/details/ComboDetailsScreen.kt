@@ -15,12 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
@@ -36,6 +38,8 @@ import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.ComboCategory
 import ru.nyxsed.combobreaker.core.model.ComboMatch
 import ru.nyxsed.combobreaker.core.model.ComboZone
+import ru.nyxsed.combobreaker.core.model.MtgColor
+import ru.nyxsed.combobreaker.core.ui.ColorIdentityIndicator
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
@@ -118,10 +122,17 @@ private fun Header(match: ComboMatch) {
             style = MaterialTheme.typography.bodyMedium,
         )
         if (match.combo.colorIdentity.isNotEmpty()) {
-            Text(
-                stringResource(R.string.combo_color_identity, match.combo.colorIdentity),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Text(stringResource(R.string.combo_color_identity), style = MaterialTheme.typography.bodyMedium)
+                // Letters of the database, e.g. "UB"; "C" means no color.
+                ColorIdentityIndicator(
+                    match.combo.colorIdentity.mapNotNull(MtgColor::fromSymbol).toSet(),
+                    symbolSize = 20.sp,
+                )
+            }
         }
     }
 }
@@ -248,10 +259,6 @@ private fun SourceLink(details: ComboDetails) {
         ) {
             Text(stringResource(R.string.combo_open_in_source, details.providerName))
         }
-        Text(
-            stringResource(R.string.combos_attribution, details.providerName),
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,25 +27,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
-import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedFilterChip
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.domain.combo.ComboFilter
 import ru.nyxsed.combobreaker.core.domain.integration.ComboQuery
 import ru.nyxsed.combobreaker.core.domain.integration.ComboQueryCard
 import ru.nyxsed.combobreaker.core.domain.integration.IncompleteReason
@@ -56,11 +57,13 @@ import ru.nyxsed.combobreaker.core.model.ComboMatch
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.SavedComboSearch
+import ru.nyxsed.combobreaker.core.ui.StackedCards
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDateTime
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.message
+import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.combos.comboTitle
 import ru.nyxsed.combobreaker.feature.combos.explanationRes
 import ru.nyxsed.combobreaker.feature.combos.labelRes
@@ -75,6 +78,7 @@ object CombosTestTags {
     const val NO_CARD_MATCHES = "combos_no_card_matches"
     fun category(category: ComboCategory) = "combos_category_$category"
     fun combo(comboId: String) = "combos_item_$comboId"
+    fun pictures(comboId: String) = "combos_pictures_$comboId"
 }
 
 data class CombosActions(
@@ -141,7 +145,6 @@ fun CombosPanelContent(
             } else {
                 results(state, data, saved, actions)
             }
-            item(key = "attribution") { Attribution(state.providerName, state.providerUrl) }
         }
     }
 }
@@ -257,21 +260,49 @@ private fun LazyListScope.results(
         }
         return
     }
-    item(key = "categories") {
-        CategoryChips(data, state.selectedCategory, actions.onCategorySelected)
+    item(key = "card_query") {
+        key(data.deck.id) { CardSearchField(state.cardQuery, actions.onCardQueryChange) }
     }
-    val matches = data.matches(state.selectedCategory)
+    // The counts follow the search, so they tell in which categories the card is.
+    item(key = "categories") {
+        CategoryChips(
+            data = data,
+            selected = state.selectedCategory,
+            count = { ComboFilter.withCard(data.matches(it), state.cardQuery).size },
+            onSelected = actions.onCategorySelected,
+        )
+    }
+    val inCategory = data.matches(state.selectedCategory)
+    val matches = ComboFilter.withCard(inCategory, state.cardQuery)
     item(key = "category_explanation") {
         Text(
             stringResource(
-                if (matches.isEmpty()) R.string.combos_category_empty else state.selectedCategory.explanationRes(),
+                if (inCategory.isEmpty()) {
+                    R.string.combos_category_empty
+                } else {
+                    state.selectedCategory.explanationRes()
+                },
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
     }
+    if (inCategory.isNotEmpty() && matches.isEmpty()) {
+        item(key = "no_card_matches") { NoCardMatches(state.cardQuery) }
+    }
     items(matches, key = { "combo_${it.combo.id}" }) { match ->
         ComboItem(match, onClick = { actions.onComboClick(data.deck.id, match.combo.id) })
     }
+}
+
+@Composable
+private fun NoCardMatches(query: String) {
+    Text(
+        stringResource(R.string.combos_no_card_matches, query.trim()),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .padding(vertical = Spacing.m)
+            .testTag(CombosTestTags.NO_CARD_MATCHES),
+    )
 }
 
 /** The "Combos" tab: complete combos only, never mixed with potential ones. */
@@ -293,15 +324,7 @@ private fun LazyListScope.completeResults(state: CombosUiState, data: CombosData
     }
     val visible = state.visibleCompleteMatches
     if (visible.isEmpty()) {
-        item(key = "no_card_matches") {
-            Text(
-                stringResource(R.string.combos_no_card_matches, state.cardQuery.trim()),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
-                    .padding(vertical = Spacing.m)
-                    .testTag(CombosTestTags.NO_CARD_MATCHES),
-            )
-        }
+        item(key = "no_card_matches") { NoCardMatches(state.cardQuery) }
     } else {
         item(key = "complete_count") {
             Text(
@@ -349,7 +372,12 @@ private fun CardSearchField(query: String, onQueryChange: (String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryChips(data: CombosData, selected: ComboCategory, onSelected: (ComboCategory) -> Unit) {
+private fun CategoryChips(
+    data: CombosData,
+    selected: ComboCategory,
+    count: (ComboCategory) -> Int,
+    onSelected: (ComboCategory) -> Unit,
+) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         data.categories.forEach { category ->
             ThemedFilterChip(
@@ -360,7 +388,7 @@ private fun CategoryChips(data: CombosData, selected: ComboCategory, onSelected:
                         stringResource(
                             R.string.deck_details_section_with_count,
                             stringResource(category.labelRes()),
-                            data.count(category),
+                            count(category),
                         ),
                     )
                 },
@@ -379,7 +407,12 @@ private fun ComboItem(match: ComboMatch, onClick: () -> Unit) {
             .fillMaxWidth()
             .testTag(CombosTestTags.combo(combo.id)),
     ) {
-        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+        ComboPictures(combo)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ManaText(comboTitle(combo), style = MaterialTheme.typography.titleMedium)
             if (combo.results.isNotEmpty()) {
                 ManaText(
@@ -407,8 +440,31 @@ private fun ComboItem(match: ComboMatch, onClick: () -> Unit) {
                 Text(stringResource(R.string.combo_spoiler), style = MaterialTheme.typography.bodySmall)
             }
         }
+        }
     }
 }
+
+/** The cards of a combo, up to three of them, piled like a pair of commanders. */
+@Composable
+private fun ComboPictures(combo: Combo) {
+    if (combo.cards.isEmpty()) return
+    StackedCards(
+        count = combo.cards.size,
+        width = ComboPicturesWidth,
+        modifier = Modifier.testTag(CombosTestTags.pictures(combo.id)),
+    ) { index, modifier ->
+        val card = combo.cards[index]
+        CardImage(
+            // The combo database's picture is of this very card; otherwise it is found by name.
+            urls = listOfNotNull(card.imageUrl) + rememberCardImageUrls(card.name),
+            cardName = card.name,
+            modifier = modifier,
+            compact = true,
+        )
+    }
+}
+
+private val ComboPicturesWidth = 84.dp
 
 @Composable
 private fun Searching() {
@@ -421,15 +477,6 @@ private fun Searching() {
 @Composable
 private fun ErrorBanner(message: String) {
     NoticeBanner(message, isError = true)
-}
-
-/** Credit and link to the data source, as its API guidelines ask. */
-@Composable
-fun Attribution(providerName: String, url: String) {
-    val uriHandler = LocalUriHandler.current
-    TertiaryButton(onClick = { uriHandler.openUri(url) }) {
-        Text(stringResource(R.string.combos_attribution, providerName))
-    }
 }
 
 @Preview(showBackground = true)

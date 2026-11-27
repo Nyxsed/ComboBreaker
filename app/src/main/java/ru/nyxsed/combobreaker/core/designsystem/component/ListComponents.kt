@@ -14,9 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -46,9 +46,12 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .weight(1f)
-                .height(if (tokens.ornament == Ornament.SLANT) 2.dp else 1.dp)
+                .height(if (tokens.ornament == Ornament.CAPSULE) 2.dp else 1.dp)
                 .drawBehind {
-                    drawRect(if (tokens.ornament == Ornament.NONE) tokens.colors.divider else tokens.colors.border)
+                    drawRoundRect(
+                        color = if (tokens.ornament == Ornament.NONE) tokens.colors.divider else tokens.colors.border,
+                        cornerRadius = CornerRadius(if (tokens.ornament == Ornament.CAPSULE) size.height / 2 else 0f),
+                    )
                 },
         )
     }
@@ -61,21 +64,20 @@ private fun OrnamentMark() {
     val accent = tokens.colors.accent
     when (tokens.ornament) {
         Ornament.NONE -> Unit
-        Ornament.SLANT -> Box(
+        Ornament.CAPSULE -> Box(
             Modifier
                 .width(14.dp)
                 .height(16.dp)
                 .drawBehind {
-                    // Two slanted bars.
-                    listOf(0f, 0.5f).forEach { shift ->
-                        val bar = Path().apply {
-                            moveTo(size.width * (shift + 0.2f), 0f)
-                            lineTo(size.width * (shift + 0.5f), 0f)
-                            lineTo(size.width * (shift + 0.3f), size.height)
-                            lineTo(size.width * shift, size.height)
-                            close()
-                        }
-                        drawPath(bar, accent)
+                    // Two upright capsules.
+                    val width = size.width * 0.32f
+                    listOf(0f, size.width * 0.55f).forEach { x ->
+                        drawRoundRect(
+                            accent,
+                            topLeft = Offset(x, 0f),
+                            size = Size(width, size.height),
+                            cornerRadius = CornerRadius(width / 2),
+                        )
                     }
                 },
         )

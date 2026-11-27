@@ -35,7 +35,9 @@ interface CardDao {
             oracle_text = COALESCE(:oracleText, oracle_text),
             colors = COALESCE(:colors, colors),
             color_identity = COALESCE(:colorIdentity, color_identity),
-            layout = COALESCE(:layout, layout)
+            layout = COALESCE(:layout, layout),
+            power = COALESCE(:power, power),
+            toughness = COALESCE(:toughness, toughness)
         WHERE id = :cardId
         """,
     )
@@ -50,6 +52,8 @@ interface CardDao {
         colors: String?,
         colorIdentity: String?,
         layout: String?,
+        power: String?,
+        toughness: String?,
     )
 
     @Query("DELETE FROM cards WHERE id = :cardId")

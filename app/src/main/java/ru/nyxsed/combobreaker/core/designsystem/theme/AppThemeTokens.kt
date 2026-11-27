@@ -11,8 +11,8 @@ import ru.nyxsed.combobreaker.core.model.AppTheme
 enum class Ornament {
     NONE,
 
-    /** A slanted accent bar before a header and a thick contrasting line. */
-    SLANT,
+    /** Rounded accent bars before a header and a thick rounded line under the top bar. */
+    CAPSULE,
 
     /** A square tick and a hairline, as on a head-up display. */
     HUD,
@@ -50,7 +50,7 @@ fun appThemeTokens(theme: AppTheme, isDark: Boolean): AppThemeTokens = when (the
         effects = if (isDark) StardustDarkEffects else StardustLightEffects,
         shapes = StardustShapes,
         typography = StardustTypography,
-        ornament = Ornament.SLANT,
+        ornament = Ornament.CAPSULE,
     )
     AppTheme.CYBERPUNK -> AppThemeTokens(
         theme = theme,

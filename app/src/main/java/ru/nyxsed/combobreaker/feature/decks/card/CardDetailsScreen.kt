@@ -1,39 +1,55 @@
 package ru.nyxsed.combobreaker.feature.decks.card
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
-import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
-import ru.nyxsed.combobreaker.core.model.MtgColor
+import ru.nyxsed.combobreaker.core.ui.LocalCardImageSource
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
@@ -45,7 +61,18 @@ import ru.nyxsed.combobreaker.feature.decks.details.printingLabel
 
 object CardDetailsTestTags {
     const val IMAGE = "card_details_image"
+    const val TEXT = "card_details_text"
+    const val POWER_TOUGHNESS = "card_details_power_toughness"
+    const val SCRYFALL = "card_details_scryfall"
 }
+
+private val PictureWidth = 148.dp
+
+/** How far the picture reaches below the colored banner. */
+private val PictureOverhang = 48.dp
+
+private const val ART_SCALE = 1.35f
+private const val ART_VERTICAL_BIAS = -0.55f
 
 @Composable
 fun CardDetailsScreen(
@@ -56,170 +83,212 @@ fun CardDetailsScreen(
     CardDetailsContent(state = state, onNavigateBack = onNavigateBack, onRetry = viewModel::onRetry)
 }
 
+/**
+ * One card, compact, as on a deck building site: a banner of its art with the name, cost and type
+ * next to the whole picture, then the text of the card and the places it has in the deck.
+ */
 @Composable
 fun CardDetailsContent(
     state: UiState<CardDetails>,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val title = (state as? UiState.Success)?.data?.card?.name ?: stringResource(R.string.card_details_title)
-    ScreenScaffold(title = title, onNavigateBack = onNavigateBack) { padding ->
+    // The name of the card is the large title of the page, so the bar does not repeat it.
+    ScreenScaffold(title = stringResource(R.string.card_details_title), onNavigateBack = onNavigateBack) { padding ->
         val modifier = Modifier
             .fillMaxSize()
             .padding(padding)
         UiStateContent(state = state, modifier = modifier, onRetry = onRetry) { details ->
             Column(modifier.verticalScroll(rememberScrollState())) {
-                CardPicture(details)
-                if (details.entries.isEmpty()) {
-                    Text(
-                        stringResource(R.string.card_details_not_in_deck),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
-                    )
-                } else {
-                    SectionHeader(stringResource(R.string.card_details_in_deck))
+                val printing = details.entries.map { it.printing }.firstOrNull { !it.isUnknown }
+                    ?: CardPrinting.Unknown
+                CardBanner(details, printing)
+                Column(
+                    Modifier.padding(Spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                ) {
+                    CardRules(details, printing)
+                    HorizontalDivider()
+                    DeckPlaces(details)
+                    ScryfallLink(details.card.name, printing)
                 }
-                details.entries.forEach { entry ->
-                    ListItem(
-                        headlineContent = {
-                            Text(stringResource(R.string.card_details_quantity, stringResource(entry.board.labelRes()), entry.quantity))
-                        },
-                        supportingContent = printingLabel(entry.printing)?.let { { Text(it) } },
-                    )
-                }
-                // A card outside the deck shows only what the combo database told about it: the
-                // texts about missing import data would be wrong for it.
-                val isDeckCard = details.entries.isNotEmpty()
-                if (isDeckCard || details.card.typeLine != null) CardDataSection(details.card)
-                if (isDeckCard || details.card.oracleId != null) IdentifiersSection(details)
             }
         }
     }
 }
 
-/** The large picture of the card, in the printing the deck lists. */
+/**
+ * The banner: an enlarged, half-transparent copy of the card seen through the theme's gradient,
+ * with the facts of the card beside its picture. The picture itself is shown whole and untouched.
+ */
 @Composable
-private fun CardPicture(details: CardDetails) {
-    val printing = details.entries.map { it.printing }.firstOrNull { !it.isUnknown } ?: CardPrinting.Unknown
+private fun CardBanner(details: CardDetails, printing: CardPrinting) {
+    val tokens = MaterialTheme.tokens
     val sourceUrls = rememberCardImageUrls(details.card.name, printing)
     // A card outside the deck: the combo database's picture is of that very card.
     val urls = listOfNotNull(details.comboImageUrl) + sourceUrls
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(Spacing.m),
-        contentAlignment = Alignment.Center,
-    ) {
-        CardImage(
-            urls = urls,
-            cardName = details.card.name,
-            modifier = Modifier
-                .widthIn(max = 320.dp)
-                .fillMaxWidth()
-                .testTag(CardDetailsTestTags.IMAGE),
-            allowRetry = true,
-        )
-    }
-}
-
-@Composable
-private fun CardDataSection(card: Card) {
-    SectionHeader(stringResource(R.string.card_details_data))
-    val rows = listOfNotNull(
-        card.manaCost?.takeIf { it.isNotBlank() }?.let { R.string.card_details_mana_cost to it },
-        card.manaValue?.let { R.string.card_details_mana_value to formatManaValue(it) },
-        card.typeLine?.let { R.string.card_details_type to it },
-        card.oracleText?.let { R.string.card_details_text to it },
-        card.colors.takeIf { it.isNotEmpty() }?.let { R.string.card_details_colors to it.symbols() },
-        card.colorIdentity.takeIf { it.isNotEmpty() }?.let { R.string.card_details_color_identity to it.symbols() },
-    )
-    if (rows.isEmpty()) {
-        Text(
-            stringResource(R.string.card_details_no_data),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = Spacing.m),
-        )
-    }
-    rows.forEach { (label, value) ->
-        LabeledValue(stringResource(label)) {
-            when (label) {
-                // Costs and colors are rows of symbols; the rules text has them inside sentences.
-                R.string.card_details_mana_cost,
-                R.string.card_details_colors,
-                R.string.card_details_color_identity,
-                -> ManaCost(value, symbolSize = 22.sp)
-                R.string.card_details_text -> ManaText(value)
-                else -> Text(value)
+    Box(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(bottom = PictureOverhang)
+                .clipToBounds(),
+        ) {
+            AsyncImage(
+                model = urls.firstOrNull(),
+                // Decoration only: the picture in front is what gets described.
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = BiasAlignment(0f, ART_VERTICAL_BIAS),
+                alpha = tokens.effects.headerArtAlpha,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = ART_SCALE
+                        scaleY = ART_SCALE
+                    },
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // Without the last step: the banner ends with its own edge, not in the page.
+                    .background(Brush.verticalGradient(tokens.effects.headerOverlay.dropLast(1))),
+            )
+        }
+        Row(
+            modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CardImage(
+                urls = urls,
+                cardName = details.card.name,
+                modifier = Modifier
+                    .width(PictureWidth)
+                    .testTag(CardDetailsTestTags.IMAGE),
+                allowRetry = true,
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(top = Spacing.s, bottom = PictureOverhang),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Text(
+                    details.card.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.colors.textPrimary,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                details.card.manaCost?.takeIf { it.isNotBlank() }?.let { ManaCost(it, symbolSize = 22.sp) }
+                details.card.typeLine?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
+                }
             }
         }
     }
 }
 
-private fun formatManaValue(value: Double): String =
-    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
-
-/** Colors in WUBRG order as mana symbols, e.g. `{U}{G}`. */
-private fun Set<MtgColor>.symbols(): String =
-    MtgColor.entries.filter { it in this }.joinToString("") { "{${it.symbol}}" }
-
+/** The rules text, the flavor text and the figures, in the order a card prints them. */
 @Composable
-private fun PrintingsSection(printings: List<CardPrinting>) {
-    val described = printings.filter { it.setName != null || it.rarity != null || it.finish != null }
-    if (described.isEmpty()) return
-    SectionHeader(stringResource(R.string.card_details_printings))
-    described.forEach { printing ->
-        ListItem(
-            headlineContent = { Text(listOfNotNull(printing.setName, printingLabel(printing)).joinToString(" · ")) },
-            supportingContent = {
-                val parts = listOfNotNull(
-                    printing.rarity?.let { rarity -> rarityLabelRes(rarity)?.let { stringResource(it) } ?: rarity },
-                    printing.finish?.let { stringResource(it.labelRes()) },
-                )
-                if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
-            },
-        )
+private fun CardRules(details: CardDetails, printing: CardPrinting) {
+    val card = details.card
+    val tokens = MaterialTheme.tokens
+    val figures = if (card.power != null && card.toughness != null) "${card.power} / ${card.toughness}" else null
+    // A card outside the deck has only what the combo database told: nothing is missing from an import.
+    if (card.oracleText == null && card.typeLine == null && details.entries.isNotEmpty()) {
+        Text(stringResource(R.string.card_details_no_data), style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-@Composable
-private fun IdentifiersSection(details: CardDetails) {
-    val printings = details.entries.map { it.printing }.filterNot(CardPrinting::isUnknown).distinct()
-    PrintingsSection(printings)
-    SectionHeader(stringResource(R.string.card_details_identifiers))
-    val rows = buildList {
-        details.card.oracleId?.let { add(R.string.card_details_oracle_id to it) }
-        printings.forEach { printing ->
-            printing.sourceCardId?.let { add(R.string.card_details_source_card_id to it) }
-            printing.printingId?.let { add(R.string.card_details_printing_id to it) }
+    SelectionContainer {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            card.oracleText?.let {
+                ManaText(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.testTag(CardDetailsTestTags.TEXT),
+                )
+            }
+            printing.flavorText?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                    color = tokens.colors.textSecondary,
+                )
+            }
         }
     }
-    // Set code and collector number are shown next to each section entry above.
-    if (rows.isEmpty()) {
+    figures?.let {
         Text(
-            stringResource(R.string.card_details_no_identifiers),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = Spacing.m),
+            it,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.End,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(CardDetailsTestTags.POWER_TOUGHNESS),
         )
     }
-    rows.forEach { (label, value) -> LabeledValue(stringResource(label)) { Text(value) } }
 }
 
+/** Where the deck has the card, and which printing: one line for each section. */
 @Composable
-private fun LabeledValue(label: String, value: @Composable () -> Unit) {
-    ListItem(
-        overlineContent = { Text(label) },
-        headlineContent = { SelectionContainer { value() } },
-    )
+private fun DeckPlaces(details: CardDetails) {
+    if (details.entries.isEmpty()) {
+        Text(stringResource(R.string.card_details_not_in_deck), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    details.entries.forEach { entry ->
+        Column {
+            Text(
+                stringResource(R.string.card_details_quantity, stringResource(entry.board.labelRes()), entry.quantity),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val printing = entry.printing
+            val rarity = printing.rarity?.let { value -> rarityLabelRes(value)?.let { stringResource(it) } ?: value }
+            val line = listOfNotNull(printing.setName, printingLabel(printing), rarity).joinToString(" · ")
+            if (line.isNotEmpty()) {
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.tokens.colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+/** The page of the card on Scryfall: of the printing the deck lists, if it is known. */
+@Composable
+private fun ScryfallLink(cardName: String, printing: CardPrinting) {
+    val url = LocalCardImageSource.current.pageUrl(cardName, printing) ?: return
+    val uriHandler = LocalUriHandler.current
+    SecondaryButton(
+        // A device without a browser only does nothing.
+        onClick = { runCatching { uriHandler.openUri(url) } },
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(CardDetailsTestTags.SCRYFALL),
+    ) {
+        Text(stringResource(R.string.card_details_open_scryfall))
+    }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun CardDetailsPreview() {
-    val card = Card(1, "Lightning Bolt")
+    val card = Card(
+        1,
+        "Wellwisher",
+        manaCost = "{1}{G}",
+        typeLine = "Creature — Elf",
+        oracleText = "{T}: You gain 1 life for each Elf on the battlefield.",
+        power = "1",
+        toughness = "1",
+    )
     ComboBreakerTheme {
         CardDetailsContent(
             state = UiState.Success(
-                CardDetails(card, listOf(DeckCard(card, 4, DeckBoard.MAIN, CardPrinting(setCode = "2XM", collectorNumber = "129")))),
+                CardDetails(card, listOf(DeckCard(card, 4, DeckBoard.MAIN, CardPrinting(setCode = "ONS", collectorNumber = "300")))),
             ),
             onNavigateBack = {},
             onRetry = {},

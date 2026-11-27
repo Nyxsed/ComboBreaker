@@ -25,6 +25,8 @@ data class CardPrinting(
     /** Scryfall rarity: `common`, `uncommon`, `rare`, `mythic`, `special`, `bonus`. */
     val rarity: String? = null,
     val finish: CardFinish? = null,
+    /** The story text printed on this printing. */
+    val flavorText: String? = null,
 ) {
     val isUnknown: Boolean get() = this == Unknown
 

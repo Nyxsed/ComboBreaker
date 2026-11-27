@@ -14,6 +14,7 @@ import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.MtgColor
 import ru.nyxsed.combobreaker.core.network.moxfield.MoxfieldCardDto
+import ru.nyxsed.combobreaker.core.network.moxfield.MoxfieldCardFaceDto
 import ru.nyxsed.combobreaker.core.network.moxfield.MoxfieldDeckDto
 import java.time.Instant
 
@@ -144,6 +145,7 @@ object MoxfieldDeckMapper {
             "nonfoil" -> CardFinish.NONFOIL
             else -> null
         },
+        flavorText = flavorText?.trim()?.ifEmpty { null },
     )
 
     private fun MoxfieldCardDto.toCardData() = ImportedCardData(
@@ -157,7 +159,14 @@ object MoxfieldDeckMapper {
         colors = colors.toColorSet(),
         colorIdentity = colorIdentity.toColorSet(),
         layout = layout,
+        power = power?.ifBlank { null } ?: facesFigure { it.power },
+        toughness = toughness?.ifBlank { null } ?: facesFigure { it.toughness },
     )
+
+    private fun MoxfieldCardDto.facesFigure(figure: (MoxfieldCardFaceDto) -> String?): String? =
+        cardFaces.mapNotNull { figure(it)?.ifBlank { null } }
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(" // ")
 
     /** For multi-faced cards the rules text lives on the faces. */
     private fun MoxfieldCardDto.facesText(): String? =

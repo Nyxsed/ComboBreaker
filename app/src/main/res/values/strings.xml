@@ -113,7 +113,6 @@
     <string name="deck_library_clear_search">Clear search</string>
     <string name="deck_library_all_formats">All formats</string>
     <string name="deck_library_no_matches">No decks match the search and filter.</string>
-    <string name="deck_library_commanders">Commander: %1$s</string>
     <string name="deck_library_source_and_date">%1$s · updated %2$s</string>
     <string name="deck_active">Active</string>
     <string name="deck_action_open">Open</string>
@@ -166,22 +165,8 @@
 
     <!-- feature/decks: card details -->
     <string name="card_details_title">Card</string>
-    <string name="card_details_in_deck">In this deck</string>
     <string name="card_details_quantity" translatable="false">%1$s: %2$d</string>
-    <string name="card_details_data">Card data</string>
     <string name="card_details_no_data">The import source provided only the card name. Card data appears after you import a Moxfield deck that contains this card.</string>
-    <string name="card_details_mana_cost">Mana cost</string>
-    <string name="card_details_mana_value">Mana value</string>
-    <string name="card_details_colors">Colors</string>
-    <string name="card_details_color_identity">Color identity</string>
-    <string name="card_details_printings">Printing and finish</string>
-    <string name="card_details_type">Type</string>
-    <string name="card_details_text">Text</string>
-    <string name="card_details_identifiers">Identifiers</string>
-    <string name="card_details_no_identifiers">The source provided no card identifiers.</string>
-    <string name="card_details_oracle_id" translatable="false">Oracle ID</string>
-    <string name="card_details_source_card_id">Card ID in the source</string>
-    <string name="card_details_printing_id">Printing ID</string>
 
     <!-- feature/matchups: list on the deck page -->
     <string name="matchups_add">Add matchup</string>
@@ -284,7 +269,6 @@
     <string name="combos_none_title">No combos found</string>
     <string name="combos_none_message">%1$s knows no combos that this deck has or is one piece short of.</string>
     <string name="combos_category_empty">No combos in this category.</string>
-    <string name="combos_attribution">Combo data: %1$s</string>
     <string name="combos_no_deck_title">No active deck</string>
     <string name="combos_no_deck_message">Add a deck to see its combos here.</string>
 
@@ -308,7 +292,7 @@
     <string name="combo_required_cards">Cards needed: %1$d</string>
     <string name="combo_not_legal_in_commander">Not legal in Commander</string>
     <string name="combo_spoiler">Uses cards that aren\'t released yet</string>
-    <string name="combo_color_identity">Color identity: %1$s</string>
+    <string name="combo_color_identity">Color identity:</string>
 
     <string name="combo_details_title">Combo</string>
     <string name="combo_details_cards">Cards</string>
@@ -611,6 +595,8 @@
     <string name="app_theme_stardust" translatable="false">Stardust</string>
     <string name="app_theme_cyberpunk" translatable="false">Night City Cyberpunk</string>
     <string name="app_theme_moxfield_description">Calm and practical, with amethyst accents.</string>
-    <string name="app_theme_stardust_description">Expressive: violet, gold and magenta, slanted shapes, serif headings.</string>
-    <string name="app_theme_cyberpunk_description">Futuristic: cut corners, neon cyan and yellow, restrained glow.</string>
+    <string name="app_theme_stardust_description">Expressive: violet, gold and magenta, round shapes, serif headings.</string>
+    <string name="app_theme_cyberpunk_description">Futuristic: signal yellow with cyan and red, cut corners, restrained glow.</string>
+    <string name="import_from_clipboard">The link was taken from the clipboard</string>
+    <string name="card_details_open_scryfall">Open on Scryfall</string>
 </resources>

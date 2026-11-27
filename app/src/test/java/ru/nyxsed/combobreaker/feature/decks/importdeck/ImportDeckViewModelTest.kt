@@ -21,6 +21,7 @@ import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.feature.decks.navigation.ImportDeckRoute
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeLinkImportSource
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
@@ -33,8 +34,9 @@ class ImportDeckViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeDeckRepository()
+    private val linkSource = FakeLinkImportSource()
     private val useCase = ImportDeckUseCase(
-        setOf(TextDeckImportSource(TestData.CLOCK)),
+        setOf(TextDeckImportSource(TestData.CLOCK), linkSource),
         repository,
         ObserveMatchupOverviewsUseCase(repository, FakeMatchupRepository()),
     )
@@ -107,5 +109,35 @@ class ImportDeckViewModelTest {
 
         assertEquals(AppError.NotFound, viewModel.uiState.value.loadError)
         assertFalse(viewModel.uiState.value.canSubmit)
+    }
+
+    @Test
+    fun `a link from the clipboard is imported by itself, only once`() = runTest {
+        val handle = SavedStateHandle(route = ImportDeckRoute(clipboardLink = "https://moxfield.com/decks/abc"))
+
+        val state = ImportDeckViewModel(handle, useCase, repository).uiState.value
+
+        assertTrue(state.isFromClipboard)
+        assertEquals("From a link", repository.created.single().name)
+        assertEquals(100L, state.result?.deckId)
+
+        // The screen restored after the process died shows the link and imports nothing.
+        val restored = ImportDeckViewModel(handle, useCase, repository).uiState.value
+        assertFalse(restored.isFromClipboard)
+        assertEquals("https://moxfield.com/decks/abc", restored.link)
+        assertEquals(1, linkSource.imported.size)
+        assertEquals(1, repository.created.size)
+    }
+
+    @Test
+    fun `a failed clipboard import keeps the link to try again`() = runTest {
+        linkSource.failure = AppError.Network
+        val handle = SavedStateHandle(route = ImportDeckRoute(clipboardLink = "https://moxfield.com/decks/abc"))
+
+        val viewModel = ImportDeckViewModel(handle, useCase, repository)
+
+        assertEquals(AppError.Network, viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.canSubmit)
+        assertTrue(repository.created.isEmpty())
     }
 }

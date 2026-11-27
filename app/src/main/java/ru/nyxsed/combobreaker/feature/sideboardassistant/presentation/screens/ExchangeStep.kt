@@ -33,8 +33,8 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.clipboardText
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.copyToClipboard
+import ru.nyxsed.combobreaker.core.ui.clipboardText
+import ru.nyxsed.combobreaker.core.ui.copyToClipboard
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.planErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.ImportProblem

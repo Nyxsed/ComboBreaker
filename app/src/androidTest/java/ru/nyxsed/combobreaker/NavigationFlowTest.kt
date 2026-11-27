@@ -315,7 +315,9 @@ class NavigationFlowTest {
 
         waitForTag(CardDetailsTestTags.IMAGE)
         composeRule.onNodeWithText("Test Oracle").assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.card_details_in_deck)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.card_details_quantity, string(R.string.board_main), 1))
+            .performScrollTo()
+            .assertIsDisplayed()
         assertTabSelected(TopLevelDestination.COMBOS)
 
         tapTab(TopLevelDestination.COMBOS)

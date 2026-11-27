@@ -9,4 +9,7 @@ import ru.nyxsed.combobreaker.core.model.CardPrinting
 interface CardImageSource {
     /** Image URLs for the card, best first; the next one is tried if the previous fails. */
     fun imageUrls(cardName: String, printing: CardPrinting = CardPrinting.Unknown): List<String>
+
+    /** The web page about the card on the service of the pictures, if it has one. */
+    fun pageUrl(cardName: String, printing: CardPrinting = CardPrinting.Unknown): String? = null
 }

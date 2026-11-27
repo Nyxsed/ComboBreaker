@@ -1,8 +1,5 @@
 package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,16 +92,3 @@ fun FieldLabel(text: String) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
-
-fun Context.copyToClipboard(label: String, text: String) {
-    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
-}
-
-/** The text on the clipboard, if any; read only when the user asks to paste. */
-fun Context.clipboardText(): String? =
-    getSystemService(ClipboardManager::class.java).primaryClip
-        ?.takeIf { it.itemCount > 0 }
-        ?.getItemAt(0)
-        ?.coerceToText(this)
-        ?.toString()
-        ?.takeIf { it.isNotBlank() }

@@ -102,6 +102,7 @@ class SideboardAssistantFlowTest {
     }
 
     private fun importDeck() {
+        composeRule.runOnUiThread { composeRule.activity.clearClipboard() }
         click(DeckLibraryTestTags.ADD_DECK)
         composeRule.onNode(
             hasText(composeRule.activity.getString(R.string.import_mode_text)) and isSelectable(),
