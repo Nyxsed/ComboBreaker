@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -100,6 +101,7 @@ fun ThemedTopBar(
     modifier: Modifier = Modifier,
     onNavigateBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    hasEdge: Boolean = true,
 ) {
     val tokens = MaterialTheme.tokens
     TopAppBar(
@@ -111,7 +113,7 @@ fun ThemedTopBar(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        modifier = modifier.barEdge(atTop = false),
+        modifier = if (hasEdge) modifier.barEdge(atTop = false) else modifier,
         navigationIcon = {
             if (onNavigateBack != null) {
                 ThemedIconButton(onClick = onNavigateBack) {
@@ -226,13 +228,19 @@ private fun NavigationCell(item: ThemedNavigationItem, modifier: Modifier) {
 /** The tabs of a screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThemedTabRow(selectedIndex: Int, modifier: Modifier = Modifier, tabs: @Composable () -> Unit) {
+fun ThemedTabRow(
+    selectedIndex: Int,
+    modifier: Modifier = Modifier,
+    hasDivider: Boolean = true,
+    tabs: @Composable () -> Unit,
+) {
     val tokens = MaterialTheme.tokens
     PrimaryTabRow(
         selectedTabIndex = selectedIndex,
         modifier = modifier,
         containerColor = Color.Transparent,
         contentColor = tokens.colors.textPrimary,
+        divider = { if (hasDivider) HorizontalDivider() },
         indicator = {
             TabRowDefaults.PrimaryIndicator(
                 modifier = Modifier

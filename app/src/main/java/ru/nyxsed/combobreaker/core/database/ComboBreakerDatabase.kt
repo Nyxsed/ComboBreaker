@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import ru.nyxsed.combobreaker.core.database.dao.BackupDao
 import ru.nyxsed.combobreaker.core.database.dao.CardDao
 import ru.nyxsed.combobreaker.core.database.dao.ComboDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckCardDao
@@ -74,6 +75,7 @@ abstract class ComboBreakerDatabase : RoomDatabase() {
     abstract fun comboDao(): ComboDao
     abstract fun matchupAiInfoDao(): MatchupAiInfoDao
     abstract fun deckCoachDao(): DeckCoachDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "combobreaker.db"

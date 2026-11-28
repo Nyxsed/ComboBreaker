@@ -30,10 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.ArtBackdrop
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
@@ -199,8 +202,14 @@ fun DeckDetailsContent(
     val barTitle = details?.deck?.name
         ?.takeUnless { state.tab == DeckDetailsTab.CARDS && isDeckTitleVisible }
         ?: stringResource(R.string.deck_details_title)
+    // On the card list the art of the face card lies behind the bar, the tabs and the title.
+    val face = details?.faceCards?.firstOrNull()?.takeIf { state.tab == DeckDetailsTab.CARDS }
+    val faceUrl = face?.let { rememberCardImageUrls(it.name, it.printing).firstOrNull() }
+    var tabsHeight by remember { mutableIntStateOf(0) }
+    var heroHeight by remember { mutableIntStateOf(0) }
     ScreenScaffold(
         title = barTitle,
+        isOverArt = face != null,
         onNavigateBack = actions.onNavigateBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = { if (details != null) TopBarActions(details.deck, actions) },
@@ -214,30 +223,52 @@ fun DeckDetailsContent(
             .fillMaxSize()
             .padding(padding)
         UiStateContent(state = state.content, modifier = contentModifier, onRetry = actions.onRetry) { content ->
-            Column(modifier = contentModifier) {
-                DeckTabs(state.tab, actions.onTabSelected)
-                when (state.tab) {
-                    DeckDetailsTab.CARDS -> LazyColumn(
-                        Modifier
-                            .fillMaxSize()
-                            .testTag(DeckDetailsTestTags.CARD_LIST),
-                        state = cardsListState,
-                    ) {
-                        deckHeader(content)
-                        cardSections(content.boards, actions)
+            Box(contentModifier) {
+                if (face != null) {
+                    ArtBackdrop(
+                        url = faceUrl,
+                        heightAbove = padding.calculateTopPadding(),
+                        headerHeight = { tabsHeight + heroHeight },
+                        // The title is part of the first item of the list.
+                        scrolled = {
+                            if (cardsListState.firstVisibleItemIndex == 0) {
+                                cardsListState.firstVisibleItemScrollOffset
+                            } else {
+                                Int.MAX_VALUE / 2
+                            }
+                        },
+                    )
+                }
+                Column(Modifier.fillMaxSize()) {
+                    DeckTabs(
+                        state.tab,
+                        actions.onTabSelected,
+                        hasDivider = face == null,
+                        modifier = Modifier.onSizeChanged { tabsHeight = it.height },
+                    )
+                    when (state.tab) {
+                        DeckDetailsTab.CARDS -> LazyColumn(
+                            Modifier
+                                .fillMaxSize()
+                                .testTag(DeckDetailsTestTags.CARD_LIST),
+                            state = cardsListState,
+                        ) {
+                            deckHeader(content, onHeroHeight = { heroHeight = it })
+                            cardSections(content.boards, actions)
+                        }
+                        DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
+                            generatePlansButton(actions.onGeneratePlans)
+                            matchupList(
+                                state.visibleMatchups,
+                                content.matchups.size,
+                                state.matchupQuery,
+                                actions.matchups,
+                                content.aiMatchups,
+                            )
+                        }
+                        DeckDetailsTab.COMBOS -> combosTab()
+                        DeckDetailsTab.COACH -> coachTab(content.deck.notes)
                     }
-                    DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
-                        generatePlansButton(actions.onGeneratePlans)
-                        matchupList(
-                            state.visibleMatchups,
-                            content.matchups.size,
-                            state.matchupQuery,
-                            actions.matchups,
-                            content.aiMatchups,
-                        )
-                    }
-                    DeckDetailsTab.COMBOS -> combosTab()
-                    DeckDetailsTab.COACH -> coachTab(content.deck.notes)
                 }
             }
         }
@@ -288,8 +319,13 @@ fun DeckDetailsContent(
 }
 
 @Composable
-private fun DeckTabs(selected: DeckDetailsTab, onSelected: (DeckDetailsTab) -> Unit) {
-    ThemedTabRow(selectedIndex = selected.ordinal) {
+private fun DeckTabs(
+    selected: DeckDetailsTab,
+    onSelected: (DeckDetailsTab) -> Unit,
+    hasDivider: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    ThemedTabRow(selectedIndex = selected.ordinal, modifier = modifier, hasDivider = hasDivider) {
         DeckDetailsTab.entries.forEach { tab ->
             ThemedTab(
                 selected = tab == selected,
@@ -342,7 +378,7 @@ private fun TopBarActions(deck: Deck, actions: DeckDetailsActions) {
     }
 }
 
-private fun LazyListScope.deckHeader(details: DeckDetails) {
+private fun LazyListScope.deckHeader(details: DeckDetails, onHeroHeight: (Int) -> Unit) {
     item(key = "header") {
         val deck = details.deck
         DeckHero(
@@ -350,6 +386,7 @@ private fun LazyListScope.deckHeader(details: DeckDetails) {
             faceCards = details.faceCards,
             colorIdentity = remember(details.boards) { details.colorIdentity() },
             stats = remember(details.boards) { details.stats() },
+            modifier = Modifier.onSizeChanged { onHeroHeight(it.height) },
         )
         deck.description?.let {
             ManaText(

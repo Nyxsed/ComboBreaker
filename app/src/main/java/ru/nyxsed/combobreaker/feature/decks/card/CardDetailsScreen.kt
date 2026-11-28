@@ -1,6 +1,5 @@
 package ru.nyxsed.combobreaker.feature.decks.card
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,28 +16,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.ArtBackdrop
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
@@ -62,18 +59,13 @@ import ru.nyxsed.combobreaker.feature.decks.details.printingLabel
 object CardDetailsTestTags {
     const val IMAGE = "card_details_image"
     const val TEXT = "card_details_text"
+    const val TYPE_LINE = "card_details_type_line"
     const val POWER_TOUGHNESS = "card_details_power_toughness"
     const val SCRYFALL = "card_details_scryfall"
     const val NO_FIGURES = "card_details_no_figures"
 }
 
 private val PictureWidth = 148.dp
-
-/** How far the picture reaches below the colored banner. */
-private val PictureOverhang = 48.dp
-
-private const val ART_SCALE = 1.35f
-private const val ART_VERTICAL_BIAS = -0.55f
 
 @Composable
 fun CardDetailsScreen(
@@ -85,8 +77,8 @@ fun CardDetailsScreen(
 }
 
 /**
- * One card, compact, as on a deck building site: a banner of its art with the name, cost and type
- * next to the whole picture, then the text of the card and the places it has in the deck.
+ * One card, compact, as on a deck building site: the whole picture next to the name, cost, type
+ * and figures over the card's art, then the text of the card and the places it has in the deck.
  */
 @Composable
 fun CardDetailsContent(
@@ -95,108 +87,105 @@ fun CardDetailsContent(
     onRetry: () -> Unit,
 ) {
     // The name of the card is the large title of the page, so the bar does not repeat it.
-    ScreenScaffold(title = stringResource(R.string.card_details_title), onNavigateBack = onNavigateBack) { padding ->
+    ScreenScaffold(
+        title = stringResource(R.string.card_details_title),
+        onNavigateBack = onNavigateBack,
+        isOverArt = true,
+    ) { padding ->
         val modifier = Modifier
             .fillMaxSize()
             .padding(padding)
         UiStateContent(state = state, modifier = modifier, onRetry = onRetry) { details ->
-            Column(modifier.verticalScroll(rememberScrollState())) {
-                val printing = details.entries.map { it.printing }.firstOrNull { !it.isUnknown }
-                    ?: CardPrinting.Unknown
-                CardBanner(details, printing)
-                Column(
-                    Modifier.padding(Spacing.m),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                ) {
-                    CardRules(details, printing)
-                    HorizontalDivider()
-                    DeckPlaces(details)
-                    ScryfallLink(details.card.name, printing)
+            val printing = details.entries.map { it.printing }.firstOrNull { !it.isUnknown }
+                ?: CardPrinting.Unknown
+            val sourceUrls = rememberCardImageUrls(details.card.name, printing)
+            // A card outside the deck: the combo database's picture is of that very card.
+            val urls = listOfNotNull(details.comboImageUrl) + sourceUrls
+            val scrollState = rememberScrollState()
+            var bannerHeight by remember { mutableIntStateOf(0) }
+            // What lies above the content: the system status bar and the top bar of the screen.
+            val heightAbove = padding.calculateTopPadding()
+            Box(modifier) {
+                ArtBackdrop(urls.firstOrNull(), heightAbove, { bannerHeight }, { scrollState.value })
+                Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+                    CardBanner(details, urls, Modifier.onSizeChanged { bannerHeight = it.height })
+                    Column(
+                        Modifier.padding(Spacing.m),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                    ) {
+                        CardRules(details, printing)
+                        HorizontalDivider()
+                        DeckPlaces(details)
+                        ScryfallLink(details.card.name, printing)
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * The banner: an enlarged, half-transparent copy of the card seen through the theme's gradient,
- * with the facts of the card beside its picture. The picture itself is shown whole and untouched.
- */
+/** The facts of the card beside its picture, which is shown whole and untouched. */
 @Composable
-private fun CardBanner(details: CardDetails, printing: CardPrinting) {
+private fun CardBanner(details: CardDetails, urls: List<String>, modifier: Modifier = Modifier) {
     val tokens = MaterialTheme.tokens
-    val sourceUrls = rememberCardImageUrls(details.card.name, printing)
-    // A card outside the deck: the combo database's picture is of that very card.
-    val urls = listOfNotNull(details.comboImageUrl) + sourceUrls
-    Box(Modifier.fillMaxWidth()) {
-        Box(
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CardImage(
+            urls = urls,
+            cardName = details.card.name,
+            modifier = Modifier
+                .width(PictureWidth)
+                .testTag(CardDetailsTestTags.IMAGE),
+            allowRetry = true,
+        )
+        Column(
             Modifier
-                .matchParentSize()
-                .padding(bottom = PictureOverhang)
-                .clipToBounds(),
+                .weight(1f)
+                .padding(top = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            AsyncImage(
-                model = urls.firstOrNull(),
-                // Decoration only: the picture in front is what gets described.
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = BiasAlignment(0f, ART_VERTICAL_BIAS),
-                alpha = tokens.effects.headerArtAlpha,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = ART_SCALE
-                        scaleY = ART_SCALE
-                    },
+            Text(
+                details.card.name,
+                style = MaterialTheme.typography.headlineSmall,
+                color = tokens.colors.textPrimary,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
             )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    // Without the last step: the banner ends with its own edge, not in the page.
-                    .background(Brush.verticalGradient(tokens.effects.headerOverlay.dropLast(1))),
-            )
-        }
-        Row(
-            modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CardImage(
-                urls = urls,
-                cardName = details.card.name,
-                modifier = Modifier
-                    .width(PictureWidth)
-                    .testTag(CardDetailsTestTags.IMAGE),
-                allowRetry = true,
-            )
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(top = Spacing.s, bottom = PictureOverhang),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            ) {
+            details.card.manaCost?.takeIf { it.isNotBlank() }?.let { ManaCost(it, symbolSize = 22.sp) }
+            details.card.typeLine?.let {
                 Text(
-                    details.card.name,
-                    style = MaterialTheme.typography.headlineSmall,
+                    it,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = tokens.colors.textPrimary,
-                    maxLines = 5,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.testTag(CardDetailsTestTags.TYPE_LINE),
                 )
-                details.card.manaCost?.takeIf { it.isNotBlank() }?.let { ManaCost(it, symbolSize = 22.sp) }
-                details.card.typeLine?.let {
-                    Text(it, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
-                }
+            }
+            details.card.figures?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.colors.textPrimary,
+                    modifier = Modifier.testTag(CardDetailsTestTags.POWER_TOUGHNESS),
+                )
             }
         }
     }
 }
 
-/** The rules text, the flavor text and the figures, in the order a card prints them. */
+/** Power and toughness as one line; `null` for a card that has none. */
+private val Card.figures: String?
+    get() = if (power != null && toughness != null) "$power / $toughness" else null
+
+/** The rules text and the flavor text, in the order a card prints them. */
 @Composable
 private fun CardRules(details: CardDetails, printing: CardPrinting) {
     val card = details.card
     val tokens = MaterialTheme.tokens
-    val figures = if (card.power != null && card.toughness != null) "${card.power} / ${card.toughness}" else null
     // A card outside the deck has only what the combo database told: nothing is missing from an import.
     if (card.oracleText == null && card.typeLine == null && details.entries.isNotEmpty()) {
         Text(stringResource(R.string.card_details_no_data), style = MaterialTheme.typography.bodyMedium)
@@ -219,19 +208,9 @@ private fun CardRules(details: CardDetails, printing: CardPrinting) {
             }
         }
     }
-    figures?.let {
-        Text(
-            it,
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(CardDetailsTestTags.POWER_TOUGHNESS),
-        )
-    }
     // Decks imported before the app kept the figures have none until they are updated.
     val hasFigures = card.typeLine?.let { type -> TYPES_WITH_FIGURES.any { it in type } } == true
-    if (figures == null && hasFigures && details.entries.isNotEmpty()) {
+    if (card.figures == null && hasFigures && details.entries.isNotEmpty()) {
         Text(
             stringResource(R.string.card_details_no_figures),
             style = MaterialTheme.typography.bodySmall,

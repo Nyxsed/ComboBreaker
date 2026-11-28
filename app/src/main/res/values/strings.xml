@@ -719,4 +719,45 @@
         <item quantity="one">%1$d suggested card could not be checked on Scryfall and is shown as not verified.</item>
         <item quantity="other">%1$d suggested cards could not be checked on Scryfall and are shown as not verified.</item>
     </plurals>
+
+    <!-- Backup -->
+    <string name="settings_section_data">Data</string>
+    <string name="settings_backup_description">Save your data to a file or add it from one</string>
+    <string name="backup_title">Export and import</string>
+    <string name="backup_export_section">Export to a file</string>
+    <string name="backup_export_description">All decks with their notes, matchups, AI plans and deck analyses, in one file that you choose where to keep.</string>
+    <string name="backup_export_excluded">API keys, app settings and found combos are not included. The file is not encrypted: it has your notes as plain text.</string>
+    <string name="backup_export">Export to file</string>
+    <string name="backup_import_section">Import from a file</string>
+    <string name="backup_import_description">Adds the content of a backup to the library. Nothing you have is changed or removed. You see what the file holds before anything is added.</string>
+    <string name="backup_import">Choose a file</string>
+    <string name="backup_exported">Saved to the file: %1$s.</string>
+    <string name="backup_imported">Added: %1$s.</string>
+    <string name="backup_imported_skipped">Decks already in the library and left out: %1$d.</string>
+    <string name="backup_confirm_title">Import this backup?</string>
+    <string name="backup_confirm_created">Made: %1$s</string>
+    <string name="backup_confirm_contents">In the file: %1$s.</string>
+    <string name="backup_confirm_duplicates">Decks already in the library: %1$d. What to do with them?</string>
+    <string name="backup_skip">Skip</string>
+    <string name="backup_add_copy">Add copies</string>
+    <string name="backup_skip_hint">Their matchups, notes and analyses from the file are left out too.</string>
+    <string name="backup_confirm_safe">Your current data is not changed or removed.</string>
+    <string name="backup_import_confirm">Import</string>
+    <string name="backup_error_not_backup">This file is not a ComboBreaker backup.</string>
+    <string name="backup_error_newer">The file was made by a newer version of the app. Update the app to import it.</string>
+    <string name="backup_error_damaged">The backup is damaged. Nothing was added.</string>
+    <string name="backup_error_too_large">The file is too large to be a backup.</string>
+    <string name="backup_error_file">The file could not be read or written.</string>
+    <plurals name="backup_decks">
+        <item quantity="one">%1$d deck</item>
+        <item quantity="other">%1$d decks</item>
+    </plurals>
+    <plurals name="backup_matchups">
+        <item quantity="one">%1$d matchup</item>
+        <item quantity="other">%1$d matchups</item>
+    </plurals>
+    <plurals name="backup_analyses">
+        <item quantity="one">%1$d deck analysis</item>
+        <item quantity="other">%1$d deck analyses</item>
+    </plurals>
 </resources>

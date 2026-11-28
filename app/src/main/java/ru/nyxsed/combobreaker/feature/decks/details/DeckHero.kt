@@ -13,12 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -29,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.effect.themeGlow
@@ -46,16 +40,10 @@ import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
 import ru.nyxsed.combobreaker.core.ui.FormatBadge
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDate
 import ru.nyxsed.combobreaker.core.ui.labelRes
-import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
-
-/** Enlargement of the art behind the title, and which part of the card stays in view. */
-private const val ART_SCALE = 1.35f
-private const val ART_VERTICAL_BIAS = -0.55f
 
 /**
- * The title of a deck: the large face card with the name and the facts, over an enlarged,
- * half-transparent copy of that picture seen through the theme's gradient. The face card itself
- * is shown whole and untouched.
+ * The title of a deck: the large face card, shown whole, with the name and the facts. The art
+ * behind it belongs to the page, see `ArtBackdrop`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,30 +59,8 @@ internal fun DeckHero(
     Box(
         modifier
             .fillMaxWidth()
-            .clipToBounds()
             .testTag(DeckDetailsTestTags.HERO),
     ) {
-        faceCards.firstOrNull()?.let { face ->
-            AsyncImage(
-                model = rememberCardImageUrls(face.name, face.printing).firstOrNull(),
-                // Decoration only: the face card in front is what gets described.
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = BiasAlignment(0f, ART_VERTICAL_BIAS),
-                alpha = tokens.effects.headerArtAlpha,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        scaleX = ART_SCALE
-                        scaleY = ART_SCALE
-                    },
-            )
-        }
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(tokens.effects.headerOverlay)),
-        )
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Bottom) {
                 DeckFaceImage(faceCards, deck.name, width = 116.dp)

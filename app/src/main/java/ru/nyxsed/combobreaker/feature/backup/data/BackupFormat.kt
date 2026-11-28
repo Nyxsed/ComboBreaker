@@ -1,0 +1,179 @@
+package ru.nyxsed.combobreaker.feature.backup.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import ru.nyxsed.combobreaker.core.model.CardFinish
+import ru.nyxsed.combobreaker.core.model.DeckBoard
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupContents
+import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupProblem
+import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupResult
+
+/*
+ * The format of a backup file. It is separate from the database, so that the database can change
+ * while old files stay readable: only add fields with defaults, and raise VERSION when an old
+ * app could no longer read a new file correctly. Card ids are those of the device that wrote the
+ * file; they only connect the parts of the file.
+ */
+
+@Serializable
+data class BackupFile(
+    val format: String = BackupFormat.NAME,
+    val version: Int = BackupFormat.VERSION,
+    val createdAt: Long,
+    val cards: List<BackupCard>,
+    val decks: List<BackupDeck>,
+) {
+    fun contents() = BackupContents(
+        decks = decks.size,
+        matchups = decks.sumOf { it.matchups.size },
+        analyses = decks.sumOf { it.analyses.size },
+    )
+}
+
+@Serializable
+data class BackupCard(
+    val id: Long,
+    val name: String,
+    val oracleId: String? = null,
+    val sourceKey: String? = null,
+    val manaCost: String? = null,
+    val manaValue: Double? = null,
+    val typeLine: String? = null,
+    val oracleText: String? = null,
+    val colors: String = "",
+    val colorIdentity: String = "",
+    val layout: String? = null,
+    val power: String? = null,
+    val toughness: String? = null,
+)
+
+@Serializable
+data class BackupDeck(
+    /** The id on the device that wrote the file; stored analyses mention it. */
+    val id: Long,
+    val name: String,
+    val format: DeckFormat,
+    val description: String? = null,
+    val notes: String? = null,
+    val isActive: Boolean = false,
+    val faceCardId: Long? = null,
+    val secondFaceCardId: Long? = null,
+    val source: BackupSource,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val cards: List<BackupDeckCard> = emptyList(),
+    val matchups: List<BackupMatchup> = emptyList(),
+    val analyses: List<BackupAnalysis> = emptyList(),
+)
+
+@Serializable
+data class BackupSource(
+    val type: DeckSourceType,
+    val externalUrl: String? = null,
+    val externalId: String? = null,
+    val author: String? = null,
+    val externalUpdatedAt: Long? = null,
+    val lastSyncedAt: Long? = null,
+)
+
+@Serializable
+data class BackupDeckCard(
+    val cardId: Long,
+    val board: DeckBoard,
+    val quantity: Int,
+    val sourceCardId: String? = null,
+    val printingId: String? = null,
+    val setCode: String? = null,
+    val setName: String? = null,
+    val collectorNumber: String? = null,
+    val rarity: String? = null,
+    val finish: CardFinish? = null,
+    val flavorText: String? = null,
+)
+
+@Serializable
+data class BackupMatchup(
+    val opponentName: String,
+    val format: DeckFormat,
+    val notes: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val changes: List<BackupChange> = emptyList(),
+    val ai: BackupAiInfo? = null,
+)
+
+@Serializable
+data class BackupChange(val cardId: Long, val action: SideboardAction, val quantity: Int)
+
+/** @param payload the stored JSON, as it is. */
+@Serializable
+data class BackupAiInfo(val deckFingerprint: String, val generatedAt: Long, val payload: String)
+
+@Serializable
+data class BackupAnalysis(val deckFingerprint: String, val createdAt: Long, val payload: String)
+
+object BackupFormat {
+    const val NAME = "combobreaker-backup"
+    const val VERSION = 1
+
+    /** Some editors put it at the start of a file they save. */
+    private val BYTE_ORDER_MARK = 0xFEFF.toChar().toString()
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        explicitNulls = false
+    }
+
+    fun write(file: BackupFile): String = json.encodeToString(BackupFile.serializer(), file)
+
+    /** Reads and checks a file: what it returns can be imported without further surprises. */
+    fun read(text: String): BackupResult<BackupFile> = try {
+        // The header first: a newer file may not fit the classes of this version at all.
+        val root = json.parseToJsonElement(text.removePrefix(BYTE_ORDER_MARK)) as? JsonObject
+        val name = (root?.get("format") as? JsonPrimitive)?.contentOrNull
+        val version = (root?.get("version") as? JsonPrimitive)?.intOrNull
+        when {
+            root == null || name != NAME || version == null -> failure(BackupProblem.NotABackup)
+            version > VERSION -> failure(BackupProblem.NewerVersion(version))
+            else -> {
+                val file = json.decodeFromJsonElement(BackupFile.serializer(), root)
+                if (isConsistent(file)) BackupResult.Success(file) else failure(BackupProblem.Damaged)
+            }
+        }
+    } catch (_: SerializationException) {
+        // Text that is not JSON at all is some other file; JSON of the wrong shape is damaged.
+        failure(if (text.contains("\"$NAME\"")) BackupProblem.Damaged else BackupProblem.NotABackup)
+    } catch (_: IllegalArgumentException) {
+        failure(BackupProblem.Damaged)
+    }
+
+    private fun failure(problem: BackupProblem) = BackupResult.Failure(problem)
+
+    /** Whether the parts fit together and nothing would break the rules of the database. */
+    private fun isConsistent(file: BackupFile): Boolean {
+        val ids = file.cards.map { it.id }.toSet()
+        if (ids.size != file.cards.size) return false
+        if (file.cards.any { it.name.isBlank() }) return false
+        if (file.cards.map { it.name.trim().lowercase() }.toSet().size != file.cards.size) return false
+        return file.decks.all { deck ->
+            deck.name.isNotBlank() &&
+                listOfNotNull(deck.faceCardId, deck.secondFaceCardId).all { it in ids } &&
+                deck.cards.all { it.cardId in ids && it.quantity > 0 } &&
+                deck.cards.map { it.cardId to it.board }.toSet().size == deck.cards.size &&
+                deck.matchups.all { matchup ->
+                    matchup.opponentName.isNotBlank() &&
+                        matchup.changes.all { it.cardId in ids && it.quantity > 0 } &&
+                        matchup.changes.map { it.cardId to it.action }.toSet().size == matchup.changes.size
+                }
+        }
+    }
+}

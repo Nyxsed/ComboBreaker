@@ -679,4 +679,51 @@
         <item quantity="many">Не проверено в Scryfall: %1$d предложенных карт.</item>
         <item quantity="other">Не проверено в Scryfall: %1$d предложенной карты.</item>
     </plurals>
+
+    <!-- Backup -->
+    <string name="settings_section_data">Данные</string>
+    <string name="settings_backup_description">Сохранить данные в файл или добавить из файла</string>
+    <string name="backup_title">Экспорт и импорт</string>
+    <string name="backup_export_section">Экспорт в файл</string>
+    <string name="backup_export_description">Все колоды с заметками, матчапами, AI-планами и анализами колод — в одном файле, место для которого выбираете вы.</string>
+    <string name="backup_export_excluded">API-ключи, настройки приложения и найденные комбинации в файл не входят. Файл не зашифрован: ваши заметки записаны в нём открытым текстом.</string>
+    <string name="backup_export">Экспортировать в файл</string>
+    <string name="backup_import_section">Импорт из файла</string>
+    <string name="backup_import_description">Добавляет содержимое резервной копии в библиотеку. То, что уже есть, не изменяется и не удаляется. Перед добавлением показывается, что лежит в файле.</string>
+    <string name="backup_import">Выбрать файл</string>
+    <string name="backup_exported">Сохранено в файл: %1$s.</string>
+    <string name="backup_imported">Добавлено: %1$s.</string>
+    <string name="backup_imported_skipped">Пропущено колод, уже имеющихся в библиотеке: %1$d.</string>
+    <string name="backup_confirm_title">Импортировать эту копию?</string>
+    <string name="backup_confirm_created">Создана: %1$s</string>
+    <string name="backup_confirm_contents">В файле: %1$s.</string>
+    <string name="backup_confirm_duplicates">Колод уже есть в библиотеке: %1$d. Что с ними сделать?</string>
+    <string name="backup_skip">Пропустить</string>
+    <string name="backup_add_copy">Добавить копии</string>
+    <string name="backup_skip_hint">Их матчапы, заметки и анализы из файла тоже не добавятся.</string>
+    <string name="backup_confirm_safe">Ваши текущие данные не изменяются и не удаляются.</string>
+    <string name="backup_import_confirm">Импортировать</string>
+    <string name="backup_error_not_backup">Это не резервная копия ComboBreaker.</string>
+    <string name="backup_error_newer">Файл создан более новой версией приложения. Обновите приложение, чтобы импортировать его.</string>
+    <string name="backup_error_damaged">Резервная копия повреждена. Ничего не добавлено.</string>
+    <string name="backup_error_too_large">Файл слишком большой для резервной копии.</string>
+    <string name="backup_error_file">Не удалось прочитать или записать файл.</string>
+    <plurals name="backup_decks">
+        <item quantity="one">%1$d колода</item>
+        <item quantity="few">%1$d колоды</item>
+        <item quantity="many">%1$d колод</item>
+        <item quantity="other">%1$d колоды</item>
+    </plurals>
+    <plurals name="backup_matchups">
+        <item quantity="one">%1$d матчап</item>
+        <item quantity="few">%1$d матчапа</item>
+        <item quantity="many">%1$d матчапов</item>
+        <item quantity="other">%1$d матчапа</item>
+    </plurals>
+    <plurals name="backup_analyses">
+        <item quantity="one">%1$d анализ колоды</item>
+        <item quantity="few">%1$d анализа колод</item>
+        <item quantity="many">%1$d анализов колод</item>
+        <item quantity="other">%1$d анализа колоды</item>
+    </plurals>
 </resources>

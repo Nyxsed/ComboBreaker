@@ -28,12 +28,14 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 object SettingsTestTags {
     const val APPEARANCE = "settings_appearance"
     const val AI_SETTINGS = "settings_ai"
+    const val BACKUP = "settings_backup"
 }
 
 @Composable
 fun SettingsScreen(
     onOpenAppearance: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
     viewModel: AppearanceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -41,12 +43,18 @@ fun SettingsScreen(
         theme = (state.settings as? UiState.Success)?.data?.theme,
         onOpenAppearance = onOpenAppearance,
         onOpenAiSettings = onOpenAiSettings,
+        onOpenBackup = onOpenBackup,
     )
 }
 
 /** @param theme the applied theme, `null` until the settings are read. */
 @Composable
-fun SettingsContent(theme: AppTheme?, onOpenAppearance: () -> Unit, onOpenAiSettings: () -> Unit) {
+fun SettingsContent(
+    theme: AppTheme?,
+    onOpenAppearance: () -> Unit,
+    onOpenAiSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
+) {
     ScreenScaffold(title = stringResource(R.string.settings_title)) { padding ->
         Column(
             Modifier
@@ -67,6 +75,13 @@ fun SettingsContent(theme: AppTheme?, onOpenAppearance: () -> Unit, onOpenAiSett
                 description = stringResource(R.string.ai_settings_entry_description),
                 onClick = onOpenAiSettings,
                 tag = SettingsTestTags.AI_SETTINGS,
+            )
+            SectionHeader(stringResource(R.string.settings_section_data))
+            Entry(
+                title = stringResource(R.string.backup_title),
+                description = stringResource(R.string.settings_backup_description),
+                onClick = onOpenBackup,
+                tag = SettingsTestTags.BACKUP,
             )
             SectionHeader(stringResource(R.string.settings_section_about))
             ListItem(
@@ -93,6 +108,6 @@ private fun Entry(title: String, description: String?, onClick: () -> Unit, tag:
 @Composable
 private fun SettingsPreview() {
     ComboBreakerTheme {
-        SettingsContent(AppTheme.MOXFIELD, onOpenAppearance = {}, onOpenAiSettings = {})
+        SettingsContent(AppTheme.MOXFIELD, onOpenAppearance = {}, onOpenAiSettings = {}, onOpenBackup = {})
     }
 }
