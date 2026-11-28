@@ -45,6 +45,7 @@ import ru.nyxsed.combobreaker.core.ui.SwitchDeckDialog
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 import java.time.Instant
 
 object PlayModeTestTags {
@@ -171,11 +172,7 @@ private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActi
             items(content.matchups, key = { it.id }) { matchup ->
                 BigChoice(
                     title = matchup.plan.matchup.opponentName,
-                    subtitle = stringResource(
-                        R.string.play_mode_matchup_counts,
-                        matchup.validation.totalIn,
-                        matchup.validation.totalOut,
-                    ),
+                    subtitle = playOrderCounts(matchup.validation),
                     warning = if (matchup.needsReview) {
                         { ReviewWarning() }
                     } else {

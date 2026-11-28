@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.SchemaViolation
@@ -68,6 +69,11 @@ private fun SnapshotSection.label(): String = stringResource(
 
 private fun direction(isIn: Boolean) = if (isIn) "IN" else "OUT"
 
+/** A problem of one of the two plans, named by its play order. */
+@Composable
+private fun inPlan(order: PlayOrder, text: String): String =
+    stringResource(R.string.ai_in_plan, stringResource(order.labelRes()), text)
+
 @Composable
 fun planErrorText(error: PlanError): String = when (error) {
     is PlanError.UnsupportedSchemaVersion -> stringResource(R.string.ai_error_schema_version, error.version)
@@ -75,41 +81,52 @@ fun planErrorText(error: PlanError): String = when (error) {
         stringResource(R.string.ai_error_fingerprint, error.expected, error.found)
     PlanError.EmptyMatchupName -> stringResource(R.string.ai_error_empty_name)
     is PlanError.FormatMismatch -> stringResource(R.string.ai_error_format, error.found, error.expected)
-    PlanError.EmptyGamePlan -> stringResource(R.string.ai_error_empty_game_plan)
-    is PlanError.UnknownCard -> stringResource(R.string.ai_error_unknown_card, direction(error.isIn), error.ref)
-    is PlanError.WrongSection -> stringResource(
-        R.string.ai_error_wrong_section,
-        direction(error.isIn),
-        error.ref,
-        error.cardName,
-        error.section.label(),
+    is PlanError.EmptyGamePlan -> inPlan(error.order, stringResource(R.string.ai_error_empty_game_plan))
+    is PlanError.UnknownCard ->
+        inPlan(error.order, stringResource(R.string.ai_error_unknown_card, direction(error.isIn), error.ref))
+    is PlanError.WrongSection -> inPlan(
+        error.order,
+        stringResource(
+            R.string.ai_error_wrong_section,
+            direction(error.isIn),
+            error.ref,
+            error.cardName,
+            error.section.label(),
+        ),
     )
-    is PlanError.NonPositiveQuantity ->
-        stringResource(R.string.ai_error_quantity, direction(error.isIn), error.ref, error.quantity)
-    is PlanError.TooManyCopies -> stringResource(
-        R.string.ai_error_too_many,
-        direction(error.isIn),
-        error.cardName,
-        error.requested,
-        error.available,
+    is PlanError.NonPositiveQuantity -> inPlan(
+        error.order,
+        stringResource(R.string.ai_error_quantity, direction(error.isIn), error.ref, error.quantity),
     )
-    is PlanError.DuplicateCard -> stringResource(R.string.ai_error_duplicate, direction(error.isIn), error.ref)
+    is PlanError.TooManyCopies -> inPlan(
+        error.order,
+        stringResource(
+            R.string.ai_error_too_many,
+            direction(error.isIn),
+            error.cardName,
+            error.requested,
+            error.available,
+        ),
+    )
+    is PlanError.DuplicateCard ->
+        inPlan(error.order, stringResource(R.string.ai_error_duplicate, direction(error.isIn), error.ref))
     is PlanError.MissingReason ->
-        stringResource(R.string.ai_error_missing_reason, direction(error.isIn), error.ref)
-    PlanError.ChangesInBestOfOne -> stringResource(R.string.ai_error_bo1_changes)
+        inPlan(error.order, stringResource(R.string.ai_error_missing_reason, direction(error.isIn), error.ref))
     PlanError.NoCandidates -> stringResource(R.string.ai_error_no_candidates)
 }
 
 @Composable
 fun planWarningText(warning: PlanWarning): String = when (warning) {
-    is PlanWarning.Unbalanced -> stringResource(R.string.ai_warning_unbalanced, warning.totalIn, warning.totalOut)
+    is PlanWarning.Unbalanced ->
+        inPlan(warning.order, stringResource(R.string.ai_warning_unbalanced, warning.totalIn, warning.totalOut))
     is PlanWarning.UnknownFormatRules ->
         stringResource(R.string.ai_warning_unknown_rules, stringResource(warning.format.labelRes()))
     PlanWarning.CommanderWithoutSideboard -> stringResource(R.string.ai_warning_commander)
     is PlanWarning.MainDeckBelowMinimum ->
-        stringResource(R.string.ai_warning_main_too_small, warning.size, warning.minimum)
-    PlanWarning.NoChanges -> stringResource(R.string.ai_warning_no_changes)
-    is PlanWarning.SameCardInAndOut -> stringResource(R.string.ai_warning_same_card, warning.cardName)
+        inPlan(warning.order, stringResource(R.string.ai_warning_main_too_small, warning.size, warning.minimum))
+    is PlanWarning.NoChanges -> inPlan(warning.order, stringResource(R.string.ai_warning_no_changes))
+    is PlanWarning.SameCardInAndOut ->
+        inPlan(warning.order, stringResource(R.string.ai_warning_same_card, warning.cardName))
     PlanWarning.UnverifiedPercentages -> stringResource(R.string.ai_warning_percentages)
 }
 
@@ -117,7 +134,8 @@ fun planWarningText(warning: PlanWarning): String = when (warning) {
 fun parseErrorText(error: ParseError): String = when (error) {
     ParseError.EmptyResponse -> stringResource(R.string.ai_parse_empty)
     ParseError.NoJson -> stringResource(R.string.ai_parse_no_json)
-    is ParseError.InvalidJson -> stringResource(R.string.ai_parse_invalid_json, error.details)
+    is ParseError.InvalidJson -> stringResource(R.string.ai_parse_invalid_json, error.details) +
+        error.fragment?.let { "\n" + stringResource(R.string.ai_parse_invalid_json_fragment, it) }.orEmpty()
     is ParseError.ContractViolation -> {
         val lines = error.violations.take(MAX_VIOLATIONS).map { violationText(it) }
         stringResource(R.string.ai_parse_contract) + lines.joinToString("") { "\n• $it" }

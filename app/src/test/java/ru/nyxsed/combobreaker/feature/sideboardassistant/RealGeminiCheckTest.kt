@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
@@ -83,10 +84,8 @@ class RealGeminiCheckTest {
         val draft = (parsed as ParseResult.Success).value
         val validation = validator.validate(draft, request)
         // Whether the model picked legal cards is its own matter: the app shows the errors.
-        println(
-            "Real Gemini plan: in ${validation.totalIn}, out ${validation.totalOut}, " +
-                "errors ${validation.errors}, warnings ${validation.warnings}",
-        )
+        val totals = PlayOrder.entries.joinToString { "$it ${validation.totalIn(it)}/${validation.totalOut(it)}" }
+        println("Real Gemini plan: $totals, errors ${validation.errors}, warnings ${validation.warnings}")
     }
 
     @Test

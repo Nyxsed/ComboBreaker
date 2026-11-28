@@ -63,7 +63,8 @@ class DeckCoachPromptAndParserTest {
         val kept = builder.analyzeDeck(CoachFixtures.snapshot, DeckAnalysisParameters(includeUserNotes = false), notes)
 
         assertTrue(sent.content.contains(notes))
-        assertFalse(kept.text.contains(notes))
+        assertFalse(kept.taskMessage.contains(notes))
+        assertFalse(kept.schemaMessage.contains(notes))
     }
 
     /** The schema and the DTOs are written separately: this keeps them in step. */

@@ -35,10 +35,6 @@ enum class KnowledgeMode {
     WEB_RESEARCH,
 }
 
-enum class MatchStructure { BO1, BO3 }
-
-enum class PlayDraw { UNSPECIFIED, ON_THE_PLAY, ON_THE_DRAW }
-
 /** Sections of a snapshot with the prefix of their card references. */
 enum class SnapshotSection(val refPrefix: String) {
     COMMANDER("CMD"),
@@ -104,8 +100,6 @@ data class RequestParameters(
     val opponentDecklist: String = "",
     /** What a candidate chosen from discovery says about the opponent. */
     val opponentDescription: String = "",
-    val matchStructure: MatchStructure = MatchStructure.BO3,
-    val playDraw: PlayDraw = PlayDraw.UNSPECIFIED,
     val localMetaNotes: String = "",
     val additionalInstructions: String = "",
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,

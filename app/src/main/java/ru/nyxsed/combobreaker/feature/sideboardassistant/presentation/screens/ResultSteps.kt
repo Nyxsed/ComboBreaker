@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
@@ -37,8 +38,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteract
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.GenerationInfo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStructure
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PlayDraw
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.BulletSection
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
@@ -153,16 +152,36 @@ internal fun PreviewStep(
                     }
                 }
             }
-            changes(validation.changes.filter { it.isIn }, isIn = true, total = validation.totalIn)
-            changes(validation.changes.filter { !it.isIn }, isIn = false, total = validation.totalOut)
-            item(key = "game_plan") {
-                SectionHeader(stringResource(R.string.ai_game_plan))
-                Column(
-                    Modifier.padding(horizontal = Spacing.m),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                ) {
-                    ManaText(draft.gamePlan, style = MaterialTheme.typography.bodyLarge)
-                    if (draft.notes.isNotBlank()) ManaText(draft.notes, style = MaterialTheme.typography.bodyMedium)
+            PlayOrder.entries.forEach { order ->
+                item(key = "order_$order") {
+                    Text(
+                        stringResource(order.labelRes()),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier
+                            .padding(horizontal = Spacing.m, vertical = Spacing.s)
+                            .testTag(AssistantTestTags.order(order)),
+                    )
+                }
+                val own = validation.changes(order)
+                changes(order, own.filter { it.isIn }, isIn = true, total = validation.totalIn(order))
+                changes(order, own.filter { !it.isIn }, isIn = false, total = validation.totalOut(order))
+                item(key = "game_plan_$order") {
+                    SectionHeader(stringResource(R.string.ai_game_plan))
+                    ManaText(
+                        draft.variant(order).gamePlan,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(horizontal = Spacing.m),
+                    )
+                }
+            }
+            if (draft.notes.isNotBlank()) {
+                item(key = "notes") {
+                    SectionHeader(stringResource(R.string.ai_notes))
+                    ManaText(
+                        draft.notes,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = Spacing.m),
+                    )
                 }
             }
             item(key = "assumptions") {
@@ -197,14 +216,8 @@ private fun MatchupInformation(snapshot: DeckSnapshot, plan: PlanView) {
     val parameters = plan.item.parameters
     Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(draft.matchupName, style = MaterialTheme.typography.headlineSmall)
-        val structure = parameters.matchStructure.name
-        val turn = when (parameters.playDraw) {
-            PlayDraw.UNSPECIFIED -> null
-            PlayDraw.ON_THE_PLAY -> stringResource(R.string.ai_on_the_play)
-            PlayDraw.ON_THE_DRAW -> stringResource(R.string.ai_on_the_draw)
-        }
         Text(
-            listOfNotNull(stringResource(snapshot.format.labelRes()), structure, turn).joinToString(" · "),
+            stringResource(snapshot.format.labelRes()),
             style = MaterialTheme.typography.bodyMedium,
         )
         val opponent = when {
@@ -215,15 +228,14 @@ private fun MatchupInformation(snapshot: DeckSnapshot, plan: PlanView) {
         if (parameters.opponentDescription.isNotBlank()) {
             ManaText(parameters.opponentDescription, style = MaterialTheme.typography.bodySmall)
         }
-        if (parameters.matchStructure == MatchStructure.BO1) Notice(stringResource(R.string.ai_bo1_notice))
         if (plan.status == PlanStatus.SAVED) {
             StatusBadge(stringResource(R.string.ai_status_saved), Modifier.testTag(AssistantTestTags.SAVED))
         }
     }
 }
 
-private fun LazyListScope.changes(changes: List<ResolvedChange>, isIn: Boolean, total: Int) {
-    item(key = "changes_$isIn") {
+private fun LazyListScope.changes(order: PlayOrder, changes: List<ResolvedChange>, isIn: Boolean, total: Int) {
+    item(key = "changes_${order}_$isIn") {
         SectionHeader(stringResource(if (isIn) R.string.matchup_editor_in else R.string.matchup_editor_out, total))
         if (changes.isEmpty()) {
             Text(
@@ -232,7 +244,7 @@ private fun LazyListScope.changes(changes: List<ResolvedChange>, isIn: Boolean, 
             )
         }
     }
-    items(changes, key = { "change_${it.card.ref}" }) { change -> ChangeRow(change) }
+    items(changes, key = { "change_${order}_${it.isIn}_${it.card.ref}" }) { change -> ChangeRow(change) }
 }
 
 /** "Copies, picture, name" and why. */
@@ -242,7 +254,7 @@ private fun ChangeRow(change: ResolvedChange) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.m, vertical = Spacing.xs)
-            .testTag(AssistantTestTags.change(change.isIn, change.card.name)),
+            .testTag(AssistantTestTags.change(change.playOrder, change.isIn, change.card.name)),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalAlignment = Alignment.Top,
     ) {

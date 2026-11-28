@@ -24,6 +24,7 @@ class SaveMatchupUseCase @Inject constructor(
         val normalized = content.copy(
             opponentName = content.opponentName.trim(),
             notes = content.notes?.trim()?.ifEmpty { null },
+            notesOnTheDraw = content.notesOnTheDraw?.trim()?.ifEmpty { null },
             // Zero means "not selected"; negative values are left for the validator to reject.
             entries = content.entries.filter { it.quantity != 0 },
         )
@@ -34,7 +35,8 @@ class SaveMatchupUseCase @Inject constructor(
         } catch (e: AppException) {
             return AppResult.Failure(e.error)
         }
-        val hasDuplicates = normalized.entries.distinctBy { it.cardId to it.action }.size != normalized.entries.size
+        val keys = normalized.entries.map { Triple(it.playOrder, it.cardId, it.action) }
+        val hasDuplicates = keys.toSet().size != keys.size
         if (hasDuplicates || !SideboardPlanValidator.validate(normalized.entries, deckCards).isValid) {
             return AppResult.Failure(AppError.InvalidSideboardPlan)
         }

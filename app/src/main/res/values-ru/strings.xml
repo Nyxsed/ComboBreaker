@@ -139,7 +139,7 @@
     <string name="matchups_search">Поиск по названию соперника</string>
     <string name="matchups_empty">Матчапов пока нет. Добавьте план сайдбординга против соперника — он сохранится только для этой колоды.</string>
     <string name="matchups_nothing_found">Нет матчапов с таким названием.</string>
-    <string name="matchups_item_summary">%1$s · добавить %2$d · убрать %3$d · %4$s</string>
+    <string name="matchups_item_summary">%1$s · %2$s</string>
     <string name="matchups_has_notes">есть заметки</string>
     <string name="matchups_no_notes">без заметок</string>
     <string name="matchups_needs_review">План не соответствует колоде — проверьте его</string>
@@ -186,7 +186,7 @@
     <string name="deck_picker_active">Активная колода</string>
     <string name="deck_picker_switch">Сменить</string>
     <string name="play_mode_choose_opponent">Против кого играете?</string>
-    <string name="play_mode_matchup_counts">Добавить %1$d · убрать %2$d</string>
+    <string name="play_order_counts">%1$s: добавить %2$d · убрать %3$d</string>
     <string name="play_mode_no_matchups_title">Для этой колоды нет матчапов</string>
     <string name="play_mode_no_matchups_message">Добавьте их на вкладке «Матчапы» на странице колоды.</string>
     <string name="play_plan_totals">Добавить %1$d  ·  Убрать %2$d</string>
@@ -318,12 +318,8 @@
     <string name="ai_opponent">Архетип соперника</string>
     <string name="ai_opponent_decklist">Деклист соперника (необязательно)</string>
     <string name="ai_opponent_decklist_hint">По карте в строке, например «4 Lightning Bolt». Без него AI опирается на типичную стратегию архетипа.</string>
-    <string name="ai_match_structure">Матч</string>
-    <string name="ai_bo1_notice">В матче BO1 сайдбординга нет: вы получите только план игры без «Добавить» и «Убрать».</string>
-    <string name="ai_play_draw">Первый ход</string>
-    <string name="ai_play_draw_any">Не важно</string>
-    <string name="ai_on_the_play">Ходим первыми</string>
-    <string name="ai_on_the_draw">Ходим вторыми</string>
+    <string name="play_order_on_the_play">Ходим первыми</string>
+    <string name="play_order_on_the_draw">Ходим вторыми</string>
     <string name="ai_local_meta">Заметки о локальной мете (необязательно)</string>
     <string name="ai_instructions">Дополнительные пожелания (необязательно)</string>
     <string name="ai_knowledge">Источник знаний</string>
@@ -331,12 +327,14 @@
     <string name="ai_knowledge_web">Поиск в сети</string>
     <string name="ai_web_notice">AI будет просить искать в интернете и перечислить прочитанные страницы. Если он не может, он должен об этом сказать.</string>
     <string name="ai_continue">Продолжить</string>
-    <string name="ai_manual_steps">1. Скопируйте промпт и вставьте в любой AI-чат (ChatGPT, Claude, Gemini…). 2. Скопируйте весь ответ. 3. Вставьте его сюда и импортируйте.</string>
-    <string name="ai_copy_prompt">Скопировать промпт</string>
+    <string name="ai_manual_steps">Промпт отправляется двумя сообщениями: одним он часто слишком длинный. 1. Скопируйте промпт и отправьте в любой AI-чат (ChatGPT, Claude, Gemini…): AI только ответит, что готов. 2. Скопируйте схему и отправьте вторым сообщением. 3. Скопируйте весь ответ, вставьте сюда и импортируйте.</string>
+    <string name="ai_copy_prompt">1. Скопировать промпт</string>
     <string name="ai_preview_prompt">Посмотреть промпт</string>
-    <string name="ai_copy_schema">Скопировать JSON Schema</string>
-    <string name="ai_prompt_copied">Промпт скопирован</string>
-    <string name="ai_schema_copied">JSON Schema скопирована</string>
+    <string name="ai_copy_schema">2. Скопировать схему</string>
+    <string name="ai_prompt_copied">Промпт скопирован: отправьте его первым сообщением</string>
+    <string name="ai_schema_copied">Схема скопирована: отправьте её вторым сообщением</string>
+    <string name="ai_preview_first_message">Сообщение 1: промпт</string>
+    <string name="ai_preview_second_message">Сообщение 2: схема</string>
     <string name="ai_response_field">Ответ AI</string>
     <string name="ai_paste">Вставить</string>
     <string name="ai_import">Импортировать ответ</string>
@@ -364,6 +362,7 @@
     <string name="ai_opponent_list_given">На основе вашего деклиста соперника</string>
     <string name="ai_opponent_by_archetype">Без деклиста соперника: по типичному архетипу</string>
     <string name="ai_game_plan">План игры</string>
+    <string name="ai_notes">Заметки</string>
     <string name="ai_assumptions">Предположения</string>
     <string name="ai_model_warnings">Ограничения по словам AI</string>
     <string name="ai_sources">Источники</string>
@@ -391,7 +390,7 @@
     <string name="ai_question_discard">Текущий результат будет удалён. Сохранённые матчапы не изменятся.</string>
     <string name="ai_duplicate_title">Матчап уже есть</string>
     <string name="ai_duplicate_message">У этой колоды уже есть матчап «%1$s». При обновлении его план и совет будут заменены.</string>
-    <string name="ai_duplicate_update">Обновить «%1$s» (добавить %2$d, убрать %3$d)</string>
+    <string name="ai_duplicate_update">Обновить «%1$s»\n%2$s</string>
     <string name="ai_duplicate_create">Создать ещё один</string>
     <string name="ai_info_title">План с помощью AI</string>
     <string name="ai_info_outdated">Рекомендация составлена для прежней версии деклиста. Матчап не изменялся.</string>
@@ -409,7 +408,6 @@
     <string name="ai_error_too_many">%1$s %2$s: запрошено копий %3$d, в разделе %4$d.</string>
     <string name="ai_error_duplicate">%1$s: %2$s указана несколько раз.</string>
     <string name="ai_error_missing_reason">%1$s %2$s: нет объяснения.</string>
-    <string name="ai_error_bo1_changes">В BO1 нет сайдбординга, а в ответе есть IN или OUT.</string>
     <string name="ai_error_no_candidates">В ответе нет ни одного соперника.</string>
     <string name="ai_warning_unbalanced">IN (%1$d) и OUT (%2$d) различаются, размер колоды изменится.</string>
     <string name="ai_warning_unknown_rules">Приложение не знает правил сайдбординга формата «%1$s». Проверьте их сами.</string>
@@ -421,6 +419,8 @@
     <string name="ai_parse_empty">Ответ пустой.</string>
     <string name="ai_parse_no_json">В тексте нет JSON-объекта. Обычный текст импортировать нельзя: попросите AI ответить JSON.</string>
     <string name="ai_parse_invalid_json">JSON повреждён, возможно, ответ обрезан. %1$s</string>
+    <string name="ai_in_plan">%1$s: %2$s</string>
+    <string name="ai_parse_invalid_json_fragment">Место сбоя: %1$s</string>
     <string name="ai_parse_contract">JSON не соответствует требуемой структуре:</string>
     <string name="ai_schema_missing">обязательное поле отсутствует</string>
     <string name="ai_schema_wrong_type">неверный тип, ожидается</string>

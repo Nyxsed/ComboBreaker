@@ -16,20 +16,30 @@ import kotlinx.serialization.json.putJsonObject
  * JSON Schema describing them. A test keeps the two in step.
  */
 
-const val SCHEMA_VERSION = 1
+/** Version of the plan contract. 2: a plan for each play order. */
+const val PLAN_SCHEMA_VERSION = 2
+
+/** Version of the discovery contract. */
+const val DISCOVERY_SCHEMA_VERSION = 1
 
 @Serializable
 data class PlanDto(
     val schemaVersion: Int,
     val deckFingerprint: String,
     val matchup: PlanMatchupDto,
-    @SerialName("in") val cardsIn: List<ChangeDto>,
-    @SerialName("out") val cardsOut: List<ChangeDto>,
-    val gamePlan: String,
+    val onThePlay: PlanVariantDto,
+    val onTheDraw: PlanVariantDto,
     val notes: String = "",
     val assumptions: List<String>,
     val warnings: List<String>,
     val sources: List<SourceDto>,
+)
+
+@Serializable
+data class PlanVariantDto(
+    @SerialName("in") val cardsIn: List<ChangeDto>,
+    @SerialName("out") val cardsOut: List<ChangeDto>,
+    val gamePlan: String,
 )
 
 @Serializable
@@ -102,9 +112,9 @@ object ContractSchemas {
         putJsonArray("required") { required.forEach { add(it) } }
     }
 
-    private val version = buildJsonObject {
+    private fun version(value: Int) = buildJsonObject {
         put("type", "integer")
-        put("enum", kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(SCHEMA_VERSION))))
+        put("enum", kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(value))))
     }
 
     private val source = obj(required = listOf("title", "url")) {
@@ -126,13 +136,22 @@ object ContractSchemas {
 
     private val strings = array(string())
 
+    private fun variant(description: String) = obj(required = listOf("in", "out", "gamePlan"), description) {
+        put("in", array(change, "Cards to bring in; only SB_ references"))
+        put("out", array(change, "Cards to take out; only MB_ references"))
+        put(
+            "gamePlan",
+            string("How to play the matchup in this case and how the changes alter the plan", required = true),
+        )
+    }
+
     val PLAN: JsonObject = obj(
         required = listOf(
-            "schemaVersion", "deckFingerprint", "matchup", "in", "out", "gamePlan", "assumptions", "warnings",
+            "schemaVersion", "deckFingerprint", "matchup", "onThePlay", "onTheDraw", "assumptions", "warnings",
             "sources",
         ),
     ) {
-        put("schemaVersion", version)
+        put("schemaVersion", version(PLAN_SCHEMA_VERSION))
         put("deckFingerprint", string("Copy of the fingerprint given in the request", required = true))
         put(
             "matchup",
@@ -141,9 +160,8 @@ object ContractSchemas {
                 put("format", string("Format code given in the request", required = true))
             },
         )
-        put("in", array(change, "Cards to bring in; only SB_ references"))
-        put("out", array(change, "Cards to take out; only MB_ references"))
-        put("gamePlan", string("How to play the matchup and how the changes alter the plan", required = true))
+        put("onThePlay", variant("The plan when we are on the play, i.e. take the first turn"))
+        put("onTheDraw", variant("The plan when we are on the draw, i.e. the opponent takes the first turn"))
         put("notes", string("Anything else worth remembering; may be empty"))
         put("assumptions", array(string(), "What was assumed about the opponent or the deck"))
         put("warnings", array(string(), "Limits of this analysis"))
@@ -153,7 +171,7 @@ object ContractSchemas {
     val DISCOVERY: JsonObject = obj(
         required = listOf("schemaVersion", "deckFingerprint", "format", "candidates", "assumptions", "warnings"),
     ) {
-        put("schemaVersion", version)
+        put("schemaVersion", version(DISCOVERY_SCHEMA_VERSION))
         put("deckFingerprint", string("Copy of the fingerprint given in the request", required = true))
         put("format", string("Format code given in the request", required = true))
         put(

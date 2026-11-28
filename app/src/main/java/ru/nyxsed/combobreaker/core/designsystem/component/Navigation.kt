@@ -269,8 +269,13 @@ fun ThemedTab(selected: Boolean, onClick: () -> Unit, text: String, modifier: Mo
                 text,
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                // One line for every tab: a long label shrinks instead of making its tab taller.
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 10.sp,
+                    maxFontSize = MaterialTheme.typography.titleSmall.fontSize,
+                ),
             )
         },
     )

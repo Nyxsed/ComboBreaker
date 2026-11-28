@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.decks.details
 
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.invoke
 import app.cash.turbine.test
@@ -115,7 +116,7 @@ class DeckDetailsViewModelTest {
             assertEquals(listOf(5L, 6L), initial.visibleMatchups.map { it.id })
             assertEquals(listOf(false, true), initial.visibleMatchups.map { it.needsReview })
             assertEquals(listOf(true, false), initial.visibleMatchups.map { it.hasNotes })
-            assertEquals(2, initial.visibleMatchups.first().validation.totalIn)
+            assertEquals(2, initial.visibleMatchups.first().validation.totalIn(PlayOrder.ON_THE_PLAY))
 
             viewModel.onMatchupQueryChange("tron")
             assertEquals(listOf(5L), awaitItem().visibleMatchups.map { it.id })

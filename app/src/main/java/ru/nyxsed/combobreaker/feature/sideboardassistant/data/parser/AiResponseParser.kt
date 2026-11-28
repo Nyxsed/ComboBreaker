@@ -8,6 +8,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidatePriority
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DiscoveryResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupCandidate
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PlanVariant
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RecommendedChange
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRecommendationDraft
@@ -20,8 +21,12 @@ sealed interface ParseError {
     /** There is no JSON object at all: ordinary text is never turned into a plan. */
     data object NoJson : ParseError
 
-    /** Something looks like JSON but is not valid, e.g. it was cut off. */
-    data class InvalidJson(val details: String) : ParseError
+    /**
+     * Something looks like JSON but is not valid, e.g. it was cut off.
+     *
+     * @param fragment the text around the place where reading failed, when it is known.
+     */
+    data class InvalidJson(val details: String, val fragment: String? = null) : ParseError
 
     /** Valid JSON that does not follow the contract. */
     data class ContractViolation(val violations: List<SchemaViolation>) : ParseError
@@ -42,16 +47,15 @@ class AiResponseParser @Inject constructor() {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun parsePlan(response: String): ParseResult<SideboardRecommendationDraft> =
-        parse(response, ContractSchemas.PLAN, marker = "gamePlan") { element ->
+        parse(response, ContractSchemas.PLAN, marker = "onThePlay") { element ->
             val dto = json.decodeFromJsonElement<PlanDto>(element)
             SideboardRecommendationDraft(
                 schemaVersion = dto.schemaVersion,
                 deckFingerprint = dto.deckFingerprint.trim(),
                 matchupName = dto.matchup.name.trim(),
                 format = dto.matchup.format.trim(),
-                cardsIn = dto.cardsIn.map { it.toModel() },
-                cardsOut = dto.cardsOut.map { it.toModel() },
-                gamePlan = dto.gamePlan.trim(),
+                onThePlay = dto.onThePlay.toModel(),
+                onTheDraw = dto.onTheDraw.toModel(),
                 notes = dto.notes.trim(),
                 assumptions = dto.assumptions.clean(),
                 warnings = dto.warnings.clean(),
@@ -83,6 +87,12 @@ class AiResponseParser @Inject constructor() {
             )
         }
 
+    private fun PlanVariantDto.toModel() = PlanVariant(
+        cardsIn = cardsIn.map { it.toModel() },
+        cardsOut = cardsOut.map { it.toModel() },
+        gamePlan = gamePlan.trim(),
+    )
+
     private fun ChangeDto.toModel() = RecommendedChange(cardRef.trim(), quantity, reason.trim())
 
     private fun SourceDto.toModel() = ResearchSource(
@@ -110,7 +120,7 @@ class AiResponseParser @Inject constructor() {
         if (response.isBlank()) return ParseResult.Failure(ParseError.EmptyResponse)
         val element = when (val found = findObject(response, marker)) {
             is Found.Object -> found.value
-            is Found.Broken -> return ParseResult.Failure(ParseError.InvalidJson(found.details))
+            is Found.Broken -> return ParseResult.Failure(ParseError.InvalidJson(found.details, found.fragment))
             Found.Nothing -> return ParseResult.Failure(ParseError.NoJson)
         }
         val violations = JsonSchema.validate(element, schema)
@@ -127,7 +137,7 @@ class AiResponseParser @Inject constructor() {
 
     private sealed interface Found {
         data class Object(val value: JsonObject) : Found
-        data class Broken(val details: String) : Found
+        data class Broken(val details: String, val fragment: String? = null) : Found
         data object Nothing : Found
     }
 
@@ -138,12 +148,12 @@ class AiResponseParser @Inject constructor() {
      */
     private fun findObject(text: String, marker: String): Found {
         var first: JsonObject? = null
-        var broken: String? = null
+        var broken: Found.Broken? = null
         var start = text.indexOf('{')
         while (start >= 0) {
             val end = closingBrace(text, start)
             if (end == null) {
-                if (looksLikeObject(text, start)) broken = broken ?: "The object is not closed"
+                if (looksLikeObject(text, start)) broken = broken ?: Found.Broken("The object is not closed")
                 start = text.indexOf('{', start + 1)
                 continue
             }
@@ -151,7 +161,10 @@ class AiResponseParser @Inject constructor() {
             val parsed = try {
                 json.parseToJsonElement(candidate) as? JsonObject
             } catch (e: SerializationException) {
-                if (looksLikeObject(text, start)) broken = broken ?: e.message.orEmpty().lineSequence().first()
+                if (looksLikeObject(text, start)) {
+                    val message = e.message.orEmpty()
+                    broken = broken ?: Found.Broken(message.lineSequence().first(), fragment(candidate, message))
+                }
                 null
             }
             if (parsed != null) {
@@ -164,9 +177,24 @@ class AiResponseParser @Inject constructor() {
         }
         // A broken outer object may contain valid inner ones: the break is what has to be told.
         return when {
-            broken != null -> Found.Broken(broken)
+            broken != null -> broken
             first != null -> Found.Object(first)
             else -> Found.Nothing
+        }
+    }
+
+    /**
+     * The text of [candidate] around the offset that the kotlinx.serialization [message] names,
+     * on one line, or null when the message names none.
+     */
+    private fun fragment(candidate: String, message: String): String? {
+        val offset = OFFSET.find(message)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        val at = offset.coerceIn(0, candidate.length)
+        val from = (at - FRAGMENT_BEFORE).coerceAtLeast(0)
+        val to = (at + FRAGMENT_AFTER).coerceAtMost(candidate.length)
+        val text = candidate.substring(from, to).replace(WHITESPACE, " ").trim()
+        return text.ifEmpty { null }?.let {
+            (if (from > 0) "…" else "") + it + (if (to < candidate.length) "…" else "")
         }
     }
 
@@ -191,5 +219,12 @@ class AiResponseParser @Inject constructor() {
             }
         }
         return null
+    }
+
+    private companion object {
+        val OFFSET = Regex("""at offset (\d+)""")
+        val WHITESPACE = Regex("""\s+""")
+        const val FRAGMENT_BEFORE = 60
+        const val FRAGMENT_AFTER = 30
     }
 }

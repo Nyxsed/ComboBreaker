@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.core.domain.usecase
 
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -55,15 +56,16 @@ class ObservePlayPlanUseCaseTest {
         )
 
         val plan = observePlayPlan(1, 7).first()!!
+        val guide = plan.guide(PlayOrder.ON_THE_PLAY)
 
         assertEquals("Tron", plan.matchup.opponentName)
         assertEquals("Be fast", plan.matchup.notes)
-        assertEquals(2, plan.guide.totalIn)
-        assertEquals(2, plan.guide.totalOut)
-        assertFalse(plan.guide.isUnbalanced)
-        assertFalse(plan.guide.needsReview)
-        assertEquals(listOf("Duress|side-print"), plan.guide.cardsIn.single().imageUrls)
-        assertEquals(listOf("Duress|main-print", "Bolt|bolt-print"), plan.guide.cardsOut.map { it.imageUrls.single() })
+        assertEquals(2, guide.totalIn)
+        assertEquals(2, guide.totalOut)
+        assertFalse(guide.isUnbalanced)
+        assertFalse(guide.needsReview)
+        assertEquals(listOf("Duress|side-print"), guide.cardsIn.single().imageUrls)
+        assertEquals(listOf("Duress|main-print", "Bolt|bolt-print"), guide.cardsOut.map { it.imageUrls.single() })
     }
 
     @Test
@@ -73,12 +75,12 @@ class ObservePlayPlanUseCaseTest {
             TestData.plan(7, changes = listOf(TestData.change(5, "Gone Card", IN, 2))),
         )
 
-        val card = observePlayPlan(1, 7).first()!!.guide.cardsIn.single()
+        val card = observePlayPlan(1, 7).first()!!.guide(PlayOrder.ON_THE_PLAY).cardsIn.single()
 
         assertEquals("Gone Card" to 2, card.name to card.quantity)
         assertEquals(SideboardIssue.NotInSection(5, IN), card.issue)
         assertEquals(listOf("Gone Card|null"), card.imageUrls)
-        assertTrue(observePlayPlan(1, 7).first()!!.guide.needsReview)
+        assertTrue(observePlayPlan(1, 7).first()!!.guide(PlayOrder.ON_THE_PLAY).needsReview)
     }
 
     @Test

@@ -42,7 +42,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupAiInfoEntity::class,
         DeckCoachReportEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -64,6 +64,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 8, to = 9),
         // v10: saved analyses of decks (new table only).
         AutoMigration(from = 9, to = 10),
+        // v11: a sideboard plan and advice for each play order; existing plans serve both.
+        AutoMigration(from = 10, to = 11, spec = PlayOrderMigration::class),
     ],
 )
 @TypeConverters(InstantConverter::class)

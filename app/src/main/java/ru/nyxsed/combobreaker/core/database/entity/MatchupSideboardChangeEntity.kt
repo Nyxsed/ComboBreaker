@@ -5,10 +5,11 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 
 /**
- * One IN/OUT step of a matchup sideboard plan. At most one row per (matchup, card, action).
+ * One IN/OUT step of a matchup sideboard plan. At most one row per (matchup, play order, card, action).
  * Deleting a matchup (or its deck) deletes the plan; a card used in a plan cannot be deleted.
  */
 @Entity(
@@ -28,7 +29,7 @@ import ru.nyxsed.combobreaker.core.model.SideboardAction
         ),
     ],
     indices = [
-        Index(value = ["matchup_id", "card_id", "action"], unique = true),
+        Index(value = ["matchup_id", "play_order", "card_id", "action"], unique = true),
         Index("card_id"),
     ],
 )
@@ -41,4 +42,6 @@ data class MatchupSideboardChangeEntity(
     val cardId: Long,
     val action: SideboardAction,
     val quantity: Int,
+    @ColumnInfo(name = "play_order", defaultValue = "ON_THE_PLAY")
+    val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
 )

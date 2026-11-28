@@ -43,6 +43,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupOverview
 import ru.nyxsed.combobreaker.core.ui.labelRes
+import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 
 object MatchupListTestTags {
     const val ADD = "matchups_add"
@@ -144,15 +145,8 @@ private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActio
                 val notes = stringResource(
                     if (overview.hasNotes) R.string.matchups_has_notes else R.string.matchups_no_notes,
                 )
-                Text(
-                    stringResource(
-                        R.string.matchups_item_summary,
-                        stringResource(matchup.format.labelRes()),
-                        overview.validation.totalIn,
-                        overview.validation.totalOut,
-                        notes,
-                    ),
-                )
+                Text(stringResource(R.string.matchups_item_summary, stringResource(matchup.format.labelRes()), notes))
+                Text(playOrderCounts(overview.validation))
                 when (aiOutdated) {
                     true -> StatusLine(R.string.ai_info_outdated_short, isError = false)
                     false -> Text(stringResource(R.string.ai_info_title), style = MaterialTheme.typography.bodySmall)

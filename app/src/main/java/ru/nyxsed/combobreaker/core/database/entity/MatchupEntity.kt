@@ -29,7 +29,10 @@ data class MatchupEntity(
     val opponentName: String,
     @ColumnInfo(defaultValue = "OTHER")
     val format: DeckFormat,
+    /** Advice when we are on the play. */
     val notes: String? = null,
+    @ColumnInfo(name = "notes_on_the_draw")
+    val notesOnTheDraw: String? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: Instant,
     @ColumnInfo(name = "updated_at")

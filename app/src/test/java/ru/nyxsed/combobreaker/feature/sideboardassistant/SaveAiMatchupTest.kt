@@ -12,6 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
@@ -99,6 +100,8 @@ class SaveAiMatchupTest {
             name = name,
             cardsIn = """{"cardRef":"$blast","quantity":2,"reason":"Blue spells"}""",
             cardsOut = """{"cardRef":"$spikes","quantity":2,"reason":"Slow"}""",
+            drawIn = """{"cardRef":"$blast","quantity":3,"reason":"More blue spells resolve"}""",
+            drawOut = """{"cardRef":"$spikes","quantity":3,"reason":"Even slower"}""",
         )
         return (AiResponseParser().parsePlan(json) as ParseResult.Success).value
     }
@@ -125,15 +128,29 @@ class SaveAiMatchupTest {
         assertEquals("Mono Blue", plan.matchup.opponentName)
         assertEquals(DeckFormat.PAUPER, plan.matchup.format)
         assertEquals("Hold {R} up for their key spell.", plan.matchup.notes)
+        assertEquals("On the draw, keep hands with early answers.", plan.matchup.notesOnTheDraw)
         assertEquals(
-            listOf("IN Pyroblast 2", "OUT Lava Spike 2"),
-            plan.changes.map { "${it.action} ${it.card.name} ${it.quantity}" },
+            listOf(
+                "ON_THE_PLAY IN Pyroblast 2",
+                "ON_THE_PLAY OUT Lava Spike 2",
+                "ON_THE_DRAW IN Pyroblast 3",
+                "ON_THE_DRAW OUT Lava Spike 3",
+            ),
+            plan.changes.map { "${it.playOrder} ${it.action} ${it.card.name} ${it.quantity}" },
         )
         assertEquals(SideboardAction.IN, plan.changes.first().action)
 
         val info = ai.observeDeckInfo(deckId).first().getValue(saved.matchupId)
         assertEquals(generation(draft), info.generation)
-        assertEquals(listOf("Blue spells", "Slow"), info.explanations.map { it.reason })
+        assertEquals(
+            listOf(
+                "ON_THE_PLAY Blue spells",
+                "ON_THE_PLAY Slow",
+                "ON_THE_DRAW More blue spells resolve",
+                "ON_THE_DRAW Even slower",
+            ),
+            info.explanations.map { "${it.playOrder} ${it.reason}" },
+        )
         assertEquals(listOf("A usual build"), info.assumptions)
         // The deck itself is never touched.
         assertEquals(snapshot().fingerprint, draft.deckFingerprint)
@@ -159,7 +176,7 @@ class SaveAiMatchupTest {
 
         decks.updateDeckContent(deckId, content(lavaSpikes = 1))
 
-        assertEquals(2, plans().single().cardsOut.single().quantity)
+        assertEquals(2, plans().single().cardsOut(PlayOrder.ON_THE_PLAY).single().quantity)
         val info = ai.observeDeckInfo(deckId).first().getValue(id)
         assertTrue(info.generation.deckFingerprint != snapshot().fingerprint)
     }

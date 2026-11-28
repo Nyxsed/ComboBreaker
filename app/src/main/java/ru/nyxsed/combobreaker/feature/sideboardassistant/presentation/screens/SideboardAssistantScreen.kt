@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.model.PlayOrder
+import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
@@ -32,7 +34,6 @@ import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidatePriority
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStructure
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.generationFailureText
@@ -90,11 +91,11 @@ object AssistantTestTags {
     const val DUPLICATE_CREATE = "ai_duplicate_create"
     fun duplicateUpdate(matchupId: Long) = "ai_duplicate_update_$matchupId"
     fun mode(mode: SideboardAssistantMode) = "ai_mode_$mode"
-    fun structure(structure: MatchStructure) = "ai_structure_$structure"
     fun knowledge(mode: KnowledgeMode) = "ai_knowledge_$mode"
     fun candidate(name: String) = "ai_candidate_$name"
     fun plan(name: String) = "ai_plan_$name"
-    fun change(isIn: Boolean, cardName: String) = "ai_change_${isIn}_$cardName"
+    fun change(order: PlayOrder, isIn: Boolean, cardName: String) = "ai_change_${order}_${isIn}_$cardName"
+    fun order(order: PlayOrder) = "ai_order_$order"
 }
 
 /**
@@ -242,7 +243,6 @@ private fun AssistantStepContent(
                             title = title,
                             key = "exchange_${session.step}_${plan?.item?.id}",
                             prompt = prompt,
-                            schemaText = viewModel.schemaText(),
                             problemText = state.importProblem?.let { importProblemText(it) },
                             onImport = viewModel::onImport,
                             modifier = Modifier.weight(1f),
@@ -371,8 +371,7 @@ private fun DuplicateDialog(state: AssistantUiState, viewModel: SideboardAssista
                             stringResource(
                                 R.string.ai_duplicate_update,
                                 plan.matchup.opponentName,
-                                plan.totalIn,
-                                plan.totalOut,
+                                playOrderCounts(plan),
                             ),
                         )
                     }

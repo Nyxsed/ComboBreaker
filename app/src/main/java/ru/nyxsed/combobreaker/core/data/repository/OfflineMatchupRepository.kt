@@ -46,6 +46,7 @@ class OfflineMatchupRepository @Inject constructor(
                     opponentName = content.opponentName,
                     format = content.format,
                     notes = content.notes,
+                    notesOnTheDraw = content.notesOnTheDraw,
                     createdAt = now,
                     updatedAt = now,
                 ),
@@ -64,6 +65,7 @@ class OfflineMatchupRepository @Inject constructor(
                     opponentName = content.opponentName,
                     format = content.format,
                     notes = content.notes,
+                    notesOnTheDraw = content.notesOnTheDraw,
                     updatedAt = clock.instant(),
                 ),
             )
@@ -100,6 +102,7 @@ class OfflineMatchupRepository @Inject constructor(
                     cardId = it.cardId,
                     action = it.action,
                     quantity = it.quantity,
+                    playOrder = it.playOrder,
                 )
             },
         )

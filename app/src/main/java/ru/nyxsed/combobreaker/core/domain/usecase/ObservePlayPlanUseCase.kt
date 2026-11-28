@@ -11,6 +11,7 @@ import ru.nyxsed.combobreaker.core.domain.play.SideboardGuide
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.MatchupSideboardChange
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import javax.inject.Inject
 
 /** Assembles the read-only plan of one matchup from local data only. */
@@ -30,10 +31,12 @@ class ObservePlayPlanUseCase @Inject constructor(
 
     private fun MatchupOverview.toPlayPlan(deckCards: List<DeckCard>) = PlayPlan(
         matchup = plan.matchup,
-        guide = SideboardGuide(
-            cardsIn = plan.cardsIn.map { toPlayCard(it, deckCards) },
-            cardsOut = plan.cardsOut.map { toPlayCard(it, deckCards) },
-        ),
+        guides = PlayOrder.entries.associateWith { order ->
+            SideboardGuide(
+                cardsIn = plan.cardsIn(order).map { toPlayCard(it, deckCards) },
+                cardsOut = plan.cardsOut(order).map { toPlayCard(it, deckCards) },
+            )
+        },
     )
 
     private fun MatchupOverview.toPlayCard(change: MatchupSideboardChange, deckCards: List<DeckCard>): PlayCard {
@@ -46,7 +49,9 @@ class ObservePlayPlanUseCase @Inject constructor(
             quantity = change.quantity,
             imageUrls = entry?.let { cardImages.imageUrls(change.card.name, it.printing) }
                 ?: cardImages.imageUrls(change.card.name),
-            issue = validation.issues.firstOrNull { it.cardId == change.card.id && it.action == change.action },
+            issue = validation.issues.firstOrNull {
+                it.cardId == change.card.id && it.action == change.action && it.playOrder == change.playOrder
+            },
         )
     }
 }

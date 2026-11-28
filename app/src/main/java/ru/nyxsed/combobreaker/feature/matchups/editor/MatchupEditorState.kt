@@ -13,6 +13,7 @@ import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
@@ -22,41 +23,60 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiI
 data class MatchupDraft(
     val opponentName: String,
     val format: DeckFormat,
+    /** Advice on the play. */
     val notes: String,
-    /** Selected cards only (quantity above zero), in a stable order. */
+    /** Selected cards only (quantity above zero) of both play orders, in a stable order. */
     val lines: List<DraftLine>,
+    /** Advice on the draw. */
+    val notesOnTheDraw: String = "",
 ) {
-    val entries: List<SideboardEntry> get() = lines.map { SideboardEntry(it.cardId, it.action, it.quantity) }
+    val entries: List<SideboardEntry>
+        get() = lines.map { SideboardEntry(it.cardId, it.action, it.quantity, it.playOrder) }
 
-    fun quantityOf(cardId: Long, action: SideboardAction): Int =
-        lines.firstOrNull { it.cardId == cardId && it.action == action }?.quantity ?: 0
+    fun notes(order: PlayOrder): String = if (order == PlayOrder.ON_THE_PLAY) notes else notesOnTheDraw
 
-    fun withQuantity(cardId: Long, action: SideboardAction, quantity: Int): MatchupDraft {
-        val others = lines.filterNot { it.cardId == cardId && it.action == action }
-        return copy(lines = if (quantity > 0) normalize(others + DraftLine(cardId, action, quantity)) else others)
+    fun withNotes(order: PlayOrder, value: String): MatchupDraft =
+        if (order == PlayOrder.ON_THE_PLAY) copy(notes = value) else copy(notesOnTheDraw = value)
+
+    fun quantityOf(order: PlayOrder, cardId: Long, action: SideboardAction): Int =
+        lines.firstOrNull { it.matches(order, cardId, action) }?.quantity ?: 0
+
+    fun withQuantity(order: PlayOrder, cardId: Long, action: SideboardAction, quantity: Int): MatchupDraft {
+        val others = lines.filterNot { it.matches(order, cardId, action) }
+        val line = DraftLine(cardId, action, quantity, order)
+        return copy(lines = if (quantity > 0) normalize(others + line) else others)
     }
 
     fun withEntries(entries: List<SideboardEntry>): MatchupDraft =
-        copy(lines = normalize(entries.map { DraftLine(it.cardId, it.action, it.quantity) }))
+        copy(lines = normalize(entries.map { DraftLine(it.cardId, it.action, it.quantity, it.playOrder) }))
 
     companion object {
-        fun empty(format: DeckFormat) = MatchupDraft("", format, "", emptyList())
+        fun empty(format: DeckFormat) = MatchupDraft("", format, "", emptyList(), "")
 
         fun of(plan: MatchupPlan) = MatchupDraft(
             opponentName = plan.matchup.opponentName,
             format = plan.matchup.format,
             notes = plan.matchup.notes.orEmpty(),
-            lines = normalize(plan.changes.map { it.toEntry() }.map { DraftLine(it.cardId, it.action, it.quantity) }),
-        )
+            lines = emptyList(),
+            notesOnTheDraw = plan.matchup.notesOnTheDraw.orEmpty(),
+        ).withEntries(plan.changes.map { it.toEntry() })
 
         /** A fixed order makes drafts comparable: equal selections mean "no changes". */
         private fun normalize(lines: List<DraftLine>) =
-            lines.sortedWith(compareBy<DraftLine> { it.action }.thenBy { it.cardId })
+            lines.sortedWith(compareBy<DraftLine> { it.playOrder }.thenBy { it.action }.thenBy { it.cardId })
     }
 }
 
 @Serializable
-data class DraftLine(val cardId: Long, val action: SideboardAction, val quantity: Int)
+data class DraftLine(
+    val cardId: Long,
+    val action: SideboardAction,
+    val quantity: Int,
+    val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
+) {
+    fun matches(order: PlayOrder, cardId: Long, action: SideboardAction) =
+        playOrder == order && this.cardId == cardId && this.action == action
+}
 
 /** One card of the IN or OUT list. */
 data class SideboardRow(
@@ -70,6 +90,7 @@ data class SideboardRow(
     val issue: SideboardIssue? = null,
     /** Printing listed in the source section of the deck, for the picture. */
     val printing: CardPrinting = CardPrinting.Unknown,
+    val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
 ) {
     val canIncrement: Boolean get() = quantity < available
     val canDecrement: Boolean get() = quantity > 0
@@ -78,8 +99,8 @@ data class SideboardRow(
 data class EditorContent(
     val isNew: Boolean,
     val draft: MatchupDraft,
-    val rowsIn: List<SideboardRow>,
-    val rowsOut: List<SideboardRow>,
+    /** IN and OUT lists of each play order. */
+    val rows: Map<Pair<PlayOrder, SideboardAction>, List<SideboardRow>>,
     val validation: SideboardValidation,
     /** There are changes that are not saved yet. */
     val isDirty: Boolean,
@@ -88,13 +109,14 @@ data class EditorContent(
     /** The deck changed since the recommendation was made. */
     val isAiInfoOutdated: Boolean = false,
 ) {
-    fun rows(action: SideboardAction) = if (action == SideboardAction.IN) rowsIn else rowsOut
+    fun rows(order: PlayOrder, action: SideboardAction): List<SideboardRow> = rows[order to action].orEmpty()
 
     val canSave: Boolean get() = validation.isValid && draft.opponentName.isNotBlank() && (isNew || isDirty)
 }
 
 data class MatchupEditorUiState(
     val content: UiState<EditorContent> = UiState.Loading,
+    val selectedOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
     val selectedAction: SideboardAction = SideboardAction.IN,
     val isSaving: Boolean = false,
     val isConfirmingDiscard: Boolean = false,
@@ -107,10 +129,12 @@ data class MatchupEditorUiState(
 )
 
 /**
- * Builds the IN or OUT list: every card of the source section plus selected cards that have left it
- * (so that the user can see and remove them). Rows are ordered by name and do not jump while editing.
+ * Builds the IN or OUT list of one play order: every card of the source section plus selected cards
+ * that have left it (so that the user can see and remove them). Rows are ordered by name and do not
+ * jump while editing.
  */
 internal fun buildRows(
+    order: PlayOrder,
     action: SideboardAction,
     draft: MatchupDraft,
     deckCards: List<DeckCard>,
@@ -123,17 +147,20 @@ internal fun buildRows(
     val sourceBoard = if (action == SideboardAction.IN) DeckBoard.SIDEBOARD else DeckBoard.MAIN
     // The source section's printing first; a card that has left it keeps any other printing.
     val printings = deckCards.sortedBy { it.board == sourceBoard }.associate { it.card.id to it.printing }
-    val selectedIds = draft.lines.filter { it.action == action }.map { it.cardId }
+    val selectedIds = draft.lines.filter { it.playOrder == order && it.action == action }.map { it.cardId }
     return (available.keys + selectedIds)
         .map { cardId ->
             SideboardRow(
                 cardId = cardId,
                 name = knownCards[cardId]?.name ?: "#$cardId",
                 action = action,
-                quantity = draft.quantityOf(cardId, action),
+                quantity = draft.quantityOf(order, cardId, action),
                 available = available[cardId] ?: 0,
-                issue = validation.issues.firstOrNull { it.cardId == cardId && it.action == action },
+                issue = validation.issues.firstOrNull {
+                    it.playOrder == order && it.cardId == cardId && it.action == action
+                },
                 printing = printings[cardId] ?: CardPrinting.Unknown,
+                playOrder = order,
             )
         }
         .sortedBy { it.name.lowercase() }

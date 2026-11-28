@@ -28,6 +28,7 @@ import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -67,8 +68,13 @@ class MatchupEditorViewModel @Inject constructor(
             savedStateHandle[KEY_AI_INFO] = Json.encodeToString(MatchupAiInfo.serializer(), pending.info)
         }
         pending?.content?.let { content ->
-            val selected = MatchupDraft(content.opponentName, content.format, content.notes.orEmpty(), emptyList())
-                .withEntries(content.entries)
+            val selected = MatchupDraft(
+                opponentName = content.opponentName,
+                format = content.format,
+                notes = content.notes.orEmpty(),
+                lines = emptyList(),
+                notesOnTheDraw = content.notesOnTheDraw.orEmpty(),
+            ).withEntries(content.entries)
             savedStateHandle[KEY_DRAFT] = Json.encodeToString(MatchupDraft.serializer(), selected)
         }
     }
@@ -132,23 +138,30 @@ class MatchupEditorViewModel @Inject constructor(
 
     fun onRetry() = retryTrigger.retry()
 
+    fun onOrderSelected(order: PlayOrder) = controls.update { it.copy(selectedOrder = order) }
+
     fun onActionSelected(action: SideboardAction) = controls.update { it.copy(selectedAction = action) }
 
     fun onOpponentNameChange(value: String) = editDraft { it.copy(opponentName = value) }
 
     fun onFormatChange(format: DeckFormat) = editDraft { it.copy(format = format) }
 
-    fun onNotesChange(value: String) = editDraft { it.copy(notes = value) }
+    /** The advice of the selected play order. */
+    fun onNotesChange(value: String) = editDraft { it.withNotes(controls.value.selectedOrder, value) }
 
     /** Adds one copy, never above what the deck section has. */
     fun onIncrement(row: SideboardRow) = editDraft { draft ->
-        val current = draft.quantityOf(row.cardId, row.action)
-        if (current < row.available) draft.withQuantity(row.cardId, row.action, current + 1) else draft
+        val current = draft.quantityOf(row.playOrder, row.cardId, row.action)
+        if (current < row.available) {
+            draft.withQuantity(row.playOrder, row.cardId, row.action, current + 1)
+        } else {
+            draft
+        }
     }
 
     fun onDecrement(row: SideboardRow) = editDraft { draft ->
-        val current = draft.quantityOf(row.cardId, row.action)
-        draft.withQuantity(row.cardId, row.action, (current - 1).coerceAtLeast(0))
+        val current = draft.quantityOf(row.playOrder, row.cardId, row.action)
+        draft.withQuantity(row.playOrder, row.cardId, row.action, (current - 1).coerceAtLeast(0))
     }
 
     /** Lowers or removes entries that no longer fit the deck (explicit user action). */
@@ -174,6 +187,7 @@ class MatchupEditorViewModel @Inject constructor(
                 opponentName = current.opponentName,
                 format = current.format,
                 notes = current.notes,
+                notesOnTheDraw = current.notesOnTheDraw,
                 entries = current.entries,
             )
             val aiInfo = pendingAiInfo.takeIf { matchupId == null }
@@ -254,8 +268,11 @@ class MatchupEditorViewModel @Inject constructor(
         return EditorContent(
             isNew = matchupId == null,
             draft = draft,
-            rowsIn = buildRows(SideboardAction.IN, draft, deckCards, savedPlan, validation),
-            rowsOut = buildRows(SideboardAction.OUT, draft, deckCards, savedPlan, validation),
+            rows = PlayOrder.entries
+                .flatMap { order -> SideboardAction.entries.map { order to it } }
+                .associateWith { (order, action) ->
+                    buildRows(order, action, draft, deckCards, savedPlan, validation)
+                },
             validation = validation,
             isDirty = draft != original,
             aiInfo = aiInfo,

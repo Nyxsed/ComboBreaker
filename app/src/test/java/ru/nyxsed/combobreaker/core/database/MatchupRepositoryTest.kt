@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.core.database
 
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -113,7 +114,7 @@ class MatchupRepositoryTest {
         val secondTron = plansOf(second).single()
         assertEquals(second, secondTron.matchup.deckId)
         assertEquals("second plan", secondTron.matchup.notes)
-        assertEquals(1, secondTron.totalIn)
+        assertEquals(1, secondTron.totalIn(PlayOrder.ON_THE_PLAY))
     }
 
     @Test
@@ -137,8 +138,8 @@ class MatchupRepositoryTest {
         assertEquals("Blue Tron", plan.matchup.opponentName)
         assertEquals(DeckFormat.PAUPER, plan.matchup.format)
         assertEquals("Play: be fast.\nDraw: keep Pyroblast.", plan.matchup.notes)
-        assertEquals(listOf("Pyroblast" to 2), plan.cardsIn.map { it.card.name to it.quantity })
-        assertEquals(listOf("Lava Spike" to 2), plan.cardsOut.map { it.card.name to it.quantity })
+        assertEquals(listOf("Pyroblast" to 2), plan.cardsIn(PlayOrder.ON_THE_PLAY).map { it.card.name to it.quantity })
+        assertEquals(listOf("Lava Spike" to 2), plan.cardsOut(PlayOrder.ON_THE_PLAY).map { it.card.name to it.quantity })
         assertEquals(TestData.NOW, plan.matchup.createdAt)
     }
 
@@ -154,8 +155,8 @@ class MatchupRepositoryTest {
         val plan = plansOf(deckId).single()
         assertEquals("Tron v2", plan.matchup.opponentName)
         assertEquals("new advice", plan.matchup.notes)
-        assertTrue(plan.cardsIn.isEmpty())
-        assertEquals(listOf("Lightning Bolt"), plan.cardsOut.map { it.card.name })
+        assertTrue(plan.cardsIn(PlayOrder.ON_THE_PLAY).isEmpty())
+        assertEquals(listOf("Lightning Bolt"), plan.cardsOut(PlayOrder.ON_THE_PLAY).map { it.card.name })
         assertEquals(TestData.NOW, plan.matchup.createdAt)
         assertEquals(later, plan.matchup.updatedAt)
     }
@@ -191,9 +192,9 @@ class MatchupRepositoryTest {
         save(copyId, content(deckId, "Tron (copy)", SideboardEntry(cardId("Pyroblast"), IN, 1))).id()
 
         val plans = plansOf(deckId).associateBy { it.matchup.id }
-        assertEquals(2, plans.getValue(id).totalIn)
+        assertEquals(2, plans.getValue(id).totalIn(PlayOrder.ON_THE_PLAY))
         assertEquals("advice", plans.getValue(id).matchup.notes)
-        assertEquals(1, plans.getValue(copyId).totalIn)
+        assertEquals(1, plans.getValue(copyId).totalIn(PlayOrder.ON_THE_PLAY))
     }
 
     @Test
@@ -222,7 +223,7 @@ class MatchupRepositoryTest {
             changed.validation.issues.toSet(),
         )
         // The stored plan itself is untouched, and the card name is still known.
-        assertEquals(listOf("Lava Spike" to 3), changed.plan.cardsOut.map { it.card.name to it.quantity })
+        assertEquals(listOf("Lava Spike" to 3), changed.plan.cardsOut(PlayOrder.ON_THE_PLAY).map { it.card.name to it.quantity })
         // The other deck is not affected at all.
         assertTrue(!overviews(otherDeckId).first().single().needsReview)
 
@@ -242,7 +243,7 @@ class MatchupRepositoryTest {
         decks.deleteDeck(first)
 
         assertEquals(AppResult.Failure(AppError.NotFound), matchups.getMatchup(firstMatchup))
-        assertEquals(2, plansOf(second).single().totalIn)
+        assertEquals(2, plansOf(second).single().totalIn(PlayOrder.ON_THE_PLAY))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.core.domain.matchup
 
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,8 +31,8 @@ class SideboardPlanValidatorTest {
 
         assertTrue(result.isValid)
         assertFalse(result.isUnbalanced)
-        assertEquals(3, result.totalIn)
-        assertEquals(3, result.totalOut)
+        assertEquals(3, result.totalIn(PlayOrder.ON_THE_PLAY))
+        assertEquals(3, result.totalOut(PlayOrder.ON_THE_PLAY))
     }
 
     @Test

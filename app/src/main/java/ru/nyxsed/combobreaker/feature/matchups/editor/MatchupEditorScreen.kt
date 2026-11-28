@@ -66,6 +66,8 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardValidation
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.PlayOrder
+import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.DeckFormatDropdown
 import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
@@ -84,6 +86,7 @@ object MatchupEditorTestTags {
     const val SAVE = "matchup_editor_save"
     const val MENU = "matchup_editor_menu"
     const val BALANCE_WARNING = "matchup_editor_balance_warning"
+    fun order(order: PlayOrder) = "matchup_editor_order_$order"
     fun action(action: SideboardAction) = "matchup_editor_action_$action"
     fun increment(action: SideboardAction, cardName: String) = "matchup_editor_plus_${action}_$cardName"
     fun decrement(action: SideboardAction, cardName: String) = "matchup_editor_minus_${action}_$cardName"
@@ -96,6 +99,7 @@ data class MatchupEditorActions(
     val onOpponentNameChange: (String) -> Unit = {},
     val onFormatChange: (DeckFormat) -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
+    val onOrderSelected: (PlayOrder) -> Unit = {},
     val onActionSelected: (SideboardAction) -> Unit = {},
     val onIncrement: (SideboardRow) -> Unit = {},
     val onDecrement: (SideboardRow) -> Unit = {},
@@ -142,6 +146,7 @@ fun MatchupEditorScreen(
             onOpponentNameChange = viewModel::onOpponentNameChange,
             onFormatChange = viewModel::onFormatChange,
             onNotesChange = viewModel::onNotesChange,
+            onOrderSelected = viewModel::onOrderSelected,
             onActionSelected = viewModel::onActionSelected,
             onIncrement = viewModel::onIncrement,
             onDecrement = viewModel::onDecrement,
@@ -183,7 +188,7 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
         onNavigateBack = actions.onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = { if (content != null && !content.isNew) EditorMenu(content, actions) },
-        bottomBar = { if (content != null) SaveBar(content, state.isSaving, actions) },
+        bottomBar = { if (content != null) SaveBar(content, state.selectedOrder, state.isSaving, actions) },
     ) { padding ->
         val modifier = Modifier
             .fillMaxSize()
@@ -204,7 +209,8 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
                     }
                 }
                 detailsFields(editor, state.error, actions)
-                sideboardPlan(editor, state.selectedAction, actions)
+                orderedPlan(editor, state.selectedOrder, actions)
+                sideboardPlan(editor, state.selectedOrder, state.selectedAction, actions)
             }
         }
     }
@@ -234,9 +240,24 @@ private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?,
             modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
         )
     }
+}
+
+/** The play order switch and the advice of the selected order; the IN/OUT lists follow it. */
+private fun LazyListScope.orderedPlan(editor: EditorContent, order: PlayOrder, actions: MatchupEditorActions) {
+    item(key = "order") {
+        ThemedSegmentedControl(
+            options = PlayOrder.entries,
+            selected = order,
+            label = { stringResource(it.labelRes()) },
+            onSelected = actions.onOrderSelected,
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            testTag = { MatchupEditorTestTags.order(it) },
+        )
+    }
+    val notes = editor.draft.notes(order)
     item(key = "notes") {
         ThemedTextField(
-            value = editor.draft.notes,
+            value = notes,
             onValueChange = actions.onNotesChange,
             label = { Text(stringResource(R.string.matchup_editor_notes)) },
             placeholder = { Text(stringResource(R.string.matchup_editor_notes_hint)) },
@@ -250,8 +271,8 @@ private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?,
         )
     }
     // The field keeps the notations as typed; below it the notes look as in play mode.
-    if (NotesPreview.isUseful(editor.draft.notes)) {
-        item(key = "notes_preview") { NotesPreview(editor.draft.notes) }
+    if (NotesPreview.isUseful(notes)) {
+        item(key = "notes_preview") { NotesPreview(notes) }
     }
 }
 
@@ -282,6 +303,7 @@ private fun NotesPreview(notes: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 private fun LazyListScope.sideboardPlan(
     editor: EditorContent,
+    order: PlayOrder,
     selected: SideboardAction,
     actions: MatchupEditorActions,
 ) {
@@ -290,8 +312,8 @@ private fun LazyListScope.sideboardPlan(
     }
     item(key = "selector") {
         val totals = mapOf(
-            SideboardAction.IN to editor.validation.totalIn,
-            SideboardAction.OUT to editor.validation.totalOut,
+            SideboardAction.IN to editor.validation.totalIn(order),
+            SideboardAction.OUT to editor.validation.totalOut(order),
         )
         ThemedSegmentedControl(
             options = SideboardAction.entries,
@@ -317,7 +339,7 @@ private fun LazyListScope.sideboardPlan(
             modifier = Modifier.padding(horizontal = Spacing.m),
         )
     }
-    val rows = editor.rows(selected)
+    val rows = editor.rows(order, selected)
     if (rows.isEmpty()) {
         item(key = "no_cards") {
             Text(
@@ -333,7 +355,7 @@ private fun LazyListScope.sideboardPlan(
             )
         }
     }
-    items(rows, key = { "${it.action}_${it.cardId}" }) { row ->
+    items(rows, key = { "${it.playOrder}_${it.action}_${it.cardId}" }) { row ->
         SideboardRowItem(row, actions)
         HorizontalDivider()
     }
@@ -433,7 +455,7 @@ private fun IssuesBanner(validation: SideboardValidation, onFitToDeck: () -> Uni
 
 /** Always visible: the IN/OUT balance and the save button. */
 @Composable
-private fun SaveBar(editor: EditorContent, isSaving: Boolean, actions: MatchupEditorActions) {
+private fun SaveBar(editor: EditorContent, order: PlayOrder, isSaving: Boolean, actions: MatchupEditorActions) {
     Surface(color = MaterialTheme.tokens.colors.surfaceElevated) {
         Column(
             modifier = Modifier
@@ -441,12 +463,12 @@ private fun SaveBar(editor: EditorContent, isSaving: Boolean, actions: MatchupEd
                 .padding(horizontal = Spacing.m, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            if (editor.validation.isUnbalanced) {
+            if (editor.validation.isUnbalanced(order)) {
                 Text(
                     stringResource(
                         R.string.matchup_editor_unbalanced,
-                        editor.validation.totalIn,
-                        editor.validation.totalOut,
+                        editor.validation.totalIn(order),
+                        editor.validation.totalOut(order),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
@@ -536,9 +558,8 @@ private fun MatchupEditorPreview() {
                     EditorContent(
                         isNew = true,
                         draft = MatchupDraft("Blue Tron", DeckFormat.PAUPER, "", emptyList()),
-                        rowsIn = rows,
-                        rowsOut = emptyList(),
-                        validation = SideboardValidation(emptyList(), totalIn = 2, totalOut = 0),
+                        rows = mapOf((PlayOrder.ON_THE_PLAY to SideboardAction.IN) to rows),
+                        validation = SideboardValidation(emptyList(), mapOf(PlayOrder.ON_THE_PLAY to (2 to 0))),
                         isDirty = true,
                     ),
                 ),

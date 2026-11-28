@@ -12,6 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
@@ -131,7 +132,10 @@ class BackupRepositoryTest {
                     listOf(
                         SideboardEntry(blast, SideboardAction.IN, 2),
                         SideboardEntry(spike, SideboardAction.OUT, 2),
+                        SideboardEntry(blast, SideboardAction.IN, 3, PlayOrder.ON_THE_DRAW),
+                        SideboardEntry(spike, SideboardAction.OUT, 3, PlayOrder.ON_THE_DRAW),
                     ),
+                    notesOnTheDraw = "Be faster",
                 ),
             )
         }.value()
@@ -181,6 +185,9 @@ class BackupRepositoryTest {
         val matchup = target.matchups.observeDeckMatchups(deckId).first().single()
         assertEquals("Mono Blue", matchup.matchup.opponentName)
         assertEquals("Be patient", matchup.matchup.notes)
+        assertEquals("Be faster", matchup.matchup.notesOnTheDraw)
+        assertEquals(2 to 2, matchup.totalIn(PlayOrder.ON_THE_PLAY) to matchup.totalOut(PlayOrder.ON_THE_PLAY))
+        assertEquals(3 to 3, matchup.totalIn(PlayOrder.ON_THE_DRAW) to matchup.totalOut(PlayOrder.ON_THE_DRAW))
 
         val version = target.snapshot(deckId).first().fingerprint
         val info = target.ai.observeDeckInfo(deckId).first().values.single()
@@ -268,7 +275,7 @@ class BackupRepositoryTest {
 
         assertEquals(BackupProblem.NotABackup, problem("hello"))
         assertEquals(BackupProblem.NotABackup, problem("""{"decks":[]}"""))
-        assertEquals(BackupProblem.NewerVersion(2), problem(good.replaceFirst("\"version\":1", "\"version\":2")))
+        assertEquals(BackupProblem.NewerVersion(3), problem(good.replaceFirst("\"version\":2", "\"version\":3")))
         assertEquals(BackupProblem.Damaged, problem(good.dropLast(20)))
         assertEquals(BackupProblem.Damaged, problem(good.replace("\"board\":\"MAIN\"", "\"board\":\"NOWHERE\"")))
         assertEquals(BackupProblem.Damaged, problem(good.replace("\"quantity\":56", "\"quantity\":0")))

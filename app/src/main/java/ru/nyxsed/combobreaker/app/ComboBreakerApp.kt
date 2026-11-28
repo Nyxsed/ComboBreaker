@@ -15,6 +15,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.app.navigation.isOnTopLevel
+import ru.nyxsed.combobreaker.app.navigation.navEnterTransition
+import ru.nyxsed.combobreaker.app.navigation.navExitTransition
+import ru.nyxsed.combobreaker.app.navigation.navPopEnterTransition
+import ru.nyxsed.combobreaker.app.navigation.navPopExitTransition
+import ru.nyxsed.combobreaker.app.navigation.navPredictivePopEnterTransition
+import ru.nyxsed.combobreaker.app.navigation.navPredictivePopExitTransition
 import ru.nyxsed.combobreaker.app.navigation.rememberTabNavigator
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedBottomNavigation
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedNavigationItem
@@ -70,6 +76,12 @@ fun ComboBreakerApp(
                 navController = navController,
                 startDestination = DecksGraph,
                 modifier = Modifier.padding(innerPadding),
+                enterTransition = navEnterTransition,
+                exitTransition = navExitTransition,
+                popEnterTransition = navPopEnterTransition,
+                popExitTransition = navPopExitTransition,
+                predictivePopEnterTransition = navPredictivePopEnterTransition,
+                predictivePopExitTransition = navPredictivePopExitTransition,
             ) {
                 decksGraph(
                     navController = navController,

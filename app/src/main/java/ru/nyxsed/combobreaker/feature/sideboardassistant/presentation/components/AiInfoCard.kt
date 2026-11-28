@@ -18,6 +18,7 @@ import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.InfoCard
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.GenerationLine
@@ -50,13 +51,20 @@ fun AiInfoCard(info: MatchupAiInfo, isOutdated: Boolean, modifier: Modifier = Mo
                 Text(stringResource(if (isExpanded) R.string.ai_info_hide else R.string.ai_info_show))
             }
             if (isExpanded) {
-                info.explanations.forEach { change ->
-                    val direction = if (change.isIn) "IN" else "OUT"
-                    Text(
-                        "$direction ${change.quantity} × ${change.cardName}",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    ManaText(change.reason, style = MaterialTheme.typography.bodyMedium)
+                val byOrder = info.explanations.groupBy { it.playOrder }
+                byOrder.forEach { (order, changes) ->
+                    // Older plans had no play order: they are shown without a heading.
+                    if (byOrder.size > 1) {
+                        Text(stringResource(order.labelRes()), style = MaterialTheme.typography.titleMedium)
+                    }
+                    changes.forEach { change ->
+                        val direction = if (change.isIn) "IN" else "OUT"
+                        Text(
+                            "$direction ${change.quantity} × ${change.cardName}",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        ManaText(change.reason, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 BulletSection(stringResource(R.string.ai_assumptions), info.assumptions)
                 BulletSection(stringResource(R.string.ai_model_warnings), info.warnings)

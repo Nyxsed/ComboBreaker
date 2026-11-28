@@ -37,6 +37,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
@@ -45,9 +46,11 @@ import ru.nyxsed.combobreaker.core.domain.play.PlayPlan
 import ru.nyxsed.combobreaker.core.domain.play.SideboardGuide
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.Matchup
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
+import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import java.time.Instant
 
@@ -55,6 +58,7 @@ object PlayPlanTestTags {
     const val LIST = "play_plan_list"
     const val TOTALS = "play_plan_totals"
     const val BACK_TO_MATCHUPS = "play_plan_back_to_matchups"
+    fun order(order: PlayOrder) = "play_plan_order_$order"
     fun card(action: SideboardAction, cardName: String) = "play_plan_card_${action}_$cardName"
 }
 
@@ -68,7 +72,12 @@ fun PlayPlanScreen(
     LaunchedEffect(isOutdated) {
         if (isOutdated) onBackToMatchups()
     }
-    PlayPlanScreenContent(state = state, onBackToMatchups = onBackToMatchups, onRetry = viewModel::onRetry)
+    PlayPlanScreenContent(
+        state = state,
+        onBackToMatchups = onBackToMatchups,
+        onRetry = viewModel::onRetry,
+        onOrderSelected = viewModel::onOrderSelected,
+    )
 }
 
 @Composable
@@ -76,6 +85,7 @@ fun PlayPlanScreenContent(
     state: UiState<PlayPlanContent>,
     onBackToMatchups: () -> Unit,
     onRetry: () -> Unit,
+    onOrderSelected: (PlayOrder) -> Unit = {},
 ) {
     val content = (state as? UiState.Success)?.data
     ScreenScaffold(
@@ -102,13 +112,27 @@ fun PlayPlanScreenContent(
                 modifier = modifier.testTag(PlayPlanTestTags.LIST),
                 contentPadding = PaddingValues(bottom = Spacing.m),
             ) {
-                item(key = "totals") { Totals(data.deckName, data.plan.guide) }
-                swapBlock(SideboardAction.IN, data.plan.guide.cardsIn, data.plan.guide.totalIn)
-                swapBlock(SideboardAction.OUT, data.plan.guide.cardsOut, data.plan.guide.totalOut)
-                advice(data.plan.matchup.notes)
+                val guide = data.plan.guide(data.order)
+                item(key = "order") { OrderSwitch(data.order, onOrderSelected) }
+                item(key = "totals") { Totals(data.deckName, guide) }
+                swapBlock(SideboardAction.IN, guide.cardsIn, guide.totalIn)
+                swapBlock(SideboardAction.OUT, guide.cardsOut, guide.totalOut)
+                advice(data.plan.matchup.notes(data.order))
             }
         }
     }
+}
+
+@Composable
+private fun OrderSwitch(order: PlayOrder, onOrderSelected: (PlayOrder) -> Unit) {
+    ThemedSegmentedControl(
+        options = PlayOrder.entries,
+        selected = order,
+        label = { stringResource(it.labelRes()) },
+        onSelected = onOrderSelected,
+        modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+        testTag = { PlayPlanTestTags.order(it) },
+    )
 }
 
 @Composable
@@ -245,13 +269,16 @@ private fun LazyListScope.advice(notes: String?) {
 private fun PlayPlanPreview() {
     val now = Instant.now()
     val plan = PlayPlan(
-        Matchup(1, 1, "Mono Blue Faeries", DeckFormat.PAUPER, "Hold up removal.", now, now),
-        SideboardGuide(
-            cardsIn = listOf(PlayCard(1, "Faerie Macabre", 2, emptyList())),
-            cardsOut = listOf(PlayCard(2, "Fyndhorn Elves", 2, emptyList())),
+        Matchup(1, 1, "Mono Blue Faeries", DeckFormat.PAUPER, "Hold up removal.", createdAt = now, updatedAt = now),
+        mapOf(
+            PlayOrder.ON_THE_PLAY to SideboardGuide(
+                cardsIn = listOf(PlayCard(1, "Faerie Macabre", 2, emptyList())),
+                cardsOut = listOf(PlayCard(2, "Fyndhorn Elves", 2, emptyList())),
+            ),
         ),
     )
     ComboBreakerTheme {
-        PlayPlanScreenContent(UiState.Success(PlayPlanContent("Elves", plan, isDeckActive = true)), {}, {})
+        val content = PlayPlanContent("Elves", plan, PlayOrder.ON_THE_PLAY, isDeckActive = true)
+        PlayPlanScreenContent(UiState.Success(content), {}, {})
     }
 }

@@ -16,6 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.repository.SideboardEntry
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
@@ -70,8 +71,11 @@ class MatchupEditorViewModelTest {
     private val MatchupEditorViewModel.content: EditorContent
         get() = (uiState.value.content as UiState.Success).data
 
-    private fun MatchupEditorViewModel.row(name: String, action: SideboardAction) =
-        content.rows(action).single { it.name == name }
+    private fun MatchupEditorViewModel.row(
+        name: String,
+        action: SideboardAction,
+        order: PlayOrder = PlayOrder.ON_THE_PLAY,
+    ) = content.rows(order, action).single { it.name == name }
 
     @Test
     fun `new matchup offers sideboard cards for IN and main deck cards for OUT`() = runTest {
@@ -79,9 +83,33 @@ class MatchupEditorViewModelTest {
 
         assertTrue(viewModel.content.isNew)
         assertEquals(DeckFormat.PAUPER, viewModel.content.draft.format)
-        assertEquals(listOf("Pyroblast" to 2), viewModel.content.rowsIn.map { it.name to it.available })
-        assertEquals(listOf("Lightning Bolt" to 4), viewModel.content.rowsOut.map { it.name to it.available })
+        PlayOrder.entries.forEach { order ->
+            assertEquals(listOf("Pyroblast" to 2), viewModel.content.rows(order, IN).map { it.name to it.available })
+            assertEquals(
+                listOf("Lightning Bolt" to 4),
+                viewModel.content.rows(order, OUT).map { it.name to it.available },
+            )
+        }
         assertFalse(viewModel.content.canSave)
+    }
+
+    @Test
+    fun `the plans and advice on the play and on the draw are edited separately`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.onOpponentNameChange("Tron")
+
+        viewModel.onIncrement(viewModel.row("Pyroblast", IN))
+        viewModel.onNotesChange("Race them")
+        viewModel.onOrderSelected(PlayOrder.ON_THE_DRAW)
+        repeat(2) { viewModel.onIncrement(viewModel.row("Pyroblast", IN, PlayOrder.ON_THE_DRAW)) }
+        viewModel.onNotesChange("Hold the counters")
+
+        assertEquals(1, viewModel.row("Pyroblast", IN).quantity)
+        assertEquals(2, viewModel.row("Pyroblast", IN, PlayOrder.ON_THE_DRAW).quantity)
+        assertEquals("Race them", viewModel.content.draft.notes)
+        assertEquals("Hold the counters", viewModel.content.draft.notesOnTheDraw)
+        assertEquals(1, viewModel.content.validation.totalIn(PlayOrder.ON_THE_PLAY))
+        assertEquals(2, viewModel.content.validation.totalIn(PlayOrder.ON_THE_DRAW))
     }
 
     @Test

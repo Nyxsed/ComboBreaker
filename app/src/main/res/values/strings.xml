@@ -173,7 +173,7 @@
     <string name="matchups_search">Search by opponent</string>
     <string name="matchups_empty">No matchups yet. Add a sideboard plan against an opponent. It is saved for this deck only.</string>
     <string name="matchups_nothing_found">No matchups with this name.</string>
-    <string name="matchups_item_summary">%1$s · IN %2$d · OUT %3$d · %4$s</string>
+    <string name="matchups_item_summary">%1$s · %2$s</string>
     <string name="matchups_has_notes">has notes</string>
     <string name="matchups_no_notes">no notes</string>
     <string name="matchups_needs_review">The plan doesn\'t match the deck. Please review it.</string>
@@ -220,7 +220,7 @@
     <string name="deck_picker_active">Active deck</string>
     <string name="deck_picker_switch">Switch</string>
     <string name="play_mode_choose_opponent">Who are you playing against?</string>
-    <string name="play_mode_matchup_counts">IN %1$d · OUT %2$d</string>
+    <string name="play_order_counts">%1$s: IN %2$d · OUT %3$d</string>
     <string name="play_mode_no_matchups_title">This deck has no matchups</string>
     <string name="play_mode_no_matchups_message">Add them on the “Matchups” tab of the deck page.</string>
     <string name="play_plan_totals">IN %1$d  ·  OUT %2$d</string>
@@ -355,12 +355,8 @@
     <string name="ai_opponent">Opponent archetype</string>
     <string name="ai_opponent_decklist">Opponent’s deck list (optional)</string>
     <string name="ai_opponent_decklist_hint">One card per line, like “4 Lightning Bolt”. Without it the AI uses the typical strategy of the archetype.</string>
-    <string name="ai_match_structure">Match</string>
-    <string name="ai_bo1_notice">A best-of-one match has no sideboarding: you get a game plan without IN and OUT.</string>
-    <string name="ai_play_draw">Play or draw</string>
-    <string name="ai_play_draw_any">Any</string>
-    <string name="ai_on_the_play">On the play</string>
-    <string name="ai_on_the_draw">On the draw</string>
+    <string name="play_order_on_the_play">On the play</string>
+    <string name="play_order_on_the_draw">On the draw</string>
     <string name="ai_local_meta">Local metagame notes (optional)</string>
     <string name="ai_instructions">Additional instructions (optional)</string>
     <string name="ai_knowledge">Knowledge</string>
@@ -368,12 +364,14 @@
     <string name="ai_knowledge_web">Web research</string>
     <string name="ai_web_notice">The AI is asked to search the web and list the pages it used. If it can’t, it should say so.</string>
     <string name="ai_continue">Continue</string>
-    <string name="ai_manual_steps">1. Copy the prompt and paste it into any AI chat (ChatGPT, Claude, Gemini…). 2. Copy its whole answer. 3. Paste it here and import it.</string>
-    <string name="ai_copy_prompt">Copy prompt</string>
+    <string name="ai_manual_steps">The prompt is sent as two messages, because one is often too long. 1. Copy the prompt and send it to any AI chat (ChatGPT, Claude, Gemini…): the AI only replies that it is ready. 2. Copy the schema and send it as the second message. 3. Copy the whole answer, paste it here and import it.</string>
+    <string name="ai_copy_prompt">1. Copy prompt</string>
     <string name="ai_preview_prompt">Preview prompt</string>
-    <string name="ai_copy_schema">Copy JSON Schema</string>
-    <string name="ai_prompt_copied">Prompt copied</string>
-    <string name="ai_schema_copied">JSON Schema copied</string>
+    <string name="ai_copy_schema">2. Copy schema</string>
+    <string name="ai_prompt_copied">Prompt copied: send it as the first message</string>
+    <string name="ai_schema_copied">Schema copied: send it as the second message</string>
+    <string name="ai_preview_first_message">Message 1: the prompt</string>
+    <string name="ai_preview_second_message">Message 2: the schema</string>
     <string name="ai_response_field">AI response</string>
     <string name="ai_paste">Paste</string>
     <string name="ai_import">Import AI response</string>
@@ -401,6 +399,7 @@
     <string name="ai_opponent_list_given">Based on the opponent’s deck list you gave</string>
     <string name="ai_opponent_by_archetype">No opponent deck list: based on the typical archetype</string>
     <string name="ai_game_plan">Game plan</string>
+    <string name="ai_notes">Notes</string>
     <string name="ai_assumptions">Assumptions</string>
     <string name="ai_model_warnings">Limits stated by the AI</string>
     <string name="ai_sources">Sources</string>
@@ -429,7 +428,7 @@
     <string name="ai_question_discard">The current result is dropped. Saved matchups are not affected.</string>
     <string name="ai_duplicate_title">Matchup already exists</string>
     <string name="ai_duplicate_message">This deck already has a matchup “%1$s”. Updating it replaces its plan and advice.</string>
-    <string name="ai_duplicate_update">Update “%1$s” (IN %2$d, OUT %3$d)</string>
+    <string name="ai_duplicate_update">Update “%1$s”\n%2$s</string>
     <string name="ai_duplicate_create">Create another</string>
     <string name="ai_info_title">AI-assisted plan</string>
     <string name="ai_info_outdated">This recommendation was made for an earlier version of the deck list. The matchup was not changed.</string>
@@ -447,7 +446,6 @@
     <string name="ai_error_too_many">%1$s %2$s: copies asked: %3$d, in the section: %4$d.</string>
     <string name="ai_error_duplicate">%1$s: %2$s is listed more than once.</string>
     <string name="ai_error_missing_reason">%1$s %2$s: the explanation is missing.</string>
-    <string name="ai_error_bo1_changes">A best-of-one match has no sideboarding, but the answer has IN or OUT.</string>
     <string name="ai_error_no_candidates">The answer proposes no opponents.</string>
     <string name="ai_warning_unbalanced">IN (%1$d) and OUT (%2$d) differ, so the deck size changes.</string>
     <string name="ai_warning_unknown_rules">The app doesn’t know the sideboarding rules of the format “%1$s”. Check them yourself.</string>
@@ -459,6 +457,8 @@
     <string name="ai_parse_empty">The answer is empty.</string>
     <string name="ai_parse_no_json">There is no JSON object in the text. A plain text answer can’t be imported: ask the AI to answer with the JSON.</string>
     <string name="ai_parse_invalid_json">The JSON is broken, maybe the answer was cut off. %1$s</string>
+    <string name="ai_in_plan">%1$s: %2$s</string>
+    <string name="ai_parse_invalid_json_fragment">Where it broke: %1$s</string>
     <string name="ai_parse_contract">The JSON doesn’t follow the required structure:</string>
     <string name="ai_schema_missing">required, but missing</string>
     <string name="ai_schema_wrong_type">wrong type, expected</string>

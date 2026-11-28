@@ -29,8 +29,6 @@ import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.PlanWarning
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStructure
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PlayDraw
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRules
@@ -118,31 +116,6 @@ internal fun FormStep(
                 label = stringResource(R.string.ai_opponent_decklist),
                 tag = AssistantTestTags.OPPONENT_LIST,
                 hint = stringResource(R.string.ai_opponent_decklist_hint),
-            )
-            FieldLabel(stringResource(R.string.ai_match_structure))
-            Choice(
-                options = MatchStructure.entries,
-                selected = form.matchStructure,
-                label = { it.name },
-                onSelected = { value -> onFormChange { it.copy(matchStructure = value) } },
-                testTag = { AssistantTestTags.structure(it) },
-            )
-            if (form.matchStructure == MatchStructure.BO1) Notice(stringResource(R.string.ai_bo1_notice))
-            FieldLabel(stringResource(R.string.ai_play_draw))
-            Choice(
-                options = PlayDraw.entries,
-                selected = form.playDraw,
-                label = {
-                    stringResource(
-                        when (it) {
-                            PlayDraw.UNSPECIFIED -> R.string.ai_play_draw_any
-                            PlayDraw.ON_THE_PLAY -> R.string.ai_on_the_play
-                            PlayDraw.ON_THE_DRAW -> R.string.ai_on_the_draw
-                        },
-                    )
-                },
-                onSelected = { value -> onFormChange { it.copy(playDraw = value) } },
-                testTag = { "ai_play_draw_$it" },
             )
         }
         FormTextField(

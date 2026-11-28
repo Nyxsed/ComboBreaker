@@ -26,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.app.AppTestTags
 import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
@@ -130,11 +131,12 @@ class SideboardAssistantFlowTest {
     private fun plan(snapshot: DeckSnapshot, fingerprint: String = snapshot.fingerprint): String {
         val side = snapshot.cardsOf(SnapshotSection.SIDEBOARD).first { it.name == "Pyroblast" }.ref
         val main = snapshot.cardsOf(SnapshotSection.MAINBOARD).first { it.name == "Lava Spike" }.ref
-        return """{"schemaVersion":1,"deckFingerprint":"$fingerprint",
+        val variant = """{"in":[{"cardRef":"$side","quantity":2,"reason":"Counters {U} spells."}],
+            "out":[{"cardRef":"$main","quantity":2,"reason":"Too slow."}],"gamePlan":"Hold {R} up."}"""
+        return """{"schemaVersion":2,"deckFingerprint":"$fingerprint",
             "matchup":{"name":"Mono Blue","format":"${snapshot.format.name.lowercase()}"},
-            "in":[{"cardRef":"$side","quantity":2,"reason":"Counters {U} spells."}],
-            "out":[{"cardRef":"$main","quantity":2,"reason":"Too slow."}],
-            "gamePlan":"Hold {R} up.","assumptions":[],"warnings":[],"sources":[]}"""
+            "onThePlay":$variant,"onTheDraw":$variant,
+            "assumptions":[],"warnings":[],"sources":[]}"""
     }
 
     private fun startDirect(interaction: AIInteractionMode) {
@@ -148,8 +150,8 @@ class SideboardAssistantFlowTest {
         waitForTag(AssistantTestTags.PREVIEW)
         assertTrue("nothing is saved before the confirmation", savedOpponents().isEmpty())
         composeRule.onNodeWithTag(AssistantTestTags.PREVIEW)
-            .performScrollToNode(hasTestTag(AssistantTestTags.change(true, "Pyroblast")))
-        composeRule.onNodeWithTag(AssistantTestTags.change(true, "Pyroblast")).assertIsDisplayed()
+            .performScrollToNode(hasTestTag(AssistantTestTags.change(PlayOrder.ON_THE_PLAY, true, "Pyroblast")))
+        composeRule.onNodeWithTag(AssistantTestTags.change(PlayOrder.ON_THE_PLAY, true, "Pyroblast")).assertIsDisplayed()
         composeRule.onNodeWithTag(AssistantTestTags.SAVE).assertIsEnabled().performClick()
         composeRule.waitUntil(10_000) { savedOpponents() == listOf("Mono Blue") }
     }

@@ -2,17 +2,20 @@ package ru.nyxsed.combobreaker.core.domain.play
 
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
 import ru.nyxsed.combobreaker.core.model.Matchup
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 
 /**
  * A prepared matchup as it is read before a game.
  *
- * The matchup ([matchup], its advice) and the card swaps ([guide]) are separate on purpose: future
- * plan variants (play/draw, game 1/2/3, alternatives) mean several guides for one matchup.
+ * The matchup ([matchup], its advice) and the card swaps ([guides]) are separate: there is a guide for
+ * each play order, and future variants (game 1/2/3, alternatives) may add more.
  */
 data class PlayPlan(
     val matchup: Matchup,
-    val guide: SideboardGuide,
-)
+    val guides: Map<PlayOrder, SideboardGuide>,
+) {
+    fun guide(order: PlayOrder): SideboardGuide = guides[order] ?: SideboardGuide(emptyList(), emptyList())
+}
 
 /** Which cards to swap. */
 data class SideboardGuide(

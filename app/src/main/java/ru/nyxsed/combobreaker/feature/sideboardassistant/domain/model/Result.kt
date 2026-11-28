@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model
 
 import kotlinx.serialization.Serializable
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 
 /*
  * What comes back. Serializable because it is kept with a saved matchup and across restarts.
@@ -70,22 +71,36 @@ data class GenerationInfo(
     val usedWebResearch: Boolean = false,
 )
 
-/** A parsed plan, not yet saved. [matchupName] and [format] are as the answer states them. */
+/** The changes and the game plan for one play order. */
+data class PlanVariant(
+    val cardsIn: List<RecommendedChange>,
+    val cardsOut: List<RecommendedChange>,
+    val gamePlan: String,
+)
+
+/**
+ * A parsed plan, not yet saved: one for each play order. [matchupName] and [format] are as the
+ * answer states them.
+ */
 data class SideboardRecommendationDraft(
     val schemaVersion: Int,
     val deckFingerprint: String,
     val matchupName: String,
     val format: String,
-    val cardsIn: List<RecommendedChange>,
-    val cardsOut: List<RecommendedChange>,
-    val gamePlan: String,
+    val onThePlay: PlanVariant,
+    val onTheDraw: PlanVariant,
     val notes: String = "",
     val assumptions: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
     val sources: List<ResearchSource> = emptyList(),
     val sourceOrigin: SourceOrigin = SourceOrigin.NONE,
     val generation: GenerationInfo? = null,
-)
+) {
+    fun variant(order: PlayOrder): PlanVariant = when (order) {
+        PlayOrder.ON_THE_PLAY -> onThePlay
+        PlayOrder.ON_THE_DRAW -> onTheDraw
+    }
+}
 
 /** The parsed answer of a discovery request. */
 data class DiscoveryResult(
@@ -121,4 +136,6 @@ data class ChangeExplanation(
     val isIn: Boolean,
     val quantity: Int,
     val reason: String,
+    /** Saved before plans had a play order: those served both, the first is the one on the play. */
+    val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
 )

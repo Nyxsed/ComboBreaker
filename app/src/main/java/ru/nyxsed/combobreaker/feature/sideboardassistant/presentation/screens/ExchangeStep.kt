@@ -2,7 +2,6 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -37,7 +36,8 @@ import ru.nyxsed.combobreaker.core.ui.clipboardText
 import ru.nyxsed.combobreaker.core.ui.copyToClipboard
 
 /**
- * The manual mode: the prompt goes to any AI chat, its answer comes back.
+ * The manual mode: the prompt goes to any AI chat as two messages (the task, then the answer schema),
+ * and its answer comes back.
  *
  * @param title what is asked about.
  * @param key tells the requests apart, so each has its own answer field.
@@ -47,7 +47,6 @@ internal fun ExchangeStep(
     title: String,
     key: String,
     prompt: Prompt,
-    schemaText: String,
     problemText: String?,
     onImport: (String) -> Unit,
     modifier: Modifier,
@@ -66,28 +65,31 @@ internal fun ExchangeStep(
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.ai_manual_steps), style = MaterialTheme.typography.bodyMedium)
+        // The two messages in the order they are sent; all buttons have the same full width.
         PrimaryButton(
             onClick = {
-                context.copyToClipboard("prompt", prompt.text)
+                context.copyToClipboard("prompt", prompt.taskMessage)
                 copied = R.string.ai_prompt_copied
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(AssistantTestTags.COPY_PROMPT),
         ) { Text(stringResource(R.string.ai_copy_prompt)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            SecondaryButton(
-                onClick = { isPreviewing = true },
-                modifier = Modifier.testTag(AssistantTestTags.PREVIEW_PROMPT),
-            ) { Text(stringResource(R.string.ai_preview_prompt)) }
-            SecondaryButton(
-                onClick = {
-                    context.copyToClipboard("schema", schemaText)
-                    copied = R.string.ai_schema_copied
-                },
-                modifier = Modifier.testTag(AssistantTestTags.COPY_SCHEMA),
-            ) { Text(stringResource(R.string.ai_copy_schema)) }
-        }
+        PrimaryButton(
+            onClick = {
+                context.copyToClipboard("schema", prompt.schemaMessage)
+                copied = R.string.ai_schema_copied
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(AssistantTestTags.COPY_SCHEMA),
+        ) { Text(stringResource(R.string.ai_copy_schema)) }
+        SecondaryButton(
+            onClick = { isPreviewing = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(AssistantTestTags.PREVIEW_PROMPT),
+        ) { Text(stringResource(R.string.ai_preview_prompt)) }
         copied?.let {
             Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
@@ -101,16 +103,19 @@ internal fun ExchangeStep(
                 .heightIn(min = 140.dp, max = 320.dp)
                 .testTag(AssistantTestTags.RESPONSE),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            SecondaryButton(onClick = { context.clipboardText()?.let { answer = it } }) {
-                Text(stringResource(R.string.ai_paste))
-            }
-            PrimaryButton(
-                onClick = { onImport(answer) },
-                enabled = answer.isNotBlank(),
-                modifier = Modifier.testTag(AssistantTestTags.IMPORT),
-            ) { Text(stringResource(R.string.ai_import)) }
+        SecondaryButton(
+            onClick = { context.clipboardText()?.let { answer = it } },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.ai_paste))
         }
+        PrimaryButton(
+            onClick = { onImport(answer) },
+            enabled = answer.isNotBlank(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(AssistantTestTags.IMPORT),
+        ) { Text(stringResource(R.string.ai_import)) }
         if (problemText != null) {
             Notice(problemText, Modifier.testTag(AssistantTestTags.IMPORT_ERROR), isError = true)
         }
@@ -122,13 +127,23 @@ internal fun ExchangeStep(
             title = { Text(stringResource(R.string.ai_preview_prompt)) },
             text = {
                 SelectionContainer {
-                    Text(
-                        prompt.text,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .verticalScroll(rememberScrollState())
                             .testTag(AssistantTestTags.PROMPT_TEXT),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                    ) {
+                        Text(
+                            stringResource(R.string.ai_preview_first_message),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(prompt.taskMessage, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.ai_preview_second_message),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(prompt.schemaMessage, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             },
             confirmButton = {

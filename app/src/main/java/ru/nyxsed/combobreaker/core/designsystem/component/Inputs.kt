@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -40,8 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 
 /*
@@ -294,7 +297,18 @@ fun <T> ThemedSegmentedControl(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
                     .then(testTag(option)?.let { Modifier.testTag(it) } ?: Modifier),
-            ) { Text(label(option)) }
+            ) {
+                // Labels of different length keep one line, so all segments stay the same height.
+                Text(
+                    label(option),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 10.sp,
+                        maxFontSize = LocalTextStyle.current.fontSize,
+                    ),
+                )
+            }
         }
     }
 }

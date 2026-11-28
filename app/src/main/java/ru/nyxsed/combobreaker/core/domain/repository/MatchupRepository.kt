@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 
 /**
@@ -39,9 +40,12 @@ data class MatchupContent(
     val deckId: Long,
     val opponentName: String,
     val format: DeckFormat,
+    /** Advice on the play. */
     val notes: String?,
-    /** At most one entry per (card, action), quantities are positive. */
+    /** At most one entry per (play order, card, action), quantities are positive. */
     val entries: List<SideboardEntry>,
+    /** Advice on the draw. */
+    val notesOnTheDraw: String? = null,
 )
 
 /** One line of a sideboard plan. */
@@ -49,4 +53,5 @@ data class SideboardEntry(
     val cardId: Long,
     val action: SideboardAction,
     val quantity: Int,
+    val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
 )

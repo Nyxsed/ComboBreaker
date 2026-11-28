@@ -9,10 +9,9 @@ import org.junit.Test
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.feature.sideboardassistant.AssistantFixtures.card
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.PromptBuilder
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStructure
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PlayDraw
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
@@ -101,7 +100,6 @@ class DeckSnapshotAndPromptTest {
             AssistantFixtures.request(
                 RequestParameters(
                     opponentName = "Mono Blue Faeries",
-                    playDraw = PlayDraw.ON_THE_DRAW,
                     localMetaNotes = "Many flyers",
                     additionalInstructions = "Keep it short",
                     answerLanguage = "Russian",
@@ -122,13 +120,26 @@ class DeckSnapshotAndPromptTest {
             "why that number of copies", "Do not include your step by step reasoning",
             "Do not invent tournament results, metagame percentages or win rates",
             "do not claim to have searched", "\"deckFingerprint\" to \"${snapshot.fingerprint}\"",
-            "JSON Schema:", "\"cardRef\"",
+            "JSON Schema:", "\"cardRef\"", "\"onThePlay\"", "\"onTheDraw\"",
         ).forEach { expected ->
             val normalized = text.replace(Regex("\\s+"), " ")
             assertTrue(expected, normalized.contains(expected.replace(Regex("\\s+"), " "), ignoreCase = true))
         }
         assertFalse("maybeboard is not sent", "Fireblast" in text)
-        assertEquals(prompt.instructions + "\n\n" + prompt.content, text)
+    }
+
+    @Test
+    fun `the prompt is split into the task and the answer schema, the API gets it whole`() {
+        val prompt = prompts.build(AssistantFixtures.request())
+
+        assertTrue(prompt.taskMessage.startsWith(prompt.instructions))
+        assertTrue(prompt.taskMessage.endsWith(Prompt.WAIT_FOR_SCHEMA))
+        assertFalse("JSON Schema:" in prompt.taskMessage)
+        assertFalse("\"onThePlay\"" in prompt.taskMessage)
+        assertTrue(prompt.schemaMessage.startsWith(Prompt.SCHEMA_FOLLOWS))
+        assertTrue("JSON Schema:" in prompt.schemaMessage)
+        assertFalse("OUR DECK" in prompt.schemaMessage)
+        assertEquals(prompt.body + "\n\n" + prompt.answerFormat, prompt.content)
     }
 
     @Test
@@ -140,16 +151,6 @@ class DeckSnapshotAndPromptTest {
         assertTrue("OPP_001 | 4 x Delver of Secrets" in text)
         assertTrue("base the analysis on it" in text)
         assertFalse("No deck list of the opponent is given" in text)
-    }
-
-    @Test
-    fun `a best-of-one prompt asks for no changes`() {
-        val text = prompts.build(
-            AssistantFixtures.request(RequestParameters(opponentName = "X", matchStructure = MatchStructure.BO1)),
-        ).text
-
-        assertTrue("MUST be empty arrays" in text)
-        assertFalse("may only use references starting with SB_" in text)
     }
 
     @Test

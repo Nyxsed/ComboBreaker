@@ -101,7 +101,7 @@ class ManualAssistantViewModelTest {
 
         assertEquals(AssistantStep.PLAN_EXCHANGE, viewModel.state.session.step)
         assertTrue(AssistantFixtures.snapshot.fingerprint in viewModel.state.prompt!!.text)
-        assertTrue("\"gamePlan\"" in viewModel.schemaText())
+        assertTrue("\"onTheDraw\"" in viewModel.state.prompt!!.schemaMessage)
 
         viewModel.onImport("```json\n${AssistantFixtures.planJson()}\n```")
 

@@ -144,6 +144,7 @@ fun MatchupEntity.toModel(): Matchup = Matchup(
     opponentName = opponentName,
     format = format,
     notes = notes,
+    notesOnTheDraw = notesOnTheDraw,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -152,7 +153,11 @@ fun MatchupWithChanges.toModel(): MatchupPlan = MatchupPlan(
     matchup = matchup.toModel(),
     changes = changes
         .map { it.toModel() }
-        .sortedWith(compareBy<MatchupSideboardChange> { it.action }.thenBy { it.card.name.lowercase() }),
+        .sortedWith(
+            compareBy<MatchupSideboardChange> { it.playOrder }
+                .thenBy { it.action }
+                .thenBy { it.card.name.lowercase() },
+        ),
 )
 
 fun SideboardChangeWithCard.toModel(): MatchupSideboardChange = MatchupSideboardChange(
@@ -161,6 +166,7 @@ fun SideboardChangeWithCard.toModel(): MatchupSideboardChange = MatchupSideboard
     card = card.toModel(),
     action = change.action,
     quantity = change.quantity,
+    playOrder = change.playOrder,
 )
 
 /** `"UG"` -> {BLUE, GREEN}; unknown symbols are ignored. */

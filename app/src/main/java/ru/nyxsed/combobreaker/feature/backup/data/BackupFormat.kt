@@ -11,6 +11,7 @@ import ru.nyxsed.combobreaker.core.model.CardFinish
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupContents
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupProblem
@@ -103,7 +104,10 @@ data class BackupDeckCard(
 data class BackupMatchup(
     val opponentName: String,
     val format: DeckFormat,
+    /** Advice on the play. */
     val notes: String? = null,
+    /** Advice on the draw; added in version 2. */
+    val notesOnTheDraw: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val changes: List<BackupChange> = emptyList(),
@@ -111,7 +115,13 @@ data class BackupMatchup(
 )
 
 @Serializable
-data class BackupChange(val cardId: Long, val action: SideboardAction, val quantity: Int)
+data class BackupChange(
+    val cardId: Long,
+    val action: SideboardAction,
+    val quantity: Int,
+    /** Added in version 2; version 1 had one plan, see [BackupFormat.read]. */
+    val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
+)
 
 /** @param payload the stored JSON, as it is. */
 @Serializable
@@ -122,7 +132,8 @@ data class BackupAnalysis(val deckFingerprint: String, val createdAt: Long, val 
 
 object BackupFormat {
     const val NAME = "combobreaker-backup"
-    const val VERSION = 1
+    /** 2: a plan and advice for each play order. */
+    const val VERSION = 2
 
     /** Some editors put it at the start of a file they save. */
     private val BYTE_ORDER_MARK = 0xFEFF.toChar().toString()
@@ -145,7 +156,7 @@ object BackupFormat {
             root == null || name != NAME || version == null -> failure(BackupProblem.NotABackup)
             version > VERSION -> failure(BackupProblem.NewerVersion(version))
             else -> {
-                val file = json.decodeFromJsonElement(BackupFile.serializer(), root)
+                val file = json.decodeFromJsonElement(BackupFile.serializer(), root).upgraded()
                 if (isConsistent(file)) BackupResult.Success(file) else failure(BackupProblem.Damaged)
             }
         }
@@ -154,6 +165,28 @@ object BackupFormat {
         failure(if (text.contains("\"$NAME\"")) BackupProblem.Damaged else BackupProblem.NotABackup)
     } catch (_: IllegalArgumentException) {
         failure(BackupProblem.Damaged)
+    }
+
+    /**
+     * A file of version 1 had one plan per matchup: like the database migration, it serves both play
+     * orders, and its advice is the advice on the draw too.
+     */
+    private fun BackupFile.upgraded(): BackupFile {
+        if (version >= 2) return this
+        return copy(
+            decks = decks.map { deck ->
+                deck.copy(
+                    matchups = deck.matchups.map { matchup ->
+                        matchup.copy(
+                            notesOnTheDraw = matchup.notes,
+                            changes = PlayOrder.entries.flatMap { order ->
+                                matchup.changes.map { it.copy(playOrder = order) }
+                            },
+                        )
+                    },
+                )
+            },
+        )
     }
 
     private fun failure(problem: BackupProblem) = BackupResult.Failure(problem)
@@ -172,7 +205,8 @@ object BackupFormat {
                 deck.matchups.all { matchup ->
                     matchup.opponentName.isNotBlank() &&
                         matchup.changes.all { it.cardId in ids && it.quantity > 0 } &&
-                        matchup.changes.map { it.cardId to it.action }.toSet().size == matchup.changes.size
+                        matchup.changes.map { Triple(it.playOrder, it.cardId, it.action) }.toSet().size ==
+                            matchup.changes.size
                 }
         }
     }

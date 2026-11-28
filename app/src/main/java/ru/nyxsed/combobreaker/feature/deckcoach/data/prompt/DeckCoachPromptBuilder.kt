@@ -26,14 +26,14 @@ class DeckCoachPromptBuilder @Inject constructor(
     fun analyzeDeck(snapshot: DeckSnapshot, parameters: DeckAnalysisParameters, userNotes: String?): Prompt =
         Prompt(
             instructions = listOf(ROLE, TASK, cardRules(), HANDS, SUGGESTIONS, HONESTY).joinToString("\n\n"),
-            content = listOf(
+            body = listOf(
                 shared.deckSection(snapshot),
                 figures(snapshot),
                 formatContext(snapshot),
                 playerSections(parameters, userNotes),
                 shared.knowledgeSection(parameters.knowledgeMode),
-                output(snapshot, parameters),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
+            answerFormat = output(snapshot, parameters),
             schema = DeckAnalysisSchema.SCHEMA,
         )
 
@@ -112,14 +112,14 @@ class DeckCoachPromptBuilder @Inject constructor(
             },
     ).joinToString("\n\n")
 
-    private fun output(snapshot: DeckSnapshot, parameters: DeckAnalysisParameters): String = """
-        === ANSWER ===
-        Answer with exactly one JSON object in a ```json code block that conforms to the JSON
-        Schema below, with no other JSON.
-        Set "schemaVersion" to $DECK_ANALYSIS_SCHEMA_VERSION, "deckFingerprint" to "${snapshot.fingerprint}"
-        and "format" to "${snapshot.format.contractCode}".
-    """.trimIndent() + "\nWrite the texts in ${parameters.answerLanguage}; keep card names in English and keep " +
-        "the JSON property names and codes as in the schema.\n\nJSON Schema:\n${schemaText()}"
+    private fun output(snapshot: DeckSnapshot, parameters: DeckAnalysisParameters): String =
+        PromptBuilder.answerFormat(
+            schemaVersion = DECK_ANALYSIS_SCHEMA_VERSION,
+            fingerprint = snapshot.fingerprint,
+            fields = "Set \"format\" to \"${snapshot.format.contractCode}\".",
+            language = parameters.answerLanguage,
+            schemaText = schemaText(),
+        )
 
     companion object {
         const val VERSION = 1

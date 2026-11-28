@@ -343,6 +343,45 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate10To11_givesTheExistingPlanAndAdviceToBothPlayOrders() {
+        helper.createDatabase(testDbName, 10).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'PAUPER', 0, 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, colors, color_identity) VALUES (5, 'Pyroblast', 'R', 'R')")
+            execSQL("INSERT INTO cards (id, name, colors, color_identity) VALUES (6, 'Lava Spike', 'R', 'R')")
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, notes, created_at, updated_at) " +
+                    "VALUES (3, 1, 'Mono Blue', 'PAUPER', 'Be patient', 10, 20)",
+            )
+            execSQL("INSERT INTO matchup_sideboard_changes (matchup_id, card_id, action, quantity) VALUES (3, 5, 'IN', 2)")
+            execSQL("INSERT INTO matchup_sideboard_changes (matchup_id, card_id, action, quantity) VALUES (3, 6, 'OUT', 2)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 11, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT notes, notes_on_the_draw FROM matchups WHERE id = 3").use {
+            it.moveToFirst()
+            assertEquals("Be patient", it.getString(0))
+            assertEquals("Be patient", it.getString(1))
+        }
+        db.query(
+            "SELECT play_order, card_id, action, quantity FROM matchup_sideboard_changes " +
+                "ORDER BY play_order DESC, action",
+        ).use {
+            val rows = buildList {
+                while (it.moveToNext()) add("${it.getString(0)} ${it.getLong(1)} ${it.getString(2)} ${it.getInt(3)}")
+            }
+            assertEquals(
+                listOf("ON_THE_PLAY 5 IN 2", "ON_THE_PLAY 6 OUT 2", "ON_THE_DRAW 5 IN 2", "ON_THE_DRAW 6 OUT 2"),
+                rows,
+            )
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

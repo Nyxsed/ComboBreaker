@@ -10,13 +10,15 @@ data class MatchupOverview(
     val validation: SideboardValidation,
 ) {
     val id: Long get() = plan.matchup.id
-    val hasNotes: Boolean get() = !plan.matchup.notes.isNullOrBlank()
+    val hasNotes: Boolean
+        get() = !plan.matchup.notes.isNullOrBlank() || !plan.matchup.notesOnTheDraw.isNullOrBlank()
 
     /** The plan no longer fits the deck and should be revised. */
     val needsReview: Boolean get() = !validation.isValid
 }
 
-fun MatchupSideboardChange.toEntry() = SideboardEntry(cardId = card.id, action = action, quantity = quantity)
+fun MatchupSideboardChange.toEntry() =
+    SideboardEntry(cardId = card.id, action = action, quantity = quantity, playOrder = playOrder)
 
 /** Search of a deck's matchups by opponent name (case-insensitive, keeps the order). */
 object MatchupSearch {

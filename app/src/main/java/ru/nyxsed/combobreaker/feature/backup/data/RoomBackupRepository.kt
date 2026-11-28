@@ -115,10 +115,11 @@ class RoomBackupRepository @Inject constructor(
                         opponentName = matchup.opponentName,
                         format = matchup.format,
                         notes = matchup.notes,
+                        notesOnTheDraw = matchup.notesOnTheDraw,
                         createdAt = matchup.createdAt.toEpochMilli(),
                         updatedAt = matchup.updatedAt.toEpochMilli(),
                         changes = changes[matchup.id].orEmpty()
-                            .map { BackupChange(it.cardId, it.action, it.quantity) },
+                            .map { BackupChange(it.cardId, it.action, it.quantity, it.playOrder) },
                         ai = ai[matchup.id]?.let { BackupAiInfo(it.deckFingerprint, it.generatedAt, it.payload) },
                     )
                 },
@@ -228,6 +229,7 @@ class RoomBackupRepository @Inject constructor(
                 opponentName = matchup.opponentName,
                 format = matchup.format,
                 notes = matchup.notes,
+                notesOnTheDraw = matchup.notesOnTheDraw,
                 createdAt = Instant.ofEpochMilli(matchup.createdAt),
                 updatedAt = Instant.ofEpochMilli(matchup.updatedAt),
             ),
@@ -239,6 +241,7 @@ class RoomBackupRepository @Inject constructor(
                     cardId = cardIds.getValue(it.cardId),
                     action = it.action,
                     quantity = it.quantity,
+                    playOrder = it.playOrder,
                 )
             },
         )

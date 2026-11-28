@@ -209,8 +209,6 @@ class DeckCoachGenerationViewModel @Inject constructor(
 
     // --- Manual mode ----------------------------------------------------------------------------
 
-    fun schemaText(): String = promptBuilder.schemaText()
-
     fun onImport(text: String) {
         val snapshot = snapshot() ?: return
         screen.update { it.copy(importError = null, failure = null) }

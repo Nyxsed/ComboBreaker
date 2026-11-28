@@ -3,11 +3,10 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ContractSchemas
-import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.SCHEMA_VERSION
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.DISCOVERY_SCHEMA_VERSION
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.PLAN_SCHEMA_VERSION
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchStructure
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PlayDraw
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRecommendationRequest
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRules
@@ -17,16 +16,46 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.contractCo
 import javax.inject.Inject
 
 /**
- * A prompt in two parts: an API gets them as the system and user messages, an external chat gets
- * [text]. [schema] is also sent to APIs that accept a JSON Schema.
+ * A request in parts. An API gets [instructions] as the system message and [content] as the user
+ * message; [schema] is also sent to APIs that accept a JSON Schema.
+ *
+ * An external chat gets two messages, because one would often be too long to send: first
+ * [taskMessage] (the task and the data, asking the AI to wait), then [schemaMessage] (the answer
+ * format with the JSON Schema).
+ *
+ * @param body the data of the request: the deck, the opponent, the player's notes.
+ * @param answerFormat how to answer, ending with the JSON Schema.
  */
 data class Prompt(
     val instructions: String,
-    val content: String,
+    val body: String,
+    val answerFormat: String,
     val schema: JsonObject,
 ) {
-    /** Ready to be pasted into any AI chat. */
-    val text: String get() = "$instructions\n\n$content"
+    /** The user message of an API request. */
+    val content: String get() = "$body\n\n$answerFormat"
+
+    /** The first message for an external chat. */
+    val taskMessage: String get() = "$instructions\n\n$body\n\n$WAIT_FOR_SCHEMA"
+
+    /** The second message for an external chat. */
+    val schemaMessage: String get() = "$SCHEMA_FOLLOWS\n\n$answerFormat"
+
+    companion object {
+        /** Ends the first message: the answer must not start before the schema has come. */
+        val WAIT_FOR_SCHEMA = """
+            === WAIT FOR THE SECOND MESSAGE ===
+            This request comes in two messages, and this is the first. Do not do the task yet and
+            do not write any JSON. Reply only with one short line saying that you are ready. The
+            second message gives the answer format with a JSON Schema; do the task only after it.
+        """.trimIndent()
+
+        /** Starts the second message. */
+        val SCHEMA_FOLLOWS = """
+            This is the second message: the answer format. Now do the whole task from the first
+            message and answer exactly as described below.
+        """.trimIndent()
+    }
 }
 
 /**
@@ -48,36 +77,32 @@ class PromptBuilder @Inject constructor() {
         SideboardAssistantMode.MATCHUP_DISCOVERY -> ContractSchemas.DISCOVERY
     }
 
-    /** The plan against one opponent: typed by the user, or a chosen discovery candidate. */
+    /**
+     * The plans against one opponent, typed by the user or a chosen discovery candidate: a
+     * best-of-three match, with a plan for each play order.
+     */
     private fun plan(request: SideboardRecommendationRequest): Prompt {
-        val parameters = request.parameters
-        val isBestOfOne = parameters.matchStructure == MatchStructure.BO1
-        val task = if (isBestOfOne) {
-            """
-            Task: give a game plan for a best-of-one match against the opponent below. There is no
-            sideboarding in a best-of-one match: "in" and "out" MUST be empty arrays.
-            """
-        } else {
-            """
-            Task: propose how to sideboard against the opponent below. Do not just name strong cards:
-            find the best justified changes that can be made with the cards already in our sideboard.
-            For every change explain why the card comes in or goes out and why that number of copies
-            is right. In "gamePlan" explain what is taken out for what, why those cards are less
-            useful here, and how the changes alter our game plan.
-            """
-        }.trimIndent()
+        val task = """
+            Task: propose how to sideboard against the opponent below in a best-of-three match,
+            separately for the two cases: when we are on the play (we take the first turn) and when
+            we are on the draw (the opponent takes the first turn). The plans may be the same or
+            differ; change them only where being on the play or on the draw really matters. Do not
+            just name strong cards: find the best justified changes that can be made with the cards
+            already in our sideboard. For every change explain why the card comes in or goes out
+            and why that number of copies is right. In each "gamePlan" explain what is taken out for
+            what, why those cards are less useful here, and how to play the games of that case.
+        """.trimIndent()
 
         return Prompt(
-            instructions = listOf(ROLE, task, cardRules(), analysisRules(isBestOfOne)).joinToString("\n\n"),
-            content = listOf(
+            instructions = listOf(ROLE, task, cardRules(), analysisRules()).joinToString("\n\n"),
+            body = listOf(
                 deckSection(request.snapshot),
                 formatContext(request),
                 opponent(request),
-                matchParameters(request),
                 userNotes(request),
                 knowledgeSection(request.parameters.knowledgeMode),
-                output(request, SideboardAssistantMode.DIRECT_MATCHUP),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
+            answerFormat = output(request, SideboardAssistantMode.DIRECT_MATCHUP),
             schema = ContractSchemas.PLAN,
         )
     }
@@ -93,13 +118,13 @@ class PromptBuilder @Inject constructor() {
         """.trimIndent()
         return Prompt(
             instructions = listOf(ROLE, task, cardRules(), HONESTY, REASONING).joinToString("\n\n"),
-            content = listOf(
+            body = listOf(
                 deckSection(request.snapshot),
                 formatContext(request),
                 userNotes(request),
                 knowledgeSection(request.parameters.knowledgeMode),
-                output(request, SideboardAssistantMode.MATCHUP_DISCOVERY),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
+            answerFormat = output(request, SideboardAssistantMode.MATCHUP_DISCOVERY),
             schema = ContractSchemas.DISCOVERY,
         )
     }
@@ -112,15 +137,15 @@ class PromptBuilder @Inject constructor() {
           analysis, say so in "warnings".
     """.trimIndent()
 
-    private fun analysisRules(isBestOfOne: Boolean): String {
+    private fun analysisRules(): String {
         val changes = """
-            Rules of the plan:
+            Rules of each plan:
             - "in" may only use references starting with SB_; "out" only references starting with MB_.
             - A quantity is a positive whole number, never more than the copies listed for the card.
-            - List each reference at most once.
+            - List each reference at most once in a list.
             - The totals of "in" and "out" need not be equal; if they differ, explain why.
         """.trimIndent()
-        return listOfNotNull(changes.takeUnless { isBestOfOne }, HONESTY, REASONING).joinToString("\n\n")
+        return listOf(changes, HONESTY, REASONING).joinToString("\n\n")
     }
 
     /** The list of the deck with the references of its cards, as every request gives it. */
@@ -197,17 +222,6 @@ class PromptBuilder @Inject constructor() {
         return lines.joinToString("\n")
     }
 
-    private fun matchParameters(request: SideboardRecommendationRequest): String {
-        val parameters = request.parameters
-        val structure = if (parameters.matchStructure == MatchStructure.BO1) "best of one" else "best of three"
-        val turn = when (parameters.playDraw) {
-            PlayDraw.UNSPECIFIED -> "not specified"
-            PlayDraw.ON_THE_PLAY -> "we are on the play"
-            PlayDraw.ON_THE_DRAW -> "we are on the draw"
-        }
-        return "=== MATCH ===\nStructure: $structure\nPlay or draw: $turn"
-    }
-
     private fun userNotes(request: SideboardRecommendationRequest): String {
         val parameters = request.parameters
         return listOfNotNull(
@@ -241,27 +255,47 @@ class PromptBuilder @Inject constructor() {
         }
 
     private fun output(request: SideboardRecommendationRequest, mode: SideboardAssistantMode): String {
-        val example = when (mode) {
-            SideboardAssistantMode.DIRECT_MATCHUP ->
-                "Set \"matchup.name\" to the opponent's archetype and \"matchup.format\" to " +
-                    "\"${request.snapshot.format.contractCode}\"."
-            SideboardAssistantMode.MATCHUP_DISCOVERY ->
-                "Set \"format\" to \"${request.snapshot.format.contractCode}\"."
+        val format = request.snapshot.format.contractCode
+        val (version, fields) = when (mode) {
+            SideboardAssistantMode.DIRECT_MATCHUP -> PLAN_SCHEMA_VERSION to
+                "Set \"matchup.name\" to the opponent's archetype and \"matchup.format\" to \"$format\". Put the " +
+                "plan on the play into \"onThePlay\" and the plan on the draw into \"onTheDraw\"."
+            SideboardAssistantMode.MATCHUP_DISCOVERY -> DISCOVERY_SCHEMA_VERSION to "Set \"format\" to \"$format\"."
         }
-        return """
-            === ANSWER ===
-            Answer with exactly one JSON object in a ```json code block that conforms to the JSON
-            Schema below, with no other JSON.
-            Set "schemaVersion" to $SCHEMA_VERSION and "deckFingerprint" to "${request.snapshot.fingerprint}".
-        """.trimIndent() + "\n$example\n" +
-            "Write the texts in ${request.parameters.answerLanguage}; keep card names in English and keep the " +
-            "JSON property names and codes as in the schema.\n\nJSON Schema:\n${schemaText(mode)}"
+        return answerFormat(
+            schemaVersion = version,
+            fingerprint = request.snapshot.fingerprint,
+            fields = fields,
+            language = request.parameters.answerLanguage,
+            schemaText = schemaText(mode),
+        )
     }
 
     companion object {
-        const val VERSION = 1
+        /** 2: a plan for each play order, best of three only. */
+        const val VERSION = 2
 
         private val pretty = Json { prettyPrint = true }
+
+        /**
+         * The answer format of every request: one JSON object by the schema. It is a part of its
+         * own, so that an external chat can get it as a separate message.
+         */
+        fun answerFormat(
+            schemaVersion: Int,
+            fingerprint: String,
+            fields: String,
+            language: String,
+            schemaText: String,
+        ): String = """
+            === ANSWER ===
+            Answer with exactly one JSON object in a ```json code block that conforms to the JSON
+            Schema below, with no other JSON. Make sure the JSON is valid: close every array with ]
+            and every object with }, and escape double quotes inside texts.
+            Set "schemaVersion" to $schemaVersion and "deckFingerprint" to "$fingerprint".
+        """.trimIndent() + "\n$fields\n" +
+            "Write the texts in $language; keep card names in English and keep the JSON property names and " +
+            "codes as in the schema.\n\nJSON Schema:\n$schemaText"
 
         private val ROLE =
             "You are an experienced Magic: The Gathering strategist and sideboarding specialist."

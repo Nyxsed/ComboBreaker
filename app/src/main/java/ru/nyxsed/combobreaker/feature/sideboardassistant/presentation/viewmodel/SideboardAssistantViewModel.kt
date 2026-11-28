@@ -296,15 +296,6 @@ class SideboardAssistantViewModel @Inject constructor(
 
     // --- Manual exchange -----------------------------------------------------------------------
 
-    /** The JSON Schema of the answer expected at the current step. */
-    fun schemaText(): String = promptBuilder.schemaText(
-        if (session.value.step == AssistantStep.DISCOVERY_EXCHANGE) {
-            SideboardAssistantMode.MATCHUP_DISCOVERY
-        } else {
-            SideboardAssistantMode.DIRECT_MATCHUP
-        },
-    )
-
     fun onImport(response: String) {
         val snapshot = snapshot() ?: return
         clearImportProblem()

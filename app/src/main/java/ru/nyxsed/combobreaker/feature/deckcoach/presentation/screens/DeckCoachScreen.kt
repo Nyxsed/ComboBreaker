@@ -160,7 +160,6 @@ fun DeckCoachScreen(
                                 title = stringResource(R.string.coach_analysis_title),
                                 key = "deck_analysis",
                                 prompt = prompt,
-                                schemaText = viewModel.schemaText(),
                                 problemText = state.importError?.let { parseErrorText(it) },
                                 onImport = viewModel::onImport,
                                 modifier = Modifier.weight(1f),

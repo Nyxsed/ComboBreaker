@@ -13,6 +13,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.SideboardEntry
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.PlanValidation
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.SideboardRecommendationValidator
@@ -91,17 +92,23 @@ object DraftToMatchup {
             deckId = deckId,
             opponentName = draft.matchupName.trim(),
             format = format,
-            // The general plan is the matchup's advice, like one written by hand.
-            notes = listOf(draft.gamePlan, draft.notes).filter { it.isNotBlank() }.joinToString("\n\n"),
+            // The game plan of each play order is its advice, like one written by hand.
+            notes = advice(draft, PlayOrder.ON_THE_PLAY),
+            notesOnTheDraw = advice(draft, PlayOrder.ON_THE_DRAW),
             entries = validation.changes.map {
-                SideboardEntry(it.card.cardId, if (it.isIn) SideboardAction.IN else SideboardAction.OUT, it.quantity)
+                SideboardEntry(
+                    cardId = it.card.cardId,
+                    action = if (it.isIn) SideboardAction.IN else SideboardAction.OUT,
+                    quantity = it.quantity,
+                    playOrder = it.playOrder,
+                )
             },
         )
         val info = MatchupAiInfo(
             matchupId = 0,
             generation = generation,
             explanations = validation.changes.map {
-                ChangeExplanation(it.card.cardId, it.card.name, it.isIn, it.quantity, it.reason)
+                ChangeExplanation(it.card.cardId, it.card.name, it.isIn, it.quantity, it.reason, it.playOrder)
             },
             assumptions = draft.assumptions,
             warnings = draft.warnings,
@@ -111,6 +118,9 @@ object DraftToMatchup {
         )
         return MatchupFromDraft(content, info)
     }
+
+    private fun advice(draft: SideboardRecommendationDraft, order: PlayOrder): String =
+        listOf(draft.variant(order).gamePlan, draft.notes).filter { it.isNotBlank() }.joinToString("\n\n")
 }
 
 /** Matchups of the deck with the same opponent name: saving must ask what to do with them. */

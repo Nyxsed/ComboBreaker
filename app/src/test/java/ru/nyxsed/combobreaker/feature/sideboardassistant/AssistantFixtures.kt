@@ -4,6 +4,7 @@ import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRecommendationRequest
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
@@ -43,9 +44,13 @@ object AssistantFixtures {
         cardsOut: String = """{"cardRef":"MB_001","quantity":2,"reason":"Too slow here."}""",
         gamePlan: String = "Hold {R} up for their key spell.",
         sources: String = "",
+        drawIn: String = """{"cardRef":"SB_003","quantity":1,"reason":"Their artifacts matter more on the draw."}""",
+        drawOut: String = """{"cardRef":"MB_001","quantity":1,"reason":"Too slow on the draw."}""",
+        drawGamePlan: String = "On the draw, keep hands with early answers.",
     ) = """
-        {"schemaVersion":1,"deckFingerprint":"$fingerprint","matchup":{"name":"$name","format":"$format"},
-         "in":[$cardsIn],"out":[$cardsOut],"gamePlan":"$gamePlan",
+        {"schemaVersion":2,"deckFingerprint":"$fingerprint","matchup":{"name":"$name","format":"$format"},
+         "onThePlay":{"in":[$cardsIn],"out":[$cardsOut],"gamePlan":"$gamePlan"},
+         "onTheDraw":{"in":[$drawIn],"out":[$drawOut],"gamePlan":"$drawGamePlan"},
          "assumptions":["A usual build"],"warnings":[],"sources":[$sources]}
     """.trimIndent()
 
@@ -59,3 +64,6 @@ object AssistantFixtures {
         ],"assumptions":[],"warnings":["No tournament data"]}
     """.trimIndent()
 }
+
+/** Both messages of a prompt for an external chat, as one text to search in. */
+val Prompt.text: String get() = "$taskMessage\n\n$schemaMessage"

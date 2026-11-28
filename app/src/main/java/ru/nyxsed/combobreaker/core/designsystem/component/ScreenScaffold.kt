@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -20,9 +19,8 @@ import androidx.compose.ui.unit.dp
  * System bar insets are already consumed by the app-level scaffold, so none are applied here.
  *
  * @param isOverArt the content draws a picture that reaches the upper edge of the screen: the
- *   frame grows over the status bar, has no fill of its own, and the bar has no edge. The page
- *   color then comes from the app-level scaffold. The top padding given to the content covers the
- *   status bar and the top bar together.
+ *   frame grows over the status bar and the bar has no edge. The top padding given to the content
+ *   covers the status bar and the top bar together.
  */
 @Composable
 fun ScreenScaffold(
@@ -44,7 +42,8 @@ fun ScreenScaffold(
     }
     Scaffold(
         modifier = modifier.growUpwards(statusBarHeight),
-        containerColor = if (isOverArt) Color.Transparent else MaterialTheme.colorScheme.background,
+        // Always opaque: during a screen transition the screen under it must not show through.
+        containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = snackbarHost,
         floatingActionButton = floatingActionButton,
