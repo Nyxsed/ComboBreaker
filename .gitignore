@@ -18,3 +18,8 @@ local.properties
 # Local secrets: never commit
 /apikey.txt
 *.apikey
+
+# Release builds and signing keys: never commit
+/app/release/
+*.jks
+*.keystore
