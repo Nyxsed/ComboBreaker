@@ -66,6 +66,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardValidation
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.MatchupComment
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.model.SideboardAction
@@ -86,6 +87,14 @@ object MatchupEditorTestTags {
     const val SAVE = "matchup_editor_save"
     const val MENU = "matchup_editor_menu"
     const val BALANCE_WARNING = "matchup_editor_balance_warning"
+    const val REGENERATE = "matchup_editor_regenerate"
+    const val COMMENTS = "matchup_editor_comments"
+    const val COMMENT_FIELD = "matchup_editor_comment_field"
+    const val COMMENT_SAVE = "matchup_editor_comment_save"
+    const val COMMENT_DELETE = "matchup_editor_comment_delete"
+    fun comment(commentId: Long) = "matchup_editor_comment_$commentId"
+    fun editComment(commentId: Long) = "matchup_editor_comment_edit_$commentId"
+    fun deleteComment(commentId: Long) = "matchup_editor_comment_remove_$commentId"
     fun order(order: PlayOrder) = "matchup_editor_order_$order"
     fun action(action: SideboardAction) = "matchup_editor_action_$action"
     fun increment(action: SideboardAction, cardName: String) = "matchup_editor_plus_${action}_$cardName"
@@ -112,12 +121,22 @@ data class MatchupEditorActions(
     val onDiscardConfirm: () -> Unit = {},
     val onDiscardDismiss: () -> Unit = {},
     val onErrorShown: () -> Unit = {},
+    val onRegenerate: () -> Unit = {},
+    val onToggleComments: () -> Unit = {},
+    val onCommentEdit: (MatchupComment) -> Unit = {},
+    val onCommentEditChange: (String) -> Unit = {},
+    val onCommentEditSave: () -> Unit = {},
+    val onCommentEditDismiss: () -> Unit = {},
+    val onCommentDeleteRequest: (MatchupComment) -> Unit = {},
+    val onCommentDeleteConfirm: () -> Unit = {},
+    val onCommentDeleteDismiss: () -> Unit = {},
 )
 
 @Composable
 fun MatchupEditorScreen(
     onClose: () -> Unit,
     onOpenCopy: (deckId: Long, matchupId: Long) -> Unit,
+    onRegenerate: (deckId: Long, matchupId: Long) -> Unit,
     viewModel: MatchupEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -165,6 +184,15 @@ fun MatchupEditorScreen(
                 viewModel.onDiscardDismiss()
             },
             onErrorShown = viewModel::onErrorShown,
+            onRegenerate = { viewModel.matchupId?.let { onRegenerate(viewModel.deckId, it) } },
+            onToggleComments = viewModel::onToggleComments,
+            onCommentEdit = viewModel::onCommentEdit,
+            onCommentEditChange = viewModel::onCommentEditChange,
+            onCommentEditSave = viewModel::onCommentEditSave,
+            onCommentEditDismiss = viewModel::onCommentEditDismiss,
+            onCommentDeleteRequest = viewModel::onCommentDeleteRequest,
+            onCommentDeleteConfirm = viewModel::onCommentDeleteConfirm,
+            onCommentDeleteDismiss = viewModel::onCommentDeleteDismiss,
         ),
     )
 }
@@ -209,6 +237,7 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
                     }
                 }
                 detailsFields(editor, state.error, actions)
+                matchupHistory(editor, state, actions)
                 orderedPlan(editor, state.selectedOrder, actions)
                 sideboardPlan(editor, state.selectedOrder, state.selectedAction, actions)
             }
@@ -216,6 +245,7 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
     }
 
     EditorDialogs(state, content, actions)
+    CommentDialogs(state, actions)
 }
 
 private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?, actions: MatchupEditorActions) {

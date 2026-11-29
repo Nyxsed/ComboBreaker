@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Relation
 import ru.nyxsed.combobreaker.core.model.DeckBoard
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 
 /** Deck row plus aggregates for the library list. */
 data class DeckSummaryRow(
@@ -57,6 +58,8 @@ data class DecklistRow(
     val deckName: String,
     @ColumnInfo(name = "deck_is_active")
     val isActive: Boolean,
+    @ColumnInfo(name = "deck_format")
+    val deckFormat: DeckFormat,
     @Embedded
     val card: CardEntity?,
     val quantity: Int?,

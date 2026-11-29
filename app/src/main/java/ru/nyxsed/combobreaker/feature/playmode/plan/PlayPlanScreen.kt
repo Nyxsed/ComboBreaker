@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,14 +14,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,7 +45,9 @@ import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
@@ -52,12 +62,15 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
+import ru.nyxsed.combobreaker.core.ui.messageRes
 import java.time.Instant
 
 object PlayPlanTestTags {
     const val LIST = "play_plan_list"
     const val TOTALS = "play_plan_totals"
     const val BACK_TO_MATCHUPS = "play_plan_back_to_matchups"
+    const val COMMENT = "play_plan_comment"
+    const val ADD_COMMENT = "play_plan_add_comment"
     fun order(order: PlayOrder) = "play_plan_order_$order"
     fun card(action: SideboardAction, cardName: String) = "play_plan_card_${action}_$cardName"
 }
@@ -68,6 +81,8 @@ fun PlayPlanScreen(
     viewModel: PlayPlanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val commentDraft by viewModel.commentDraft.collectAsStateWithLifecycle()
+    val commentForm by viewModel.commentForm.collectAsStateWithLifecycle()
     val isOutdated = (state as? UiState.Success)?.data?.isDeckActive == false
     LaunchedEffect(isOutdated) {
         if (isOutdated) onBackToMatchups()
@@ -77,6 +92,11 @@ fun PlayPlanScreen(
         onBackToMatchups = onBackToMatchups,
         onRetry = viewModel::onRetry,
         onOrderSelected = viewModel::onOrderSelected,
+        commentDraft = commentDraft,
+        commentForm = commentForm,
+        onCommentChange = viewModel::onCommentChange,
+        onCommentAdd = viewModel::onCommentAdd,
+        onCommentMessageShown = viewModel::onCommentMessageShown,
     )
 }
 
@@ -86,9 +106,24 @@ fun PlayPlanScreenContent(
     onBackToMatchups: () -> Unit,
     onRetry: () -> Unit,
     onOrderSelected: (PlayOrder) -> Unit = {},
+    commentDraft: String = "",
+    commentForm: CommentFormState = CommentFormState(),
+    onCommentChange: (String) -> Unit = {},
+    onCommentAdd: () -> Unit = {},
+    onCommentMessageShown: () -> Unit = {},
 ) {
     val content = (state as? UiState.Success)?.data
+    val snackbarHostState = remember { SnackbarHostState() }
+    val message = commentForm.error?.let { stringResource(it.messageRes()) }
+        ?: stringResource(R.string.play_plan_comment_added).takeIf { commentForm.isAdded }
+    LaunchedEffect(message) {
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            onCommentMessageShown()
+        }
+    }
     ScreenScaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         title = content?.plan?.matchup?.opponentName ?: stringResource(R.string.play_mode_title),
         onNavigateBack = onBackToMatchups,
         bottomBar = {
@@ -109,7 +144,10 @@ fun PlayPlanScreenContent(
             .padding(padding)
         UiStateContent(state = state, modifier = modifier, onRetry = onRetry) { data ->
             LazyColumn(
-                modifier = modifier.testTag(PlayPlanTestTags.LIST),
+                modifier = modifier
+                    .consumeWindowInsets(padding)
+                    .imePadding()
+                    .testTag(PlayPlanTestTags.LIST),
                 contentPadding = PaddingValues(bottom = Spacing.m),
             ) {
                 val guide = data.plan.guide(data.order)
@@ -118,6 +156,9 @@ fun PlayPlanScreenContent(
                 swapBlock(SideboardAction.IN, guide.cardsIn, guide.totalIn)
                 swapBlock(SideboardAction.OUT, guide.cardsOut, guide.totalOut)
                 advice(data.plan.matchup.notes(data.order))
+                item(key = "comment") {
+                    CommentForm(commentDraft, commentForm.isSaving, onCommentChange, onCommentAdd)
+                }
             }
         }
     }
@@ -138,7 +179,13 @@ private fun OrderSwitch(order: PlayOrder, onOrderSelected: (PlayOrder) -> Unit) 
 @Composable
 private fun Totals(deckName: String, guide: SideboardGuide) {
     Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
-        Text(deckName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            deckName,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(
             stringResource(R.string.play_plan_totals, guide.totalIn, guide.totalOut),
             style = MaterialTheme.typography.headlineMedium,
@@ -167,10 +214,10 @@ private fun BlockHeader(text: String, container: Color, content: Color) {
     Surface(color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
         Text(
             text,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
-                .padding(horizontal = Spacing.m, vertical = Spacing.s)
+                .padding(horizontal = Spacing.m, vertical = Spacing.xs)
                 .semantics { heading() },
         )
     }
@@ -197,8 +244,8 @@ private fun LazyListScope.swapBlock(action: SideboardAction, cards: List<PlayCar
         item(key = "empty_$action") {
             Text(
                 stringResource(if (isIn) R.string.play_plan_nothing_in else R.string.play_plan_nothing_out),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(Spacing.m),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
             )
         }
     }
@@ -213,18 +260,25 @@ private fun PlayCardRow(card: PlayCard, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.m, vertical = Spacing.s),
+            .padding(horizontal = Spacing.m, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        CardImage(urls = card.imageUrls, cardName = card.name, modifier = Modifier.width(64.dp))
+        // Small, but a tap still shows the card large.
+        CardImage(
+            urls = card.imageUrls,
+            cardName = card.name,
+            modifier = Modifier.width(40.dp),
+            compact = true,
+            enlargeOnClick = true,
+        )
         Text(
             stringResource(R.string.play_plan_quantity, card.quantity),
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
         Column(Modifier.weight(1f)) {
-            Text(card.name, style = MaterialTheme.typography.headlineSmall)
+            Text(card.name, style = MaterialTheme.typography.titleMedium)
             card.issue?.let {
                 Text(issueText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
@@ -261,6 +315,40 @@ private fun LazyListScope.advice(notes: String?) {
                 modifier = Modifier.padding(Spacing.m),
             )
         }
+    }
+}
+
+/** What the player noticed in the match; the added comments are read on the matchup in the deck. */
+@Composable
+private fun CommentForm(text: String, isSaving: Boolean, onChange: (String) -> Unit, onAdd: () -> Unit) {
+    Column {
+        BlockHeader(
+            text = stringResource(R.string.play_plan_comment_header),
+            container = MaterialTheme.colorScheme.surfaceVariant,
+            content = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ThemedTextField(
+            value = text,
+            onValueChange = onChange,
+            label = { Text(stringResource(R.string.play_plan_comment_label)) },
+            supportingText = { Text(stringResource(R.string.play_plan_comment_hint)) },
+            minLines = 3,
+            maxLines = 10,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m, vertical = Spacing.s)
+                .testTag(PlayPlanTestTags.COMMENT),
+        )
+        SecondaryButton(
+            onClick = onAdd,
+            enabled = text.isNotBlank() && !isSaving,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m)
+                .heightIn(min = 48.dp)
+                .testTag(PlayPlanTestTags.ADD_COMMENT),
+        ) { Text(stringResource(R.string.play_plan_comment_add)) }
     }
 }
 

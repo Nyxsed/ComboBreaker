@@ -7,6 +7,7 @@ import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.Decklist
 
 class DeckCardFinderTest {
@@ -29,7 +30,7 @@ class DeckCardFinderTest {
     )
 
     private fun deck(id: Long, name: String, vararg cards: DeckCard) =
-        Decklist(id, name, isActive = false, cards = cards.toList())
+        Decklist(id, name, isActive = false, cards = cards.toList(), format = DeckFormat.PAUPER)
 
     private fun find(active: Decklist, vararg decks: Decklist) = DeckCardFinder.find(active, decks.toList())
 

@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupCommentRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector
 import ru.nyxsed.combobreaker.core.domain.error.AppError
@@ -99,6 +100,34 @@ class MatchupRepositoryTest {
     private fun AppResult<Long>.id() = (this as AppResult.Success).data
 
     private suspend fun plansOf(deckId: Long) = matchups.observeDeckMatchups(deckId).first()
+
+    @Test
+    fun commentsSurviveReopenAndNewPlans_andDieOnlyWithTheirMatchup() = runTest {
+        val deckId = createDeck()
+        val id = save(null, content(deckId, "Tron")).id()
+        var comments = OfflineMatchupCommentRepository(db, TestData.CLOCK)
+        comments.addComment(id, "  First game\nwas close  ")
+        comments.addComment(id, "Second")
+        assertEquals(AppResult.Failure(AppError.InvalidData), comments.addComment(id, " \n "))
+        assertEquals(AppResult.Failure(AppError.NotFound), comments.addComment(999, "No such matchup"))
+
+        // A new plan of the matchup replaces its cards, not what the player wrote.
+        save(id, content(deckId, "Tron", SideboardEntry(cardId("Pyroblast"), IN, 1))).id()
+        db.close()
+        open()
+        comments = OfflineMatchupCommentRepository(db, TestData.CLOCK)
+        val stored = comments.observeComments(id).first()
+        assertEquals(listOf("First game\nwas close", "Second"), stored.map { it.text })
+
+        comments.updateComment(stored[0].id, "Edited")
+        comments.deleteComment(stored[1].id)
+        assertEquals(listOf("Edited"), comments.observeComments(id).first().map { it.text })
+
+        val copy = matchups.copyMatchup(id, "Tron copy").id()
+        assertTrue(comments.observeComments(copy).first().isEmpty())
+        matchups.deleteMatchup(id)
+        assertTrue(comments.observeComments(id).first().isEmpty())
+    }
 
     @Test
     fun severalMatchupsPerDeck_andSameArchetypeDiffersBetweenDecks() = runTest {

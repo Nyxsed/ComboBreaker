@@ -50,6 +50,8 @@ import ru.nyxsed.combobreaker.core.model.DeckSummary
  * deck. The one look of the active deck on every screen that works with it.
  *
  * @param onOpenDeck a tap on the block opens the page of the deck.
+ * @param compact a lower block for a screen whose list matters more: a smaller picture and name,
+ *   the card count beside the format and no "Active deck" label.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +61,7 @@ fun ActiveDeckCard(
     switchTestTag: String,
     onOpenDeck: (deckId: Long) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     HighlightCard(
         modifier = modifier
@@ -68,21 +71,27 @@ fun ActiveDeckCard(
         glows = true,
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(if (compact) Spacing.s else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) Spacing.s else 12.dp),
         ) {
-            DeckFaceImage(deck.faceCards, deck.deck.name, width = 64.dp)
+            DeckFaceImage(deck.faceCards, deck.deck.name, width = if (compact) 40.dp else 64.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(
-                    stringResource(R.string.deck_picker_active),
-                    style = MaterialTheme.tokens.typography.technicalLabel,
-                    color = MaterialTheme.tokens.colors.primary,
-                )
+                if (!compact) {
+                    Text(
+                        stringResource(R.string.deck_picker_active),
+                        style = MaterialTheme.tokens.typography.technicalLabel,
+                        color = MaterialTheme.tokens.colors.primary,
+                    )
+                }
                 Text(
                     deck.deck.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
+                    style = if (compact) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 FlowRow(
@@ -92,17 +101,20 @@ fun ActiveDeckCard(
                 ) {
                     FormatBadge(deck.deck.format)
                     ColorIdentityIndicator(deck.colorIdentity)
+                    if (compact) CardCount(deck.deckCardCount)
                 }
-                Text(
-                    pluralStringResource(R.plurals.cards_count, deck.deckCardCount, deck.deckCardCount),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (!compact) CardCount(deck.deckCardCount)
             }
             SecondaryButton(onClick = onSwitchDeck, modifier = Modifier.testTag(switchTestTag)) {
                 Text(stringResource(R.string.deck_picker_switch))
             }
         }
     }
+}
+
+@Composable
+private fun CardCount(count: Int) {
+    Text(pluralStringResource(R.plurals.cards_count, count, count), style = MaterialTheme.typography.bodySmall)
 }
 
 object ActiveDeckTestTags {
@@ -128,6 +140,7 @@ fun DeckChoiceList(
         items(decks, key = { it.deck.id }) { summary ->
             BigChoice(
                 title = summary.deck.name,
+                titleMaxLines = 1,
                 subtitle = deckSubtitle(summary),
                 onClick = { onDeckSelected(summary.deck.id) },
                 modifier = Modifier.testTag(deckTestTag(summary.deck.id)),
@@ -168,7 +181,12 @@ fun SwitchDeckDialog(
                         ThemedRadioButton(selected = isActive, onClick = null)
                         DeckFaceImage(summary.faceCards, summary.deck.name, width = 40.dp)
                         Column {
-                            Text(summary.deck.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                summary.deck.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Text(deckSubtitle(summary), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -194,6 +212,7 @@ fun BigChoice(
     modifier: Modifier = Modifier,
     warning: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
 ) {
     ContentCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
@@ -206,7 +225,12 @@ fun BigChoice(
                 Box(Modifier.padding(end = Spacing.m)) { leading() }
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = titleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
                 warning?.invoke()
             }

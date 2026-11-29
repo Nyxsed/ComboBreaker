@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -22,11 +23,13 @@ import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardPlanValidator
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.MatchupComment
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
@@ -48,11 +51,12 @@ class MatchupEditorViewModel @Inject constructor(
     private val saveMatchup: SaveMatchupUseCase,
     private val aiMatchups: AiMatchupRepository,
     private val pendingAiDrafts: PendingAiDraftStore,
+    private val commentRepository: MatchupCommentRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<MatchupEditorRoute>()
     val deckId: Long = route.deckId
-    private val matchupId: Long? = route.matchupId
+    val matchupId: Long? = route.matchupId
 
     private val retryTrigger = RetryTrigger()
 
@@ -116,7 +120,8 @@ class MatchupEditorViewModel @Inject constructor(
                         original = original,
                         savedPlan = plan,
                         deckCards = cards,
-                        aiInfo = matchupId?.let(aiInfo::get) ?: pendingAiInfo,
+                        // A regenerated draft of a saved matchup brings newer information.
+                        aiInfo = pendingAiInfo ?: matchupId?.let(aiInfo::get),
                         deckFingerprint = DeckSnapshotFactory.fingerprint(current.format, cards),
                     )
                 },
@@ -132,8 +137,22 @@ class MatchupEditorViewModel @Inject constructor(
         }
     }
 
+    // A new matchup has no comments yet.
+    private val comments = retryTrigger.restartable {
+        if (matchupId == null) {
+            flowOf(emptyList())
+        } else {
+            commentRepository.observeComments(matchupId).catch { failure ->
+                controls.update { it.copy(error = (failure as? AppException)?.error ?: AppError.Unknown) }
+                emit(emptyList())
+            }
+        }
+    }
+
     val uiState: StateFlow<MatchupEditorUiState> =
-        combine(content, controls) { content, controls -> controls.copy(content = content) }
+        combine(content, controls, comments) { content, controls, comments ->
+            controls.copy(content = content, comments = comments)
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MatchupEditorUiState())
 
     fun onRetry() = retryTrigger.retry()
@@ -190,9 +209,9 @@ class MatchupEditorViewModel @Inject constructor(
                 notesOnTheDraw = current.notesOnTheDraw,
                 entries = current.entries,
             )
-            val aiInfo = pendingAiInfo.takeIf { matchupId == null }
+            val aiInfo = pendingAiInfo
             val result = if (aiInfo != null) {
-                aiMatchups.saveWithInfo(aiInfo) { saveMatchup(null, content) }
+                aiMatchups.saveWithInfo(aiInfo) { saveMatchup(matchupId, content) }
             } else {
                 saveMatchup(matchupId, content)
             }
@@ -202,6 +221,40 @@ class MatchupEditorViewModel @Inject constructor(
                     is AppResult.Failure -> it.copy(isSaving = false, error = result.error)
                 }
             }
+        }
+    }
+
+    fun onToggleComments() = controls.update { it.copy(areCommentsShown = !it.areCommentsShown) }
+
+    fun onCommentEdit(comment: MatchupComment) =
+        controls.update { it.copy(commentEdit = CommentEdit(comment.id, comment.text)) }
+
+    fun onCommentEditChange(text: String) =
+        controls.update { it.copy(commentEdit = it.commentEdit?.copy(text = text)) }
+
+    fun onCommentEditDismiss() = controls.update { it.copy(commentEdit = null) }
+
+    fun onCommentEditSave() {
+        val edit = controls.value.commentEdit?.takeIf { it.text.isNotBlank() } ?: return
+        controls.update { it.copy(commentEdit = null) }
+        changeComments { commentRepository.updateComment(edit.commentId, edit.text) }
+    }
+
+    fun onCommentDeleteRequest(comment: MatchupComment) =
+        controls.update { it.copy(commentPendingDeletion = comment) }
+
+    fun onCommentDeleteDismiss() = controls.update { it.copy(commentPendingDeletion = null) }
+
+    fun onCommentDeleteConfirm() {
+        val comment = controls.value.commentPendingDeletion ?: return
+        onCommentDeleteDismiss()
+        changeComments { commentRepository.deleteComment(comment.id) }
+    }
+
+    private fun changeComments(change: suspend () -> AppResult<Unit>) {
+        viewModelScope.launch {
+            val result = change()
+            if (result is AppResult.Failure) controls.update { it.copy(error = result.error) }
         }
     }
 

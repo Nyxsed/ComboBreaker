@@ -8,10 +8,12 @@ import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
 import ru.nyxsed.combobreaker.core.data.repository.DefaultAppThemeRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineComboRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupCommentRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.AppThemeRepository
 import javax.inject.Singleton
@@ -35,6 +37,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindMatchupRepository(impl: OfflineMatchupRepository): MatchupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMatchupCommentRepository(impl: OfflineMatchupCommentRepository): MatchupCommentRepository
 
     @Binds
     @Singleton

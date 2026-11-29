@@ -20,6 +20,8 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.ui.labelRes
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
@@ -104,12 +106,14 @@ class MatchupFlowTest {
         val summary = string(
             R.string.matchups_item_summary,
             string(R.string.format_other),
-            3,
-            2,
             string(R.string.matchups_has_notes),
         )
+        // Only the plan on the play was filled in.
+        val counts = string(R.string.play_order_counts, string(PlayOrder.ON_THE_PLAY.labelRes()), 3, 2) + "\n" +
+            string(R.string.play_order_counts, string(PlayOrder.ON_THE_DRAW.labelRes()), 0, 0)
         composeRule.onNodeWithText("Blue Tron").assertIsDisplayed()
         composeRule.onNodeWithText(summary).assertIsDisplayed()
+        composeRule.onNodeWithText(counts).assertIsDisplayed()
 
         // Reopen: the stored plan and the advice are restored.
         composeRule.onNodeWithText("Blue Tron").performClick()

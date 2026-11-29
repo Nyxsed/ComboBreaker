@@ -22,7 +22,11 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.Sideboar
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
+import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
+import org.junit.Assert.assertFalse
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LLMProviders
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
@@ -52,6 +56,7 @@ class ManualAssistantViewModelTest {
     private val decks = FakeDeckRepository()
     private val matchups = FakeMatchupRepository()
     private val ai = FakeAiMatchupRepository()
+    private val comments = FakeMatchupCommentRepository()
     private val pending = PendingAiDraftStore()
     private val savedState = SavedStateHandle(mapOf("deckId" to 1L))
 
@@ -72,12 +77,14 @@ class ManualAssistantViewModelTest {
             AiResponseParser(),
             validator,
             FindSameNameMatchupsUseCase(matchups),
+            FindDeckMatchupUseCase(matchups),
             SaveAiMatchupUseCase(observeSnapshot, validator, SaveMatchupUseCase(decks, matchups), ai),
             pending,
             // The manual mode needs no provider, key or setting.
             GenerateAiAnswerUseCase(FakeAiSettingsRepository(), FakeApiKeyStore(), LLMProviders(emptyList())),
             ObserveApiTargetUseCase(FakeAiSettingsRepository(), FakeApiKeyStore()),
             TestData.CLOCK,
+            LoadMatchupRevisionUseCase(matchups, comments, ai, TestData.CLOCK),
         )
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         return viewModel
@@ -109,6 +116,53 @@ class ManualAssistantViewModelTest {
         assertEquals(PlanStatus.READY, viewModel.state.openPlan!!.status)
         assertTrue(matchups.created.isEmpty())
         assertTrue(viewModel.state.hasUnsavedResults)
+    }
+
+    @Test
+    fun `a new plan of a matchup carries its plan and comments and replaces it only when chosen`() = runTest {
+        matchups.plans.value = listOf(
+            TestData.plan(7, deckId = 1, opponent = "Delver decks"),
+            TestData.plan(8, deckId = 1, opponent = "Elves"),
+        )
+        comments.addComment(7, "Pyroblast was dead on the draw")
+        comments.addComment(8, "A comment about Elves")
+        val handle = SavedStateHandle(mapOf("deckId" to 1L, "matchupId" to 7L))
+        val viewModel = viewModel(handle)
+
+        assertEquals(AssistantStep.FORM, viewModel.state.session.step)
+        assertEquals("Delver decks", viewModel.state.session.form.opponentName)
+        viewModel.onFormSubmit()
+        val prompt = viewModel.state.prompt!!.text
+        assertTrue("=== CURRENT PLAN" in prompt)
+        assertTrue("Pyroblast was dead on the draw" in prompt)
+        assertFalse("A comment about Elves" in prompt)
+
+        // The answer spells the opponent differently; the matchup keeps its name.
+        viewModel.onImport(AssistantFixtures.planJson())
+        assertEquals("Delver decks", viewModel.state.openPlan!!.draft!!.matchupName)
+
+        viewModel.onEditRequest()
+        assertEquals(7L, viewModel.state.editorRequest!!.matchupId)
+        viewModel.onEditorOpened()
+
+        viewModel.onSaveRequest()
+        assertTrue(viewModel.state.duplicateName!!.isRevision)
+        assertEquals(listOf(7L), viewModel.state.duplicateName!!.existing.map { it.matchup.id })
+        assertTrue(matchups.created.isEmpty() && matchups.updated.isEmpty())
+        viewModel.onDuplicateUpdate(7)
+        assertEquals(listOf(7L), matchups.updated.map { it.first })
+        assertTrue(matchups.created.isEmpty())
+        assertEquals(2, comments.comments.value.size)
+    }
+
+    @Test
+    fun `going back from the form of a new plan leaves the assistant`() = runTest {
+        matchups.plans.value = listOf(TestData.plan(7, deckId = 1))
+        val viewModel = viewModel(SavedStateHandle(mapOf("deckId" to 1L, "matchupId" to 7L)))
+
+        viewModel.onBack()
+
+        assertTrue(viewModel.state.isClosed)
     }
 
     @Test

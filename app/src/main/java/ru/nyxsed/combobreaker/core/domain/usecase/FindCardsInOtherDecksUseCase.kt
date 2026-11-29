@@ -3,12 +3,15 @@ package ru.nyxsed.combobreaker.core.domain.usecase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.domain.cardfinder.CardMatch
 import ru.nyxsed.combobreaker.core.domain.cardfinder.DeckCardFinder
+import ru.nyxsed.combobreaker.core.domain.repository.CardFinderSettingsRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.Decklist
 import javax.inject.Inject
 
@@ -24,6 +27,11 @@ sealed interface CardFinderResult {
         val deckName: String,
         /** How many other decks were searched. */
         val otherDeckCount: Int,
+        /** The user asked to search only decks of [format]. */
+        val sameFormatOnly: Boolean,
+        val format: DeckFormat,
+        /** There are other decks, whether they were searched or not. */
+        val hasOtherDecks: Boolean,
         /** The active deck has cards in the counted sections. */
         val hasCards: Boolean,
         val matches: List<CardMatch>,
@@ -39,26 +47,37 @@ sealed interface CardFinderResult {
  */
 class FindCardsInOtherDecksUseCase(
     private val deckRepository: DeckRepository,
+    private val settings: CardFinderSettingsRepository,
     /** Where matching runs, off the main thread. */
     private val dispatcher: CoroutineDispatcher,
 ) {
     @Inject
-    constructor(deckRepository: DeckRepository) : this(deckRepository, Dispatchers.Default)
+    constructor(deckRepository: DeckRepository, settings: CardFinderSettingsRepository) :
+        this(deckRepository, settings, Dispatchers.Default)
 
     operator fun invoke(): Flow<CardFinderResult> =
-        deckRepository.observeDecklists(DeckCardFinder.COUNTED_BOARDS)
+        combine(
+            deckRepository.observeDecklists(DeckCardFinder.COUNTED_BOARDS),
+            settings.sameFormatOnly,
+            ::Pair,
+        )
+            // The DataStore also reports changes of other settings.
             .distinctUntilChanged()
-            .map(::search)
+            .map { (decklists, sameFormatOnly) -> search(decklists, sameFormatOnly) }
             .flowOn(dispatcher)
 
-    private fun search(decklists: List<Decklist>): CardFinderResult {
+    private fun search(decklists: List<Decklist>, sameFormatOnly: Boolean): CardFinderResult {
         if (decklists.isEmpty()) return CardFinderResult.NoDecks
         val active = decklists.firstOrNull { it.isActive } ?: return CardFinderResult.NoActiveDeck
-        val others = decklists.filter { it.deckId != active.deckId }
+        val allOthers = decklists.filter { it.deckId != active.deckId }
+        val others = if (sameFormatOnly) allOthers.filter { it.format == active.format } else allOthers
         return CardFinderResult.ForDeck(
             deckId = active.deckId,
             deckName = active.name,
             otherDeckCount = others.size,
+            sameFormatOnly = sameFormatOnly,
+            format = active.format,
+            hasOtherDecks = allOthers.isNotEmpty(),
             hasCards = active.cards.any { it.board in DeckCardFinder.COUNTED_BOARDS },
             matches = DeckCardFinder.find(active, others),
         )

@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSwitch
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -71,6 +76,7 @@ import ru.nyxsed.combobreaker.core.ui.messageRes
 object CardFinderTestTags {
     const val LIST = "card_finder_list"
     const val SWITCH_DECK = "card_finder_switch_deck"
+    const val SAME_FORMAT = "card_finder_same_format"
     fun deck(deckId: Long) = "card_finder_deck_$deckId"
     fun card(cardName: String) = "card_finder_card_$cardName"
     fun occurrence(cardName: String, deckId: Long) = "card_finder_occurrence_${cardName}_$deckId"
@@ -92,6 +98,7 @@ data class CardFinderActions(
     val onViewModeSelected: (CardFinderViewMode) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onSameFormatOnlyChange: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -114,6 +121,7 @@ fun CardFinderScreen(
             onViewModeSelected = viewModel::onViewModeSelected,
             onActionErrorShown = viewModel::onActionErrorShown,
             onRetry = viewModel::onRetry,
+            onSameFormatOnlyChange = viewModel::onSameFormatOnlyChange,
         ),
     )
 }
@@ -209,23 +217,31 @@ private fun Results(
     LazyColumn(
         state = listState,
         modifier = modifier.testTag(CardFinderTestTags.LIST),
-        contentPadding = PaddingValues(Spacing.m),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        contentPadding = PaddingValues(horizontal = Spacing.m, vertical = Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         decksById[result.deckId]?.let { activeDeck ->
             item(key = "deck") {
-                ActiveDeckCard(activeDeck, actions.onSwitchDeckRequest, CardFinderTestTags.SWITCH_DECK, actions.onOpenDeck)
+                ActiveDeckCard(
+                    activeDeck,
+                    actions.onSwitchDeckRequest,
+                    CardFinderTestTags.SWITCH_DECK,
+                    actions.onOpenDeck,
+                    compact = true,
+                )
             }
         }
         item(key = "disclaimer") {
             Text(
                 stringResource(R.string.card_finder_disclaimer),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        item(key = "same_format") { SameFormatSwitch(result, actions.onSameFormatOnlyChange) }
         val emptyMessage = when {
-            result.otherDeckCount == 0 -> R.string.card_finder_no_other_decks
+            !result.hasOtherDecks -> R.string.card_finder_no_other_decks
+            result.otherDeckCount == 0 -> R.string.card_finder_no_decks_of_format
             !result.hasCards -> R.string.card_finder_active_deck_empty
             items.isEmpty() -> R.string.card_finder_no_matches
             else -> null
@@ -236,7 +252,7 @@ private fun Results(
                     title = "",
                     message = stringResource(emptyMessage),
                     icon = Icons.Filled.Search,
-                    action = if (result.otherDeckCount == 0) {
+                    action = if (!result.hasOtherDecks) {
                         { GoToDecksButton(actions.onOpenDecks) }
                     } else {
                         null
@@ -257,6 +273,27 @@ private fun Results(
                 CardFinderViewMode.BY_DECK -> deckBlocks(result.deckId, data, decksById, actions)
             }
         }
+    }
+}
+
+@Composable
+private fun SameFormatSwitch(result: CardFinderResult.ForDeck, onChange: (Boolean) -> Unit) {
+    // The whole line is the switch, so it is easy to hit and read as one element.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = result.sameFormatOnly, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 40.dp)
+            .testTag(CardFinderTestTags.SAME_FORMAT),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Text(
+            stringResource(R.string.card_finder_same_format, stringResource(result.format.labelRes())),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        ThemedSwitch(checked = result.sameFormatOnly, onCheckedChange = null)
     }
 }
 
@@ -326,11 +363,8 @@ private fun LazyListScope.deckBlocks(
                     card.locations.forEach { location ->
                         QuantityLine(
                             quantity = location.quantity,
-                            title = stringResource(
-                                R.string.card_finder_name_in_section,
-                                card.match.name,
-                                stringResource(location.board.labelRes()),
-                            ),
+                            title = card.match.name,
+                            section = stringResource(location.board.labelRes()),
                         ) {
                             CardImage(
                                 urls = imagesByCard[card.match.cardId].orEmpty(),
@@ -366,55 +400,77 @@ private fun FoundDeckCard(group: DeckMatches, summary: DeckSummary?, onClick: ()
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = Spacing.s)
+            .padding(top = Spacing.xs)
             .testTag(CardFinderTestTags.deckGroup(group.deckId)),
     ) {
         Row(
-            modifier = Modifier.padding(Spacing.m),
+            modifier = Modifier.padding(Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            DeckFaceImage(summary?.faceCards.orEmpty(), group.deckName, width = 56.dp)
+            DeckFaceImage(summary?.faceCards.orEmpty(), group.deckName, width = 40.dp)
             Column(Modifier.weight(1f)) {
-                Text(group.deckName, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    group.deckName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     stringResource(R.string.card_finder_cards_in_deck, group.cards.size),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
     }
 }
 
-/** "Copies, picture, name": the one line of both views. */
+/**
+ * "Copies, picture, name (section)": the one line of both views. A long name is cut off with an
+ * ellipsis; the section after it is always shown.
+ */
 @Composable
 private fun QuantityLine(
     quantity: Int,
     title: String,
+    section: String,
     titleColor: Color = Color.Unspecified,
     picture: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
-            .heightIn(min = 48.dp)
-            .padding(vertical = 2.dp),
+            .heightIn(min = 40.dp)
+            .padding(vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         Text(
             quantity.toString(),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             textAlign = TextAlign.Center,
             // One width for any quantity keeps the pictures and names in a column.
-            modifier = Modifier.widthIn(min = 24.dp),
+            modifier = Modifier.widthIn(min = 20.dp),
         )
         picture()
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = titleColor,
-            modifier = Modifier.weight(1f),
-        )
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .alignByBaseline(),
+            )
+            Text(
+                stringResource(R.string.card_finder_section_suffix, section),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
     }
 }
 
@@ -431,13 +487,20 @@ private fun MatchCard(
             .fillMaxWidth()
             .testTag(CardFinderTestTags.card(match.name)),
     ) {
-        Row(Modifier.padding(Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            CardImage(urls = item.imageUrls, cardName = match.name, modifier = Modifier.width(64.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Row(Modifier.padding(Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            // Small, but a tap still shows the card large.
+            CardImage(
+                urls = item.imageUrls,
+                cardName = match.name,
+                modifier = Modifier.width(44.dp),
+                compact = true,
+                enlargeOnClick = true,
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Column {
                     Text(
                         match.name,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -478,14 +541,11 @@ private fun Occurrence(cardName: String, deck: DeckOccurrence, summary: DeckSumm
             deck.locations.forEach { location ->
                 QuantityLine(
                     quantity = location.quantity,
-                    title = stringResource(
-                        R.string.card_finder_name_in_section,
-                        deck.deckName,
-                        stringResource(location.board.labelRes()),
-                    ),
+                    title = deck.deckName,
+                    section = stringResource(location.board.labelRes()),
                     titleColor = MaterialTheme.colorScheme.primary,
                 ) {
-                    DeckFaceImage(summary?.faceCards.orEmpty(), deck.deckName, width = 28.dp)
+                    DeckFaceImage(summary?.faceCards.orEmpty(), deck.deckName, width = 24.dp)
                 }
             }
         }
@@ -511,7 +571,10 @@ private fun CardFinderPreview() {
         activeLocations = listOf(CardLocation(DeckBoard.MAIN, 2, emptyList())),
         otherDecks = listOf(DeckOccurrence(2, "Deck B", listOf(CardLocation(DeckBoard.MAIN, 1, emptyList())))),
     )
-    val result = CardFinderResult.ForDeck(1, "Deck A", otherDeckCount = 2, hasCards = true, matches = listOf(match))
+    val result = CardFinderResult.ForDeck(
+        1, "Deck A", otherDeckCount = 2, sameFormatOnly = false, format = DeckFormat.PAUPER,
+        hasOtherDecks = true, hasCards = true, matches = listOf(match),
+    )
     ComboBreakerTheme {
         CardFinderScreenContent(
             CardFinderUiState(

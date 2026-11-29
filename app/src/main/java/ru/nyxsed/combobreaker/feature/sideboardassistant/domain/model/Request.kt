@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 
 /*
  * What the assistant is asked for. Independent of any AI provider: the API and the manual mode
@@ -90,6 +91,27 @@ data class OpponentCard(
     val isSideboard: Boolean,
 )
 
+/** The plan of one play order as the matchup has it now; cards are written as "2 x Name". */
+@Serializable
+data class CurrentPlanCase(
+    val playOrder: PlayOrder,
+    val cardsIn: List<String> = emptyList(),
+    val cardsOut: List<String> = emptyList(),
+    val advice: String = "",
+)
+
+/** A comment of the player about a played match; [date] is `yyyy-MM-dd`. */
+@Serializable
+data class MatchComment(val date: String, val text: String)
+
+/** What a new plan of a saved matchup starts from. */
+@Serializable
+data class MatchupRevision(
+    val matchupId: Long,
+    val currentPlan: List<CurrentPlanCase> = emptyList(),
+    val comments: List<MatchComment> = emptyList(),
+)
+
 /** The user's parameters of a request; what is stored while an external model is being asked. */
 @Serializable
 data class RequestParameters(
@@ -105,6 +127,8 @@ data class RequestParameters(
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,
     /** Language the model is asked to write its texts in, e.g. `Russian`. */
     val answerLanguage: String = "English",
+    /** Set when a new plan of a saved matchup is asked for. */
+    val revision: MatchupRevision? = null,
 )
 
 /** A complete request: the deck snapshot and the parameters. */

@@ -12,6 +12,7 @@ import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.MatchupComment
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
@@ -126,6 +127,11 @@ data class MatchupEditorUiState(
     val isFinished: Boolean = false,
     /** A copy was created; the editor should switch to it. */
     val copiedMatchupId: Long? = null,
+    /** Comments about played matches, the oldest first; stored apart from the draft. */
+    val comments: List<MatchupComment> = emptyList(),
+    val areCommentsShown: Boolean = false,
+    val commentEdit: CommentEdit? = null,
+    val commentPendingDeletion: MatchupComment? = null,
 )
 
 /**

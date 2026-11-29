@@ -35,6 +35,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.presentation.navigateToDeckCoach
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.navigateToMatchupRegeneration
 import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToMatchupEditor
 import ru.nyxsed.combobreaker.feature.playmode.navigation.playModeGraph
 import ru.nyxsed.combobreaker.feature.settings.settingsGraph
@@ -94,7 +95,7 @@ fun ComboBreakerApp(
                     nestedDestinations = {
                         sideboardAssistantScreen(navController)
                         deckCoachScreen(navController)
-                        matchupEditorScreen(navController)
+                        matchupEditorScreen(navController, onRegenerate = navController::navigateToMatchupRegeneration)
                         deckComboDetailsScreen(navController)
                     },
                     returnAction = tabs::returnAction,

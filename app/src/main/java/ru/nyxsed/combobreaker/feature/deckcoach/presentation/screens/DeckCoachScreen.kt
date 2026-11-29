@@ -220,7 +220,12 @@ private fun CoachForm(
             .testTag(DeckCoachTestTags.FORM),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        Text(snapshot.deckName, style = MaterialTheme.typography.titleLarge)
+        Text(
+            snapshot.deckName,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
         Text(
             stringResource(
                 R.string.ai_deck_summary,

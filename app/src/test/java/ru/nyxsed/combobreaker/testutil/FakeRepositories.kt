@@ -11,7 +11,10 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
+import ru.nyxsed.combobreaker.core.domain.repository.CardFinderSettingsRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
+import ru.nyxsed.combobreaker.core.model.MatchupComment
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.AppThemeRepository
@@ -52,7 +55,13 @@ class FakeDeckRepository : DeckRepository {
     override fun observeDecklists(boards: Set<DeckBoard>): Flow<List<Decklist>> = failingOr(
         combine(decks, cards) { allDecks, allCards ->
             allDecks.values.sortedBy { it.id }.map { deck ->
-                Decklist(deck.id, deck.name, deck.isActive, allCards[deck.id].orEmpty().filter { it.board in boards })
+                Decklist(
+                    deck.id,
+                    deck.name,
+                    deck.isActive,
+                    allCards[deck.id].orEmpty().filter { it.board in boards },
+                    deck.format,
+                )
             }
         },
     )
@@ -132,6 +141,45 @@ class FakeMatchupRepository : MatchupRepository {
     private fun <T> write(block: () -> T): AppResult<T> {
         writeFailure?.let { return AppResult.Failure(it) }
         return AppResult.Success(block())
+    }
+}
+
+class FakeMatchupCommentRepository : MatchupCommentRepository {
+    val comments = MutableStateFlow<List<MatchupComment>>(emptyList())
+    var writeFailure: AppError? = null
+    private var nextId = 1L
+
+    override fun observeComments(matchupId: Long): Flow<List<MatchupComment>> =
+        comments.map { list -> list.filter { it.matchupId == matchupId } }
+
+    override suspend fun addComment(matchupId: Long, text: String): AppResult<Unit> = write {
+        val id = nextId++
+        comments.update { it + MatchupComment(id, matchupId, text.trim(), TestData.CLOCK.instant()) }
+    }
+
+    override suspend fun updateComment(commentId: Long, text: String): AppResult<Unit> = write {
+        comments.update { list -> list.map { if (it.id == commentId) it.copy(text = text.trim()) else it } }
+    }
+
+    override suspend fun deleteComment(commentId: Long): AppResult<Unit> = write {
+        comments.update { list -> list.filterNot { it.id == commentId } }
+    }
+
+    private fun write(block: () -> Unit): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        block()
+        return AppResult.Success(Unit)
+    }
+}
+
+class FakeCardFinderSettingsRepository : CardFinderSettingsRepository {
+    override val sameFormatOnly = MutableStateFlow(false)
+    var writeFailure: AppError? = null
+
+    override suspend fun setSameFormatOnly(enabled: Boolean): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        sameFormatOnly.value = enabled
+        return AppResult.Success(Unit)
     }
 }
 

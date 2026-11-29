@@ -41,7 +41,10 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMMo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResponse
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResult
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
+import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LLMProviders
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
@@ -117,11 +120,13 @@ class ApiAssistantViewModelTest {
             AiResponseParser(),
             validator,
             FindSameNameMatchupsUseCase(matchups),
+            FindDeckMatchupUseCase(matchups),
             SaveAiMatchupUseCase(observeSnapshot, validator, SaveMatchupUseCase(decks, matchups), ai),
             PendingAiDraftStore(),
             GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList())),
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
+            LoadMatchupRevisionUseCase(matchups, FakeMatchupCommentRepository(), ai, TestData.CLOCK),
         )
         viewModel.uiState.launchIn(scope)
         return viewModel

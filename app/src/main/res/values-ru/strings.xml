@@ -146,7 +146,7 @@
     <string name="matchups_unbalanced">Добавляется и убирается разное число карт</string>
     <string name="matchups_copy_name">%1$s (копия)</string>
     <string name="matchup_delete_title">Удалить матчап?</string>
-    <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда и заметками. Это действие нельзя отменить.</string>
+    <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда, заметками и комментариями о матчах. Это действие нельзя отменить.</string>
 
     <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">Новый матчап</string>
@@ -193,6 +193,25 @@
     <string name="play_plan_in_header">Добавить · %1$d</string>
     <string name="play_plan_out_header">Убрать · %1$d</string>
     <string name="play_plan_advice_header">Совет</string>
+    <string name="play_plan_comment_header">Комментарий к матчу</string>
+    <string name="play_plan_comment_label">Что вы заметили?</string>
+    <string name="play_plan_comment_hint">Пригодились ли советы, какие карты вы меняли на самом деле и т. д. Комментарии хранятся в этом матчапе на странице колоды.</string>
+    <string name="play_plan_comment_add">Добавить</string>
+    <string name="play_plan_comment_added">Комментарий добавлен</string>
+    <string name="matchup_comments_title">Комментарии о матчах · %1$d</string>
+    <string name="matchup_comments_empty">Комментариев пока нет. Они добавляются в режиме игры под планом этого матчапа.</string>
+    <string name="matchup_comments_show">Показать комментарии</string>
+    <string name="matchup_comments_hide">Скрыть комментарии</string>
+    <string name="matchup_comment_edit_title">Изменить комментарий</string>
+    <string name="matchup_comment_delete_title">Удалить комментарий?</string>
+    <string name="matchup_comment_delete_message">Комментарий будет удалён. Это действие нельзя отменить.</string>
+    <string name="matchup_regenerate">Перегенерировать план с ИИ</string>
+    <string name="matchup_regenerate_info">Новые планы сайдборда и советы. В запрос войдут текущий план и ваши комментарии о матчах (%1$d).</string>
+    <string name="matchup_regenerate_needs_save">Сохраните изменения, чтобы перегенерировать план.</string>
+    <string name="ai_revision_notice">Перегенерация существующего матчапа. В запрос войдут его текущий план и совет и ваши комментарии о матчах (%1$d). Пока вы не сохраните результат, ничего не изменится.</string>
+    <string name="ai_revision_send_data">Провайдеру отправятся: список колоды с текстами карт, то, что вы ввели в форме, текущий план и совет этого матчапа и ваши комментарии о матчах. Ваш API-ключ отправляется только этому провайдеру.</string>
+    <string name="ai_revision_save_title">Сохранить новый план</string>
+    <string name="ai_revision_save_message">При обновлении «%1$s» его план и совет будут заменены. Комментарии о матчах останутся.</string>
     <string name="play_plan_nothing_in">Ничего не добавляем.</string>
     <string name="play_plan_nothing_out">Ничего не убираем.</string>
     <string name="play_plan_no_advice">Совет не записан.</string>
@@ -214,6 +233,8 @@
     <string name="card_finder_view_by_card">По картам</string>
     <string name="card_finder_view_by_deck">По колодам</string>
     <string name="card_finder_cards_in_deck">Найдено карт: %1$d</string>
+    <string name="card_finder_same_format">Только колоды того же формата (%1$s)</string>
+    <string name="card_finder_no_decks_of_format">Других колод этого формата нет. Выключите фильтр, чтобы искать во всех колодах.</string>
     <string name="card_finder_in_active_deck">В активной колоде: %1$s</string>
 
     <!-- feature/combos -->

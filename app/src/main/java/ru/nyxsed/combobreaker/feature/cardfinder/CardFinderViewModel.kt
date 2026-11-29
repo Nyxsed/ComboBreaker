@@ -17,6 +17,7 @@ import ru.nyxsed.combobreaker.core.domain.cardfinder.DeckMatches
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.onFailure
 import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
+import ru.nyxsed.combobreaker.core.domain.repository.CardFinderSettingsRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.CardFinderResult
 import ru.nyxsed.combobreaker.core.domain.usecase.FindCardsInOtherDecksUseCase
@@ -66,6 +67,7 @@ class CardFinderViewModel @Inject constructor(
     private val deckRepository: DeckRepository,
     private val findCardsInOtherDecks: FindCardsInOtherDecksUseCase,
     private val cardImages: CardImageSource,
+    private val settings: CardFinderSettingsRepository,
 ) : ViewModel() {
 
     private val retryTrigger = RetryTrigger()
@@ -101,6 +103,12 @@ class CardFinderViewModel @Inject constructor(
 
     fun onViewModeSelected(mode: CardFinderViewMode) {
         savedStateHandle[VIEW_MODE_KEY] = mode.name
+    }
+
+    fun onSameFormatOnlyChange(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setSameFormatOnly(enabled).onFailure { error -> actionError.update { error } }
+        }
     }
 
     fun onSwitchDeckRequest() = isSwitchingDeck.update { true }

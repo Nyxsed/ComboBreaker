@@ -16,6 +16,8 @@ import ru.nyxsed.combobreaker.core.domain.usecase.FindCardsInOtherDecksUseCase
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.ui.UiState
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.testutil.FakeCardFinderSettingsRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
@@ -30,12 +32,40 @@ class CardFinderViewModelTest {
         override fun imageUrls(cardName: String, printing: CardPrinting) = listOf("image:$cardName")
     }
 
+    private val settings = FakeCardFinderSettingsRepository()
+
     private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()) = CardFinderViewModel(
         savedState,
         decks,
-        FindCardsInOtherDecksUseCase(decks, mainDispatcherRule.dispatcher),
+        FindCardsInOtherDecksUseCase(decks, settings, mainDispatcherRule.dispatcher),
         images,
+        settings,
     )
+
+    @Test
+    fun `with the format filter only decks of the active deck's format are searched`() = runTest {
+        seed(activeId = 1)
+        decks.decks.value = decks.decks.value +
+            (2L to TestData.deck(2, "Deck B", format = DeckFormat.MODERN)) +
+            (1L to TestData.deck(1, "Deck A", format = DeckFormat.PAUPER, isActive = true)) +
+            (3L to TestData.deck(3, "Deck C", format = DeckFormat.PAUPER))
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            val all = awaitDeck(1)
+            assertEquals(listOf("Card X -> Deck B x1"), all.rows())
+            assertEquals(2, all.forDeck()!!.otherDeckCount)
+
+            viewModel.onSameFormatOnlyChange(true)
+            val filtered = awaitState { it.forDeck()?.sameFormatOnly == true }
+            assertTrue(filtered.rows().isEmpty())
+            assertEquals(1, filtered.forDeck()!!.otherDeckCount)
+            assertTrue(filtered.forDeck()!!.hasOtherDecks)
+
+            viewModel.onSameFormatOnlyChange(false)
+            assertEquals(listOf("Card X -> Deck B x1"), awaitState { it.forDeck()?.sameFormatOnly == false }.rows())
+        }
+    }
 
     /** Deck A has X and B, deck B has X; deck C has neither. */
     private fun seed(activeId: Long? = null) {

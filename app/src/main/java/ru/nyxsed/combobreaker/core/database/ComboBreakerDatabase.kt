@@ -11,6 +11,7 @@ import ru.nyxsed.combobreaker.core.database.dao.DeckCardDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckCoachDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupAiInfoDao
+import ru.nyxsed.combobreaker.core.database.dao.MatchupCommentDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupDao
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboMatchEntity
@@ -19,6 +20,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 
@@ -41,8 +43,9 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         ComboMatchEntity::class,
         MatchupAiInfoEntity::class,
         DeckCoachReportEntity::class,
+        MatchupCommentEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -66,6 +69,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 9, to = 10),
         // v11: a sideboard plan and advice for each play order; existing plans serve both.
         AutoMigration(from = 10, to = 11, spec = PlayOrderMigration::class),
+        // v12: comments of the player about played matches (new table only).
+        AutoMigration(from = 11, to = 12),
     ],
 )
 @TypeConverters(InstantConverter::class)
@@ -74,6 +79,7 @@ abstract class ComboBreakerDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
     abstract fun deckCardDao(): DeckCardDao
     abstract fun matchupDao(): MatchupDao
+    abstract fun matchupCommentDao(): MatchupCommentDao
     abstract fun comboDao(): ComboDao
     abstract fun matchupAiInfoDao(): MatchupAiInfoDao
     abstract fun deckCoachDao(): DeckCoachDao

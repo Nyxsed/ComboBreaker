@@ -12,12 +12,24 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.Si
 @Serializable
 data object AssistantAiSettingsRoute
 
-/** The AI Sideboard Assistant of one deck; belongs to the "Decks" tab. */
+/**
+ * The AI Sideboard Assistant of one deck; belongs to the "Decks" tab. With [matchupId] it makes a
+ * new plan for that saved matchup.
+ */
 @Serializable
-data class SideboardAssistantRoute(val deckId: Long)
+data class SideboardAssistantRoute(val deckId: Long, val matchupId: Long? = null)
 
 fun NavController.navigateToSideboardAssistant(deckId: Long) =
     navigate(SideboardAssistantRoute(deckId)) { launchSingleTop = true }
+
+/**
+ * The editor is closed: after the assistant saves a new plan, the one underneath would still hold
+ * the old plan and could write it back.
+ */
+fun NavController.navigateToMatchupRegeneration(deckId: Long, matchupId: Long) =
+    navigate(SideboardAssistantRoute(deckId, matchupId)) {
+        popUpTo<MatchupEditorRoute> { inclusive = true }
+    }
 
 fun NavGraphBuilder.sideboardAssistantScreen(navController: NavController) {
     composable<SideboardAssistantRoute> {

@@ -163,7 +163,15 @@ fun SideboardAssistantScreen(
     }
     DuplicateDialog(state, viewModel)
     state.sendRequest?.let { request ->
-        SendDialog(request, state.apiTarget, viewModel::onSendConfirm, viewModel::onSendDismiss)
+        // The comments and the current plan are named only when the requests carry them.
+        val isRevision = state.session.plans.any { it.id in request.ids && it.parameters.revision != null }
+        SendDialog(
+            request,
+            state.apiTarget,
+            viewModel::onSendConfirm,
+            viewModel::onSendDismiss,
+            dataText = stringResource(if (isRevision) R.string.ai_revision_send_data else R.string.ai_send_data),
+        )
     }
 }
 
@@ -356,10 +364,21 @@ private fun DuplicateDialog(state: AssistantUiState, viewModel: SideboardAssista
     val duplicate = state.duplicateName ?: return
     AlertDialog(
         onDismissRequest = viewModel::onDuplicateCancel,
-        title = { Text(stringResource(R.string.ai_duplicate_title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (duplicate.isRevision) R.string.ai_revision_save_title else R.string.ai_duplicate_title,
+                ),
+            )
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.ai_duplicate_message, duplicate.existing.first().matchup.opponentName))
+                Text(
+                    stringResource(
+                        if (duplicate.isRevision) R.string.ai_revision_save_message else R.string.ai_duplicate_message,
+                        duplicate.existing.first().matchup.opponentName,
+                    ),
+                )
                 duplicate.existing.forEach { plan ->
                     TertiaryButton(
                         onClick = { viewModel.onDuplicateUpdate(plan.matchup.id) },

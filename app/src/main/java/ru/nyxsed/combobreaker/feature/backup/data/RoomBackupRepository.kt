@@ -12,6 +12,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
@@ -88,6 +89,7 @@ class RoomBackupRepository @Inject constructor(
         val matchups = dao.matchups().groupBy { it.deckId }
         val changes = dao.sideboardChanges().groupBy { it.matchupId }
         val ai = dao.matchupAiInfo().associateBy { it.matchupId }
+        val comments = dao.matchupComments().groupBy { it.matchupId }
         val analyses = dao.coachReports().groupBy { it.deckId }
         val decks = dao.decks().map { deck ->
             BackupDeck(
@@ -121,6 +123,7 @@ class RoomBackupRepository @Inject constructor(
                         changes = changes[matchup.id].orEmpty()
                             .map { BackupChange(it.cardId, it.action, it.quantity, it.playOrder) },
                         ai = ai[matchup.id]?.let { BackupAiInfo(it.deckFingerprint, it.generatedAt, it.payload) },
+                        comments = comments[matchup.id].orEmpty().map { BackupComment(it.text, it.createdAt) },
                     )
                 },
                 analyses = analyses[deck.id].orEmpty()
@@ -243,6 +246,11 @@ class RoomBackupRepository @Inject constructor(
                     quantity = it.quantity,
                     playOrder = it.playOrder,
                 )
+            },
+        )
+        dao.insertMatchupComments(
+            matchup.comments.map {
+                MatchupCommentEntity(matchupId = matchupId, text = it.text, createdAt = it.createdAt)
             },
         )
         matchup.ai?.let {

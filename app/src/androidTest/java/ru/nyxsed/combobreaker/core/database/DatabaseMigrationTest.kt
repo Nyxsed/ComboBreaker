@@ -382,6 +382,35 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate11To12_addsMatchCommentsAndKeepsMatchups() {
+        helper.createDatabase(testDbName, 11).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'PAUPER', 0, 'TEXT', 10, 20)",
+            )
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, notes, created_at, updated_at) " +
+                    "VALUES (3, 1, 'Mono Blue', 'PAUPER', 'Be patient', 10, 20)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 12, true, *DatabaseMigrations.ALL)
+        db.execSQL("PRAGMA foreign_keys = ON")
+
+        db.query("SELECT notes FROM matchups WHERE id = 3").use {
+            it.moveToFirst()
+            assertEquals("Be patient", it.getString(0))
+        }
+        db.execSQL("INSERT INTO matchup_comments (matchup_id, text, created_at) VALUES (3, 'Close game', 30)")
+        db.execSQL("DELETE FROM matchups WHERE id = 3")
+        db.query("SELECT COUNT(*) FROM matchup_comments").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

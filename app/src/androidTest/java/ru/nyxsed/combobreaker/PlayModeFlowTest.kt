@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
@@ -57,6 +59,9 @@ class PlayModeFlowTest {
 
     @Inject
     lateinit var matchups: MatchupRepository
+
+    @Inject
+    lateinit var comments: MatchupCommentRepository
 
     private var elvesId = 0L
     private var burnId = 0L
@@ -141,8 +146,17 @@ class PlayModeFlowTest {
         assertCardRow(SideboardAction.OUT, "Llanowar Elves", 2)
         composeRule.onNodeWithTag(PlayPlanTestTags.LIST).performScrollToNode(hasText("Hold up removal"))
         composeRule.onNodeWithText("Hold up removal").assertIsDisplayed()
-        // Nothing on the plan can be edited.
-        assert(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
+        // The plan cannot be edited; the only thing to type is a comment about the match.
+        composeRule.onNodeWithTag(PlayPlanTestTags.LIST)
+            .performScrollToNode(hasTestTag(PlayPlanTestTags.ADD_COMMENT))
+        assert(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1)
+        composeRule.onNodeWithTag(PlayPlanTestTags.COMMENT).performTextInput("The advice helped")
+        composeRule.onNodeWithTag(PlayPlanTestTags.LIST)
+            .performScrollToNode(hasTestTag(PlayPlanTestTags.ADD_COMMENT))
+        composeRule.onNodeWithTag(PlayPlanTestTags.ADD_COMMENT).performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking { comments.observeComments(matchupId).first() }.map { it.text } == listOf("The advice helped")
+        }
 
         // Quick return to the opponent list.
         composeRule.onNodeWithTag(PlayPlanTestTags.BACK_TO_MATCHUPS).performClick()

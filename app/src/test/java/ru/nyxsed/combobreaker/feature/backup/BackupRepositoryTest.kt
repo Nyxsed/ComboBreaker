@@ -38,6 +38,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures
 import ru.nyxsed.combobreaker.feature.deckcoach.data.repository.OfflineDeckCoachRepository
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardMention
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.KeyCard
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupCommentRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.repository.OfflineAiMatchupRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ChangeExplanation
@@ -153,7 +154,15 @@ class BackupRepositoryTest {
                 generation = base.generation.copy(deckFingerprint = version),
             ),
         ).value()
+        val matchupId = device.matchups.observeDeckMatchups(deckId).first().single().matchup.id
+        OfflineMatchupCommentRepository(device.db, TestData.CLOCK).addComment(matchupId, "Close game").value()
         return deckId
+    }
+
+    private suspend fun commentTexts(device: Device, deckId: Long): List<String> {
+        val matchupId = device.matchups.observeDeckMatchups(deckId).first().single().matchup.id
+        return OfflineMatchupCommentRepository(device.db, TestData.CLOCK).observeComments(matchupId).first()
+            .map { it.text }
     }
 
     private suspend fun export(device: Device): String = device.backup.create().success().text
@@ -174,6 +183,7 @@ class BackupRepositoryTest {
         val deckId = target.decks.observeDeckSummaries().first().first { it.deck.name == "Burn" }.deck.id
         val deck = target.decks.observeDeck(deckId).first()!!
         assertEquals("My notes", deck.notes)
+        assertEquals(listOf("Close game"), commentTexts(target, deckId))
         assertEquals("abc", deck.source.externalId)
         assertTrue("no other deck was active", deck.isActive)
         assertEquals("Sorcery", target.decks.observeDeckCards(deckId).first()

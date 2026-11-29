@@ -6,4 +6,5 @@ data class Decklist(
     val name: String,
     val isActive: Boolean,
     val cards: List<DeckCard>,
+    val format: DeckFormat,
 )

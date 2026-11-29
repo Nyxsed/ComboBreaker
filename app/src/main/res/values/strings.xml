@@ -180,7 +180,7 @@
     <string name="matchups_unbalanced">IN and OUT differ</string>
     <string name="matchups_copy_name">%1$s (copy)</string>
     <string name="matchup_delete_title">Delete matchup?</string>
-    <string name="matchup_delete_message">The matchup against “%1$s” will be deleted together with its sideboard plan and notes. This can\'t be undone.</string>
+    <string name="matchup_delete_message">The matchup against “%1$s” will be deleted together with its sideboard plan, notes and match comments. This can\'t be undone.</string>
 
     <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">New matchup</string>
@@ -235,6 +235,25 @@
     <string name="play_plan_needs_review">The deck changed after this plan was made. Check the marked cards.</string>
     <string name="play_plan_only_available">The deck now has only %1$d</string>
     <string name="play_plan_other_opponent">Another opponent</string>
+    <string name="play_plan_comment_header">MATCH COMMENT</string>
+    <string name="play_plan_comment_label">What did you notice?</string>
+    <string name="play_plan_comment_hint">Did the advice help, which cards did you really swap, and so on. Comments are kept on this matchup in the deck.</string>
+    <string name="play_plan_comment_add">Add</string>
+    <string name="play_plan_comment_added">Comment added</string>
+    <string name="matchup_comments_title">Match comments · %1$d</string>
+    <string name="matchup_comments_empty">No comments yet. Add them in play mode, below the plan of this matchup.</string>
+    <string name="matchup_comments_show">Show comments</string>
+    <string name="matchup_comments_hide">Hide comments</string>
+    <string name="matchup_comment_edit_title">Edit comment</string>
+    <string name="matchup_comment_delete_title">Delete comment?</string>
+    <string name="matchup_comment_delete_message">The comment will be deleted. This can\'t be undone.</string>
+    <string name="matchup_regenerate">Regenerate plan with AI</string>
+    <string name="matchup_regenerate_info">New sideboard plans and advice. The request includes the current plan and your match comments (%1$d).</string>
+    <string name="matchup_regenerate_needs_save">Save your changes to regenerate the plan.</string>
+    <string name="ai_revision_notice">Regeneration of an existing matchup. The request includes its current plan and advice and your match comments (%1$d). Nothing changes until you save the result.</string>
+    <string name="ai_revision_send_data">Sent to the provider: the deck list with card texts, what you entered in the form, the current plan and advice of this matchup and your match comments. Your API key is sent only to this provider.</string>
+    <string name="ai_revision_save_title">Save the new plan</string>
+    <string name="ai_revision_save_message">Updating “%1$s” replaces its plan and advice. Your match comments stay.</string>
     <string name="card_image_placeholder">No image</string>
     <string name="card_image_description">Image of %1$s</string>
 
@@ -249,9 +268,11 @@
     <string name="card_finder_view_by_card">By card</string>
     <string name="card_finder_view_by_deck">By deck</string>
     <string name="card_finder_cards_in_deck">Cards found: %1$d</string>
+    <string name="card_finder_same_format">Only decks of the same format (%1$s)</string>
+    <string name="card_finder_no_decks_of_format">There are no other decks of this format. Turn the format filter off to search all decks.</string>
+    <string name="card_finder_section_suffix" translatable="false">(%1$s)</string>
     <string name="card_finder_in_active_deck">In the active deck: %1$s</string>
     <string name="card_finder_location" translatable="false">%1$d (%2$s)</string>
-    <string name="card_finder_name_in_section" translatable="false">%1$s (%2$s)</string>
 
     <!-- feature/combos -->
     <string name="combos_title">Combos</string>

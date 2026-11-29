@@ -103,6 +103,7 @@ fun List<DecklistRow>.toDecklists(): List<Decklist> =
             deckId = deckId,
             name = rows.first().deckName,
             isActive = rows.first().isActive,
+            format = rows.first().deckFormat,
             cards = rows.mapNotNull { row ->
                 // A deck without cards in the requested sections has one row without a card.
                 val card = row.card ?: return@mapNotNull null

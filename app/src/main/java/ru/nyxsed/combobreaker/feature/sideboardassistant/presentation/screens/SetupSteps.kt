@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
@@ -102,6 +103,7 @@ internal fun FormStep(
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         DeckSummary(snapshot)
+        form.revision?.let { Notice(stringResource(R.string.ai_revision_notice, it.comments.size)) }
         if (isDirect) {
             FormTextField(
                 value = form.opponentName,
@@ -159,7 +161,12 @@ private fun DeckSummary(snapshot: DeckSnapshot) {
     val main = snapshot.cardsOf(SnapshotSection.MAINBOARD).sumOf { it.quantity }
     val side = snapshot.cardsOf(SnapshotSection.SIDEBOARD).sumOf { it.quantity }
     val commanders = snapshot.cardsOf(SnapshotSection.COMMANDER).joinToString(", ") { it.name }
-    Text(snapshot.deckName, style = MaterialTheme.typography.titleLarge)
+    Text(
+        snapshot.deckName,
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
     Text(
         stringResource(R.string.ai_deck_summary, stringResource(snapshot.format.labelRes()), main, side),
         style = MaterialTheme.typography.bodyMedium,

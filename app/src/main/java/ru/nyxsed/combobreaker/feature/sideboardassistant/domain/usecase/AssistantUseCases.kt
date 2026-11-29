@@ -132,6 +132,14 @@ class FindSameNameMatchupsUseCase @Inject constructor(
             .filter { it.matchup.opponentName.trim().equals(name.trim(), ignoreCase = true) }
 }
 
+/** The matchup of this deck with this id, or `null` if there is none any more. */
+class FindDeckMatchupUseCase @Inject constructor(
+    private val matchupRepository: MatchupRepository,
+) {
+    suspend operator fun invoke(deckId: Long, matchupId: Long): MatchupPlan? =
+        matchupRepository.observeDeckMatchups(deckId).first().firstOrNull { it.matchup.id == matchupId }
+}
+
 /** Why a draft was not saved. */
 sealed interface SaveDraftResult {
     data class Saved(val matchupId: Long) : SaveDraftResult

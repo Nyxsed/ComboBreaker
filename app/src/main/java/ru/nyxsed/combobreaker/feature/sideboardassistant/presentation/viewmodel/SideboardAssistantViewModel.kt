@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,8 +49,10 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiAnswe
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DraftToMatchup
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
@@ -149,8 +152,11 @@ enum class AssistantQuestion {
     STOP_REQUEST,
 }
 
-/** A matchup with the same name exists: the user decides, nothing is overwritten silently. */
-data class DuplicateName(val existing: List<MatchupPlan>)
+/**
+ * A matchup with the same name exists, or the plan is a new one for a saved matchup: the user
+ * decides, nothing is overwritten silently. For a [isRevision] that matchup comes first.
+ */
+data class DuplicateName(val existing: List<MatchupPlan>, val isRevision: Boolean = false)
 
 /** Opens the ordinary matchup editor, either with a saved matchup or with an unsaved draft. */
 data class EditorRequest(val matchupId: Long?, val draftToken: String?)
@@ -192,14 +198,19 @@ class SideboardAssistantViewModel @Inject constructor(
     private val parser: AiResponseParser,
     private val validator: SideboardRecommendationValidator,
     private val findSameName: FindSameNameMatchupsUseCase,
+    private val findMatchup: FindDeckMatchupUseCase,
     private val saveAiMatchup: SaveAiMatchupUseCase,
     private val pendingDrafts: PendingAiDraftStore,
     private val generate: GenerateAiAnswerUseCase,
     observeApiTarget: ObserveApiTargetUseCase,
     private val clock: Clock,
+    private val loadRevision: LoadMatchupRevisionUseCase,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
+
+    /** The saved matchup a new plan is asked for; `null` for the assistant of the deck. */
+    private val revisedMatchupId: Long? = savedStateHandle[MATCHUP_ID_ARGUMENT]
 
     private val json = Json { ignoreUnknownKeys = true }
     private val session = MutableStateFlow(restoreSession())
@@ -212,7 +223,18 @@ class SideboardAssistantViewModel @Inject constructor(
     // Unreadable settings leave only the manual mode, which needs none of them.
     private val apiTarget = observeApiTarget().catch { emit(ApiTarget()) }
 
-    private val deck = retryTrigger.restartable { observeDeckSnapshot(deckId).asUiState() }
+    private val deck = retryTrigger.restartable {
+        // The form must not appear before it knows the matchup: its fields keep their first text.
+        observeDeckSnapshot(deckId).onStart { prepareRevision() }.asUiState()
+    }
+
+    /** Fills the form for [revisedMatchupId] once; a restored session already has it. */
+    private suspend fun prepareRevision() {
+        val matchupId = revisedMatchupId ?: return
+        if (session.value.form.revision != null) return
+        val form = loadRevision(deckId, matchupId).copy(answerLanguage = answerLanguage())
+        update { it.copy(step = AssistantStep.FORM, form = form) }
+    }
 
     // Without the AI information only the "saved" marks are missing.
     private val aiInfo = retryTrigger.restartable {
@@ -599,11 +621,13 @@ class SideboardAssistantViewModel @Inject constructor(
         screen.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             try {
-                val existing = findSameName(deckId, name)
+                val sameName = findSameName(deckId, name)
+                val revised = plan.item.parameters.revision?.let { findMatchup(deckId, it.matchupId) }
+                val existing = (listOfNotNull(revised) + sameName).distinctBy { it.matchup.id }
                 if (existing.isEmpty()) {
                     save(plan, replaceMatchupId = null)
                 } else {
-                    screen.update { it.copy(duplicateName = DuplicateName(existing)) }
+                    screen.update { it.copy(duplicateName = DuplicateName(existing, isRevision = revised != null)) }
                 }
             } catch (e: AppException) {
                 screen.update { it.copy(error = e.error) }
@@ -651,7 +675,9 @@ class SideboardAssistantViewModel @Inject constructor(
             deckId, snapshot.format, draft, validation, generation, plan.item.parameters,
         )
         val token = pendingDrafts.put(matchup)
-        screen.update { it.copy(editorRequest = EditorRequest(null, token)) }
+        // A new plan of a saved matchup is edited in that matchup.
+        val matchupId = plan.item.parameters.revision?.matchupId
+        screen.update { it.copy(editorRequest = EditorRequest(matchupId, token)) }
     }
 
     fun onEditorOpened() = screen.update { it.copy(editorRequest = null) }
@@ -663,7 +689,8 @@ class SideboardAssistantViewModel @Inject constructor(
         val current = session.value
         val previous = when (current.step) {
             AssistantStep.MODE -> null
-            AssistantStep.FORM -> AssistantStep.MODE
+            // A new plan of a matchup is asked from its form: there is no mode to go back to.
+            AssistantStep.FORM -> AssistantStep.MODE.takeIf { revisedMatchupId == null }
             AssistantStep.DISCOVERY_EXCHANGE -> AssistantStep.FORM
             AssistantStep.CANDIDATES -> AssistantStep.FORM
             AssistantStep.BATCH -> AssistantStep.CANDIDATES
@@ -739,6 +766,8 @@ class SideboardAssistantViewModel @Inject constructor(
             SourcePolicy.api(response.citations, dateOf(response.generatedAtMillis))
         }
         val draft = parsed.copy(
+            // A new plan keeps the name of its matchup, however the answer spells the opponent.
+            matchupName = if (item.parameters.revision != null) item.parameters.opponentName else parsed.matchupName,
             sources = sources,
             sourceOrigin = origin,
             generation = GenerationInfo(
@@ -810,8 +839,9 @@ class SideboardAssistantViewModel @Inject constructor(
     private fun answerLanguage(): String = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH).ifEmpty { "English" }
 
     private companion object {
-        /** Argument name of `SideboardAssistantRoute`. */
+        /** Argument names of `SideboardAssistantRoute`. */
         const val DECK_ID_ARGUMENT = "deckId"
+        const val MATCHUP_ID_ARGUMENT = "matchupId"
         const val SESSION_KEY = "assistant_session"
 
         /** A few at a time, to stay within the rate limits of the services. */

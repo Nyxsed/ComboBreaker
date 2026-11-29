@@ -99,8 +99,8 @@ class CardFinderFlowTest {
         waitForTag(tag)
         composeRule.onNodeWithTag(CardFinderTestTags.LIST)
             .performScrollToNode(hasTestTag(CardFinderTestTags.card(card)))
-        val deckInSection = string(R.string.card_finder_name_in_section, deckName, string(board.labelRes()))
-        listOf(quantity.toString(), deckInSection).forEach { text ->
+        val section = string(R.string.card_finder_section_suffix, string(board.labelRes()))
+        listOf(quantity.toString(), deckName, section).forEach { text ->
             composeRule.onNode(hasTestTag(tag) and hasAnyDescendant(hasText(text)), useUnmergedTree = true)
                 .assertIsDisplayed()
         }

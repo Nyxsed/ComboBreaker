@@ -40,7 +40,7 @@ interface DeckCardDao {
     /** All decks with their cards of [boards], in one query, i.e. one consistent snapshot. */
     @Query(
         """
-        SELECT d.id AS deck_id, d.name AS deck_name, d.is_active AS deck_is_active,
+        SELECT d.id AS deck_id, d.name AS deck_name, d.is_active AS deck_is_active, d.format AS deck_format,
             c.*, dc.quantity AS quantity, dc.board AS board,
             dc.source_card_id, dc.printing_id, dc.set_code, dc.set_name, dc.collector_number,
             dc.rarity, dc.finish, dc.flavor_text

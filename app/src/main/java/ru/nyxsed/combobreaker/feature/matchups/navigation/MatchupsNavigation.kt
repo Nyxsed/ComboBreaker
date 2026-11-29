@@ -22,11 +22,16 @@ fun NavController.replaceMatchupEditor(deckId: Long, matchupId: Long) =
         popUpTo<MatchupEditorRoute> { inclusive = true }
     }
 
-fun NavGraphBuilder.matchupEditorScreen(navController: NavController) {
+/** @param onRegenerate opens the AI assistant for a saved matchup, in place of the editor. */
+fun NavGraphBuilder.matchupEditorScreen(
+    navController: NavController,
+    onRegenerate: (deckId: Long, matchupId: Long) -> Unit,
+) {
     composable<MatchupEditorRoute> {
         MatchupEditorScreen(
             onClose = { navController.popBackStack() },
             onOpenCopy = navController::replaceMatchupEditor,
+            onRegenerate = onRegenerate,
         )
     }
 }

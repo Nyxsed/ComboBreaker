@@ -8,6 +8,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 
@@ -32,6 +33,9 @@ interface BackupDao {
 
     @Query("SELECT * FROM matchup_ai_info")
     suspend fun matchupAiInfo(): List<MatchupAiInfoEntity>
+
+    @Query("SELECT * FROM matchup_comments ORDER BY matchup_id, created_at, id")
+    suspend fun matchupComments(): List<MatchupCommentEntity>
 
     @Query("SELECT * FROM deck_coach_reports ORDER BY deck_id, id")
     suspend fun coachReports(): List<DeckCoachReportEntity>
@@ -80,4 +84,7 @@ interface BackupDao {
 
     @Insert
     suspend fun insertMatchupAiInfo(info: MatchupAiInfoEntity)
+
+    @Insert
+    suspend fun insertMatchupComments(comments: List<MatchupCommentEntity>)
 }

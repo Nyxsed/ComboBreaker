@@ -69,7 +69,7 @@ internal fun DeckHero(
                         deck.name,
                         style = MaterialTheme.typography.headlineSmall,
                         color = tokens.colors.textPrimary,
-                        maxLines = 4,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )

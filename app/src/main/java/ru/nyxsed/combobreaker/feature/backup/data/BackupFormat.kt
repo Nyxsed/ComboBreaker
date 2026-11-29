@@ -112,7 +112,12 @@ data class BackupMatchup(
     val updatedAt: Long,
     val changes: List<BackupChange> = emptyList(),
     val ai: BackupAiInfo? = null,
+    /** Comments about played matches; absent in files written before them. */
+    val comments: List<BackupComment> = emptyList(),
 )
+
+@Serializable
+data class BackupComment(val text: String, val createdAt: Long)
 
 @Serializable
 data class BackupChange(
@@ -204,6 +209,7 @@ object BackupFormat {
                 deck.cards.map { it.cardId to it.board }.toSet().size == deck.cards.size &&
                 deck.matchups.all { matchup ->
                     matchup.opponentName.isNotBlank() &&
+                        matchup.comments.all { it.text.isNotBlank() } &&
                         matchup.changes.all { it.cardId in ids && it.quantity > 0 } &&
                         matchup.changes.map { Triple(it.playOrder, it.cardId, it.action) }.toSet().size ==
                             matchup.changes.size

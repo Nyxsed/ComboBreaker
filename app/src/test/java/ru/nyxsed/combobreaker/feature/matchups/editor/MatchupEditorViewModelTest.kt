@@ -30,6 +30,7 @@ import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
 import ru.nyxsed.combobreaker.testutil.FakeAiMatchupRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
@@ -44,6 +45,7 @@ class MatchupEditorViewModelTest {
 
     private val decks = FakeDeckRepository()
     private val matchups = FakeMatchupRepository()
+    private val comments = FakeMatchupCommentRepository()
 
     @Before
     fun setUp() {
@@ -62,6 +64,7 @@ class MatchupEditorViewModelTest {
     ): MatchupEditorViewModel {
         val viewModel = MatchupEditorViewModel(
             handle, decks, matchups, SaveMatchupUseCase(decks, matchups), FakeAiMatchupRepository(), PendingAiDraftStore(),
+            comments,
         )
         // Keeps the WhileSubscribed state flow active, like the screen does.
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
@@ -76,6 +79,33 @@ class MatchupEditorViewModelTest {
         action: SideboardAction,
         order: PlayOrder = PlayOrder.ON_THE_PLAY,
     ) = content.rows(order, action).single { it.name == name }
+
+    @Test
+    fun `comments of the matchup are edited and deleted without changing its draft`() = runTest {
+        matchups.plans.value = listOf(TestData.plan(7, deckId = 1))
+        comments.addComment(7, "Pyroblast was dead")
+        comments.addComment(7, "Cut a Bolt instead")
+        comments.addComment(8, "Another matchup")
+        val viewModel = createViewModel(matchupId = 7)
+        assertEquals(
+            listOf("Pyroblast was dead", "Cut a Bolt instead"),
+            viewModel.uiState.value.comments.map { it.text },
+        )
+
+        viewModel.onCommentEdit(viewModel.uiState.value.comments.first())
+        viewModel.onCommentEditChange("   ")
+        viewModel.onCommentEditSave()
+        assertEquals("a blank text is not saved", 3, comments.comments.value.size)
+        viewModel.onCommentEditChange("Pyroblast was great")
+        viewModel.onCommentEditSave()
+        viewModel.onCommentDeleteRequest(viewModel.uiState.value.comments.last())
+        viewModel.onCommentDeleteConfirm()
+
+        assertEquals(listOf("Pyroblast was great"), viewModel.uiState.value.comments.map { it.text })
+        assertEquals(null, viewModel.uiState.value.commentEdit)
+        assertFalse(viewModel.content.isDirty)
+        assertTrue(matchups.updated.isEmpty())
+    }
 
     @Test
     fun `new matchup offers sideboard cards for IN and main deck cards for OUT`() = runTest {
