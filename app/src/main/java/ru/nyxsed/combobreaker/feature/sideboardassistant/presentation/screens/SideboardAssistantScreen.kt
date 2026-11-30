@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -31,11 +32,14 @@ import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidatePriority
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestCost
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.generationFailureText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.planErrorText
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.requestCostText
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantQuestion
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantStep
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantUiState
@@ -79,6 +83,8 @@ object AssistantTestTags {
     const val CANCEL_GENERATION = "ai_cancel_generation"
     const val GENERATION_ERROR = "ai_generation_error"
     const val SEND_CONFIRM = "ai_send_confirm"
+    const val COST_ESTIMATE = "ai_cost_estimate"
+    const val COST = "ai_cost"
     const val SEARCH_MISSING = "ai_search_missing"
     const val FRESHNESS = "ai_freshness"
     const val SELECT_SHOWN = "ai_select_shown"
@@ -258,17 +264,20 @@ private fun AssistantStepContent(
                 }
             }
         }
-        AssistantStep.CANDIDATES -> CandidatesStep(
-            session = session,
-            actions = CandidateActions(
-                onToggle = viewModel::onCandidateToggle,
-                onRename = viewModel::onCandidateRename,
-                onRemove = viewModel::onCandidateRemove,
-                onAdd = viewModel::onCandidateAdd,
-                onConfirm = viewModel::onCandidatesConfirm,
-            ),
-            modifier = modifier,
-        )
+        AssistantStep.CANDIDATES -> Column(modifier) {
+            ActualCost(session.discoverySummary?.cost, state.apiTarget)
+            CandidatesStep(
+                session = session,
+                actions = CandidateActions(
+                    onToggle = viewModel::onCandidateToggle,
+                    onRename = viewModel::onCandidateRename,
+                    onRemove = viewModel::onCandidateRemove,
+                    onAdd = viewModel::onCandidateAdd,
+                    onConfirm = viewModel::onCandidatesConfirm,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+        }
         AssistantStep.BATCH -> BatchStep(
             plans = state.plans,
             onOpen = viewModel::onPlanOpen,
@@ -296,6 +305,12 @@ private fun AssistantStepContent(
             },
             itemAction = { plan ->
                 plan.failure?.let { Notice(generationFailureText(it), isError = true) }
+                plan.item.response?.cost?.let {
+                    Text(
+                        requestCostText(it, state.apiTarget.costDisplay),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 if (isApi && plan.status == PlanStatus.FAILED) {
                     TertiaryButton(
                         onClick = { viewModel.onGeneratePlanRequest(plan.item.id) },
@@ -307,6 +322,7 @@ private fun AssistantStepContent(
         )
         AssistantStep.PREVIEW -> state.openPlan?.let { plan ->
             Column(modifier) {
+                ActualCost(plan.item.response?.cost, state.apiTarget)
                 PreviewStep(
                     snapshot = snapshot,
                     plan = plan,
@@ -322,6 +338,19 @@ private fun AssistantStepContent(
             }
         }
     }
+}
+
+/** What the API request of the shown result cost. */
+@Composable
+private fun ActualCost(cost: RequestCost?, target: ApiTarget) {
+    if (cost == null) return
+    Text(
+        requestCostText(cost, target.costDisplay),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier
+            .padding(horizontal = Spacing.m, vertical = Spacing.xs)
+            .testTag(AssistantTestTags.COST),
+    )
 }
 
 @Composable

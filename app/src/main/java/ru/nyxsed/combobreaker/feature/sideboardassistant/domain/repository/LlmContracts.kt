@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderSettings
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.TokenUsage
 
 /*
  * What the app needs from a language model service, whatever the service is.
@@ -59,6 +60,8 @@ data class LLMResponse(
     /** Pages the service reports its web search used. */
     val citations: List<ResearchSource> = emptyList(),
     val searchPerformed: Boolean = false,
+    /** `null` when the provider's token counts are not read. */
+    val usage: TokenUsage? = null,
 )
 
 /** Everything that can go wrong with a request. [detail] is a short message of the service. */

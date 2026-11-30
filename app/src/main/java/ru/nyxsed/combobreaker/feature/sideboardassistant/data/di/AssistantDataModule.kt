@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.DeepSeekProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.GeminiProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.OpenRouterProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.llmHttpClient
@@ -60,6 +61,8 @@ object LlmProviderModule {
     @Singleton
     fun provideLlmProviders(shared: OkHttpClient): LLMProviders {
         val client = llmHttpClient(shared)
-        return LLMProviders(listOf(GeminiProvider(client), OpenRouterProvider(client)))
+        return LLMProviders(
+            listOf(GeminiProvider(client), OpenRouterProvider(client), DeepSeekProvider(client)),
+        )
     }
 }

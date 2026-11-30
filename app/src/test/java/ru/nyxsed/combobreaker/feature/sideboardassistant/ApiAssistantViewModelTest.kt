@@ -26,6 +26,7 @@ import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.PromptBuilder
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.DeepSeekProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.GeminiProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.OpenRouterProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.llmHttpClient
@@ -36,6 +37,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.ApiKey
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMModel
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMProvider
@@ -124,7 +126,7 @@ class ApiAssistantViewModelTest {
             FindDeckMatchupUseCase(matchups),
             SaveAiMatchupUseCase(observeSnapshot, validator, SaveMatchupUseCase(decks, matchups), ai),
             PendingAiDraftStore(),
-            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList())),
+            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList()), TestData.CLOCK),
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, FakeMatchupCommentRepository(), ai, TestData.CLOCK),
@@ -239,6 +241,35 @@ class ApiAssistantViewModelTest {
         assertTrue(plan.isSearchMissing)
         assertFalse(plan.draft!!.generation!!.usedWebResearch)
         assertTrue(plan.draft!!.sources.isEmpty())
+    }
+
+    @Test
+    fun `a deepseek request is priced before it is sent and after the answer`() = runBlocking {
+        settings.update {
+            AIProviderSettings(
+                isApiAllowed = true,
+                provider = AIProviderType.DEEPSEEK,
+                models = mapOf(AIProviderType.DEEPSEEK to LLMModel("deepseek-flash")),
+            )
+        }
+        keys.save(AIProviderType.DEEPSEEK, ApiKey("test-key"))
+        val text = kotlinx.serialization.json.JsonPrimitive(AssistantFixtures.planJson()).toString()
+        respond(
+            200,
+            """{"model":"deepseek-flash","choices":[{"finish_reason":"stop","message":{"content":$text}}],
+                "usage":{"prompt_tokens":1000,"completion_tokens":500,"prompt_cache_hit_tokens":0}}""",
+        )
+        val viewModel = viewModel(DeepSeekProvider(llmHttpClient(OkHttpClient()), server.url("/")))
+
+        viewModel.askDirect()
+        val estimate = viewModel.await { it.sendRequest != null }.sendRequest!!.estimate!!
+        assertTrue(estimate.inputTokens > 0)
+        assertEquals(AIProviderSettings.DEFAULT_MAX_OUTPUT_TOKENS, estimate.maxOutputTokens)
+        viewModel.onSendConfirm()
+        val cost = viewModel.await { it.session.step == AssistantStep.PREVIEW }.openPlan!!.item.response!!.cost!!
+
+        // The test clock is outside the peak hours: 1000 * 0.15 and 500 * 0.6 per million.
+        assertEquals(0.00045, cost.usd, 1e-12)
     }
 
     @Test

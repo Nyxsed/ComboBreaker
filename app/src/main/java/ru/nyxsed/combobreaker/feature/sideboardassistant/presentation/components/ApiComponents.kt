@@ -20,7 +20,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.Outpu
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.Support
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.GenerationFailure
-import java.util.Locale
 
 object ApiTestTags {
     const val TARGET = "ai_api_target"
@@ -57,7 +56,7 @@ fun ApiTargetLines(target: ApiTarget) {
     )
     val model = target.model ?: return
     Text(stringResource(R.string.ai_api_model, model.id), style = MaterialTheme.typography.titleSmall)
-    modelPrice(model)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    modelPrice(provider, model, target.costDisplay)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     Text(
         stringResource(
             when (target.outputMode) {
@@ -86,18 +85,6 @@ fun modelCapabilities(model: LLMModel): String {
     )
     model.contextLength?.let { lines += stringResource(R.string.ai_capability_context, it) }
     return lines.joinToString(" · ")
-}
-
-/**
- * The list price, if the service publishes one. A zero price is not called free: the web search
- * is billed separately and offers change.
- */
-@Composable
-fun modelPrice(model: LLMModel): String? {
-    val input = model.inputPricePerMillion ?: return null
-    val output = model.outputPricePerMillion ?: return null
-    fun format(value: Double) = String.format(Locale.US, "%.2f", value)
-    return stringResource(R.string.ai_model_price, format(input), format(output))
 }
 
 @Composable

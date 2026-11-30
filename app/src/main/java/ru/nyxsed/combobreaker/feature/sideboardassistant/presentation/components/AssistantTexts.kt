@@ -53,6 +53,7 @@ fun SourceOrigin.labelRes(): Int = when (this) {
 fun AIProviderType.displayName(): String = when (this) {
     AIProviderType.GEMINI -> "Google Gemini"
     AIProviderType.OPENROUTER -> "OpenRouter"
+    AIProviderType.DEEPSEEK -> "DeepSeek"
     AIProviderType.CUSTOM -> "Custom"
 }
 

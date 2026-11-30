@@ -61,6 +61,8 @@ import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTabRow
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
+import ru.nyxsed.combobreaker.core.designsystem.component.rememberTabPagerState
+import ru.nyxsed.combobreaker.core.designsystem.component.tabPosition
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
@@ -254,17 +256,18 @@ fun DeckDetailsContent(
                     )
                 }
                 Column(Modifier.fillMaxSize()) {
-                    DeckTabs(
-                        state.tab,
-                        actions.onTabSelected,
-                        hasDivider = face == null,
-                        modifier = Modifier.onSizeChanged { tabsHeight = it.height },
-                    )
-                    TabPager(
+                    val pagerState = rememberTabPagerState(
                         selectedIndex = state.tab.ordinal,
                         pageCount = DeckDetailsTab.entries.size,
                         onSelected = { actions.onTabSelected(DeckDetailsTab.entries[it]) },
-                    ) { page ->
+                    )
+                    DeckTabs(
+                        position = { pagerState.tabPosition },
+                        onSelected = actions.onTabSelected,
+                        hasDivider = face == null,
+                        modifier = Modifier.onSizeChanged { tabsHeight = it.height },
+                    )
+                    TabPager(pagerState) { page ->
                         when (DeckDetailsTab.entries[page]) {
                             DeckDetailsTab.CARDS -> LazyColumn(
                                 Modifier
@@ -343,14 +346,14 @@ fun DeckDetailsContent(
 
 @Composable
 private fun DeckTabs(
-    selected: DeckDetailsTab,
+    position: () -> Float,
     onSelected: (DeckDetailsTab) -> Unit,
     hasDivider: Boolean,
     modifier: Modifier = Modifier,
 ) {
     ThemedTabRow(
         labels = DeckDetailsTab.entries.map { stringResource(it.labelRes()) },
-        selectedIndex = selected.ordinal,
+        position = position,
         onSelected = { onSelected(DeckDetailsTab.entries[it]) },
         modifier = modifier,
         hasDivider = hasDivider,

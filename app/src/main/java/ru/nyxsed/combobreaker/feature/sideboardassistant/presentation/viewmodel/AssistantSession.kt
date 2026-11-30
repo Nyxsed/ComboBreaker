@@ -5,6 +5,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteract
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupCandidate
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestCost
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
@@ -42,6 +43,8 @@ data class StoredResponse(
     /** Pages the API provider reports its search used. */
     val citations: List<ResearchSource> = emptyList(),
     val searchPerformed: Boolean = false,
+    /** What the API request cost; kept only for this visit. */
+    val cost: RequestCost? = null,
 )
 
 @Serializable
@@ -73,6 +76,7 @@ data class DiscoverySummary(
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,
     /** The API service reports that it searched the web. */
     val isSearchReported: Boolean = false,
+    val cost: RequestCost? = null,
 )
 
 @Serializable

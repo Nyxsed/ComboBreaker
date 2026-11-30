@@ -28,6 +28,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.FieldLabel
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.costEstimateText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.SendRequest
 
 /** Manual or API, and for the API where the requests would go. */
@@ -160,6 +161,11 @@ internal fun SendDialog(
                     Text(stringResource(R.string.ai_send_web), style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(dataText, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    costEstimateText(request.estimate, target.costDisplay, request.webSearch),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag(AssistantTestTags.COST_ESTIMATE),
+                )
                 Notice(stringResource(R.string.ai_cost_warning))
             }
         },

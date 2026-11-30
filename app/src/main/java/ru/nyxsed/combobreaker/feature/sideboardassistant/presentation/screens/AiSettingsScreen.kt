@@ -51,6 +51,8 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderSettings
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostCurrency
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostDisplay
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.OutputPreference
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMModel
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
@@ -166,7 +168,9 @@ private fun SettingsList(
         }
         val provider = settings.provider ?: return@LazyColumn
         item(key = "key_$provider") { KeySection(state, data, provider, viewModel) }
-        item(key = "current_model") { CurrentModel(settings.model, state, data.hasKey, viewModel) }
+        item(key = "current_model") {
+            CurrentModel(provider, settings.model, settings.costDisplay(), state, data.hasKey, viewModel)
+        }
         models(state, settings, filter, { filter = it }, viewModel)
         item(key = "manual_model_$provider") { ManualModel(viewModel::onModelIdEntered) }
         item(key = "options") { Options(settings, viewModel) }
@@ -270,7 +274,9 @@ private fun KeySection(
 
 @Composable
 private fun CurrentModel(
+    provider: AIProviderType,
     model: LLMModel?,
+    display: CostDisplay,
     state: AiSettingsUiState,
     hasKey: Boolean,
     viewModel: AiSettingsViewModel,
@@ -285,7 +291,7 @@ private fun CurrentModel(
         )
         if (model != null) {
             Text(modelCapabilities(model), style = MaterialTheme.typography.bodySmall)
-            modelPrice(model)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            modelPrice(provider, model, display)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             SecondaryButton(
@@ -332,7 +338,9 @@ private fun LazyListScope.models(
             supportingContent = {
                 Column {
                     Text(modelCapabilities(model))
-                    modelPrice(model)?.let { Text(it) }
+                    settings.provider?.let { provider ->
+                        modelPrice(provider, model, settings.costDisplay())?.let { Text(it) }
+                    }
                 }
             },
             leadingContent = { ThemedRadioButton(selected = selected, onClick = null) },
@@ -431,8 +439,38 @@ private fun Options(settings: AIProviderSettings, viewModel: AiSettingsViewModel
                 },
             )
         }
+        SectionHeader(stringResource(R.string.ai_settings_cost))
+        Column(Modifier.padding(horizontal = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Choice(
+                options = CostCurrency.entries,
+                selected = settings.costCurrency,
+                label = {
+                    stringResource(
+                        when (it) {
+                            CostCurrency.USD -> R.string.ai_currency_usd
+                            CostCurrency.RUB -> R.string.ai_currency_rub
+                        },
+                    )
+                },
+                onSelected = viewModel::onCostCurrencyChange,
+                testTag = { "ai_settings_currency_$it" },
+            )
+            if (settings.costCurrency == CostCurrency.RUB) {
+                NumberField(
+                    initial = settings.rubPerUsd?.toString().orEmpty(),
+                    label = stringResource(R.string.ai_settings_rate),
+                    hint = stringResource(R.string.ai_settings_rate_hint),
+                    keyboardType = KeyboardType.Decimal,
+                    onValue = { text ->
+                        viewModel.onRubPerUsdChange(text.replace(',', '.').toDoubleOrNull())
+                    },
+                )
+            }
+        }
     }
 }
+
+private fun AIProviderSettings.costDisplay() = CostDisplay(costCurrency, rubPerUsd)
 
 /** Keeps what was typed; the value is stored as soon as it can be read, within its limits. */
 @Composable

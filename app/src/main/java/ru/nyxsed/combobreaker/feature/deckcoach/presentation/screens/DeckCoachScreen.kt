@@ -63,6 +63,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.llmErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.requestCostText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.ApiExchangeStep
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AssistantTestTags
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.ExchangeStep
@@ -181,6 +182,7 @@ fun DeckCoachScreen(
                 // One request: the dialog counts the ids.
                 listOf(0),
                 state.session.parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
+                state.costEstimate,
             ),
             target = state.apiTarget,
             onConfirm = viewModel::onSendConfirm,
@@ -320,6 +322,13 @@ private fun Preview(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
                 Text(stringResource(R.string.coach_preview_hint), style = MaterialTheme.typography.bodyMedium)
+                state.session.response?.answer?.cost?.let {
+                    Text(
+                        requestCostText(it, state.apiTarget.costDisplay),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag(AssistantTestTags.COST),
+                    )
+                }
                 if (validation.errors.isNotEmpty()) {
                     NoticeBanner(
                         validation.errors.map { coachErrorText(it) }.joinToString("\n"),

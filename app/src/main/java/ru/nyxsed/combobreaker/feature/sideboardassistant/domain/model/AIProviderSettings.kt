@@ -30,6 +30,10 @@ data class AIProviderSettings(
     val maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     /** `null` keeps the model's default. */
     val temperature: Double? = null,
+    /** The currency costs are shown in. */
+    val costCurrency: CostCurrency = CostCurrency.USD,
+    /** The price of a dollar in roubles, typed by the user. */
+    val rubPerUsd: Double? = null,
 ) {
     val model: LLMModel? get() = provider?.let { models[it] }
 

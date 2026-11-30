@@ -38,6 +38,8 @@ import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.VerifyExternalCar
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostEstimate
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestCost
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
@@ -48,6 +50,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarge
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.RequestText
 import java.time.Clock
 import java.util.Locale
 import javax.inject.Inject
@@ -71,6 +74,8 @@ data class StoredAnswerInfo(
     val searchPerformed: Boolean = false,
     val usedUserNotes: Boolean = false,
     val usedLocalMeta: Boolean = false,
+    /** What the API request cost; kept only for this visit. */
+    val cost: RequestCost? = null,
 )
 
 /** The work of one visit, kept across restarts: in the manual mode the user leaves the app. */
@@ -112,6 +117,8 @@ data class CoachGenerationUiState(
     val importError: ParseError? = null,
     /** The user is asked to confirm sending a request. */
     val isConfirmingSend: Boolean = false,
+    /** What the request to be confirmed may cost; `null` when the price is unknown. */
+    val costEstimate: CostEstimate? = null,
     /** Cards from outside the deck are being looked up. */
     val isVerifying: Boolean = false,
     val question: CoachQuestion? = null,
@@ -250,7 +257,17 @@ class DeckCoachGenerationViewModel @Inject constructor(
 
     /** Asks the user to confirm; where the request goes and what it may cost is shown first. */
     fun onGenerateRequest() {
-        if (generationJob?.isActive != true) screen.update { it.copy(isConfirmingSend = true) }
+        if (generationJob?.isActive == true) return
+        val estimate = estimate()
+        screen.update { it.copy(isConfirmingSend = true, costEstimate = estimate) }
+    }
+
+    private fun estimate(): CostEstimate? {
+        val snapshot = snapshot() ?: return null
+        val state = uiState.value
+        val prompt = promptBuilder.analyzeDeck(snapshot, session.value.parameters, state.userNotes, state.localMeta)
+        val request = RequestText(prompt.instructions, prompt.content, prompt.schema)
+        return state.apiTarget.estimate(listOf(request), clock.instant())
     }
 
     fun onSendDismiss() = screen.update { it.copy(isConfirmingSend = false) }
@@ -288,6 +305,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
                             searchPerformed = answer.response.searchPerformed,
                             usedUserNotes = parameters.includeUserNotes && !notes.isNullOrBlank(),
                             usedLocalMeta = sendsLocalMeta(parameters, meta),
+                            cost = answer.cost,
                         ),
                     )
                     when (val checked = evaluate(response.toAnswer(), snapshot, parameters)) {

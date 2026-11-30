@@ -23,6 +23,7 @@ enum class AIInteractionMode { API, MANUAL }
 enum class AIProviderType {
     GEMINI,
     OPENROUTER,
+    DEEPSEEK,
 
     /** Reserved for future providers; not offered yet. */
     CUSTOM,

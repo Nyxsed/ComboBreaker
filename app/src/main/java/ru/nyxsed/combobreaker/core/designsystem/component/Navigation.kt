@@ -1,6 +1,5 @@
 package ru.nyxsed.combobreaker.core.designsystem.component
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -37,8 +35,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,16 +48,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import kotlin.math.roundToInt
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.effect.focusFrame
 import ru.nyxsed.combobreaker.core.designsystem.effect.themeGlow
@@ -152,12 +155,14 @@ private const val MIN_TAB_TEXT_SCALE = 0.75f
  * The tabs of a screen. A tab is as wide as its label needs, and all labels have one size: when
  * they do not fit, all are shrunk alike, and after that the row scrolls.
  *
+ * @param position which tab is shown, in tabs: between two whole numbers while the pages move.
+ *   The line under the tabs follows it, so it moves together with a swipe.
  * @param tabModifier of the tab at an index.
  */
 @Composable
 fun ThemedTabRow(
     labels: List<String>,
-    selectedIndex: Int,
+    position: () -> Float,
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     hasDivider: Boolean = true,
@@ -183,15 +188,17 @@ fun ThemedTabRow(
                 style.letterSpacing
             },
         )
+        // The line under a tab is as wide as its label.
+        val lineWidths = labelWidths.map { (it * layout.textScale).toInt() }
+        val lineStarts = layout.widths.runningFold(0, Int::plus)
+            .zip(layout.widths.zip(lineWidths)) { start, (tab, line) -> start + (tab - line) / 2 }
+        // The tab the pages are closest to: it changes half way through a swipe.
+        val currentPosition by rememberUpdatedState(position)
+        val selectedIndex by remember(labels.size) {
+            derivedStateOf { currentPosition().roundToInt().coerceIn(0, labels.lastIndex) }
+        }
         val selectedStart = layout.widths.take(selectedIndex).sum()
         val selectedWidth = layout.widths[selectedIndex]
-        // The line under the chosen tab is as wide as its label.
-        val lineWidth = (labelWidths[selectedIndex] * layout.textScale).toInt()
-        val lineStart by animateDpAsState(
-            with(density) { (selectedStart + (selectedWidth - lineWidth) / 2).toDp() },
-            label = "tabLineStart",
-        )
-        val animatedLineWidth by animateDpAsState(with(density) { lineWidth.toDp() }, label = "tabLineWidth")
         val scrollState = rememberScrollState()
         LaunchedEffect(selectedStart, selectedWidth, constraints.maxWidth) {
             // In a row that scrolls, the chosen tab is brought to the middle.
@@ -217,9 +224,22 @@ fun ThemedTabRow(
             TabRowDefaults.PrimaryIndicator(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .offset { IntOffset(lineStart.roundToPx(), 0) }
+                    // Read while the line is placed: a swipe moves it without recomposition.
+                    .layout { measurable, constraints ->
+                        val at = position().coerceIn(0f, labels.lastIndex.toFloat())
+                        val from = at.toInt()
+                        val to = minOf(from + 1, labels.lastIndex)
+                        val part = at - from
+                        val width = lerp(lineWidths[from], lineWidths[to], part)
+                        val placeable = measurable.measure(
+                            constraints.copy(minWidth = width, maxWidth = width),
+                        )
+                        layout(width, placeable.height) {
+                            placeable.placeRelative(lerp(lineStarts[from], lineStarts[to], part), 0)
+                        }
+                    }
                     .themeGlow(tokens.shapes.indicator, radius = 4.dp),
-                width = animatedLineWidth,
+                width = Dp.Unspecified,
                 height = 3.dp,
                 color = tokens.colors.accent,
             )

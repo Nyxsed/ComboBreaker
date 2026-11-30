@@ -35,6 +35,8 @@ import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.TabPager
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTabRow
+import ru.nyxsed.combobreaker.core.designsystem.component.rememberTabPagerState
+import ru.nyxsed.combobreaker.core.designsystem.component.tabPosition
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.Deck
@@ -96,6 +98,11 @@ fun PlayModeContent(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            val pagerState = rememberTabPagerState(
+                selectedIndex = selectedTab.ordinal,
+                pageCount = PlayModeTab.entries.size,
+                onSelected = { selectedTab = PlayModeTab.entries[it] },
+            )
             ThemedTabRow(
                 labels = PlayModeTab.entries.map { tab ->
                     stringResource(
@@ -105,15 +112,11 @@ fun PlayModeContent(
                         },
                     )
                 },
-                selectedIndex = selectedTab.ordinal,
+                position = { pagerState.tabPosition },
                 onSelected = { selectedTab = PlayModeTab.entries[it] },
                 tabModifier = { Modifier.testTag(PlayModeTestTags.tab(PlayModeTab.entries[it])) },
             )
-            TabPager(
-                selectedIndex = selectedTab.ordinal,
-                pageCount = PlayModeTab.entries.size,
-                onSelected = { selectedTab = PlayModeTab.entries[it] },
-            ) { page ->
+            TabPager(pagerState) { page ->
                 when (PlayModeTab.entries[page]) {
                     PlayModeTab.OPPONENTS -> UiStateContent(
                         state = state,

@@ -17,6 +17,7 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderSettings
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostCurrency
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.AiSettingsRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.ApiKey
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.ApiKeyStore
@@ -197,6 +198,13 @@ class AiSettingsViewModel @Inject constructor(
     /** @param temperature `null` keeps the model's default. */
     fun onTemperatureChange(temperature: Double?) = change {
         it.copy(temperature = temperature?.coerceIn(0.0, 2.0))
+    }
+
+    fun onCostCurrencyChange(currency: CostCurrency) = change { it.copy(costCurrency = currency) }
+
+    /** @param rate `null` or not a positive number leaves no rate. */
+    fun onRubPerUsdChange(rate: Double?) = change {
+        it.copy(rubPerUsd = rate?.takeIf { value -> value > 0 && value.isFinite() })
     }
 
     fun onMessageShown() = local.update { it.copy(message = null) }

@@ -36,6 +36,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.PlanErro
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.PlanValidation
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.SideboardRecommendationValidator
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostEstimate
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.GenerationInfo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
@@ -59,6 +60,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatc
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.RequestText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SaveAiMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SaveDraftResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SourcePolicy
@@ -128,6 +130,8 @@ data class SendRequest(
     /** The plans to ask about; [Generations.DISCOVERY] stands for the discovery. */
     val ids: List<Int>,
     val webSearch: Boolean,
+    /** What all of them may cost; `null` when the price is unknown. */
+    val estimate: CostEstimate? = null,
 )
 
 /** Why a pasted answer was not accepted. */
@@ -394,6 +398,7 @@ class SideboardAssistantViewModel @Inject constructor(
                     receivedAtMillis = response.generatedAtMillis,
                     knowledgeMode = parameters.knowledgeMode,
                     isSearchReported = !isManual && response.searchPerformed,
+                    cost = response.cost,
                 ),
                 // Nothing is chosen for the user.
                 candidates = candidates.mapIndexed { index, it -> CandidateChoice(current.nextId + index, it) },
@@ -433,7 +438,17 @@ class SideboardAssistantViewModel @Inject constructor(
         val waiting = ids.filterNot { it in generations.value.running }
         if (waiting.isEmpty()) return
         val webSearch = waiting.any { parametersOf(it)?.knowledgeMode == KnowledgeMode.WEB_RESEARCH }
-        screen.update { it.copy(sendRequest = SendRequest(waiting, webSearch)) }
+        screen.update { it.copy(sendRequest = SendRequest(waiting, webSearch, estimate(waiting))) }
+    }
+
+    private fun estimate(ids: List<Int>): CostEstimate? {
+        val snapshot = snapshot() ?: return null
+        val requests = ids.mapNotNull { id ->
+            val parameters = parametersOf(id) ?: return@mapNotNull null
+            val prompt = promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), uiState.value.localMeta)
+            RequestText(prompt.instructions, prompt.content, prompt.schema)
+        }
+        return uiState.value.apiTarget.estimate(requests, clock.instant())
     }
 
     private fun parametersOf(id: Int): RequestParameters? = if (id == Generations.DISCOVERY) {
@@ -488,6 +503,7 @@ class SideboardAssistantViewModel @Inject constructor(
             generatedAtMillis = uniqueNow(),
             citations = answer.response.citations,
             searchPerformed = answer.response.searchPerformed,
+            cost = answer.cost,
         )
         if (id == Generations.DISCOVERY) {
             return when (val problem = importDiscovery(stored, snapshot)) {

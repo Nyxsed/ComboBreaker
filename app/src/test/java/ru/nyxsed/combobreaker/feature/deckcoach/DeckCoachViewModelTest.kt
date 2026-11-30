@@ -121,7 +121,7 @@ class DeckCoachViewModelTest {
             evaluate,
             VerifyExternalCardsUseCase(catalog),
             SaveDeckAnalysisUseCase(observeSnapshot, evaluate, reports),
-            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList())),
+            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList()), TestData.CLOCK),
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
             metagames,

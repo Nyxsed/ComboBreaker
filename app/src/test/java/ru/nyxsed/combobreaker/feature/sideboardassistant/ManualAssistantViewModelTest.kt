@@ -83,7 +83,12 @@ class ManualAssistantViewModelTest {
             SaveAiMatchupUseCase(observeSnapshot, validator, SaveMatchupUseCase(decks, matchups), ai),
             pending,
             // The manual mode needs no provider, key or setting.
-            GenerateAiAnswerUseCase(FakeAiSettingsRepository(), FakeApiKeyStore(), LLMProviders(emptyList())),
+            GenerateAiAnswerUseCase(
+                FakeAiSettingsRepository(),
+                FakeApiKeyStore(),
+                LLMProviders(emptyList()),
+                TestData.CLOCK,
+            ),
             ObserveApiTargetUseCase(FakeAiSettingsRepository(), FakeApiKeyStore()),
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, comments, ai, TestData.CLOCK),
