@@ -98,7 +98,6 @@ class ThemeFlowTest {
                     ),
                 ) as AppResult.Success
                 ).data
-            decks.setActiveDeck(deckId)
         }
     }
 

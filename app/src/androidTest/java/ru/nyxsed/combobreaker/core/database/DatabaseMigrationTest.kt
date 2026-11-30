@@ -436,6 +436,44 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate13To14_dropsTheActiveFlagAndKeepsDecksWithEverythingOfTheirs() {
+        helper.createDatabase(testDbName, 13).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, notes, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Elves', 'PAUPER', 'my notes', 1, 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, colors, color_identity) VALUES (1, 'Llanowar Elves', '', 'G')")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAIN', 4)")
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, notes, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'PAUPER', 'advice', 5, 6)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 14, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT * FROM decks").use {
+            it.moveToFirst()
+            assertEquals(-1, it.getColumnIndex("is_active"))
+            assertEquals("Elves", it.getString(it.getColumnIndexOrThrow("name")))
+            assertEquals("my notes", it.getString(it.getColumnIndexOrThrow("notes")))
+            assertEquals(20L, it.getLong(it.getColumnIndexOrThrow("updated_at")))
+        }
+        fun rows(table: String): Int = db.query("SELECT COUNT(*) FROM $table").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+        assertEquals(1, rows("deck_cards"))
+        assertEquals(1, rows("matchups"))
+        // The rebuilt table still owns its rows.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("DELETE FROM decks WHERE id = 1")
+        assertEquals(0, rows("deck_cards"))
+        assertEquals(0, rows("matchups"))
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

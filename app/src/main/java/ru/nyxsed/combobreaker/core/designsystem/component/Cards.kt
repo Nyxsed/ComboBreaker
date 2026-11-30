@@ -75,7 +75,7 @@ fun ContentCard(
 }
 
 /**
- * The panel that matters most on a screen, such as the active deck: a gradient of the theme and
+ * The panel that matters most on a screen, such as the chosen theme: a gradient of the theme and
  * the border of a chosen element.
  *
  * @param glows the panel is lit in themes with glow.

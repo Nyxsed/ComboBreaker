@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
@@ -32,7 +31,7 @@ class PlayModeViewModelTest {
     )
 
     private fun seedDecks() {
-        decks.decks.value = mapOf(1L to TestData.deck(1, isActive = true), 2L to TestData.deck(2, isActive = false))
+        decks.decks.value = mapOf(1L to TestData.deck(1), 2L to TestData.deck(2))
         matchups.plans.value = listOf(
             TestData.plan(10, deckId = 1, opponent = "Tron"),
             TestData.plan(20, deckId = 2, opponent = "Elves"),
@@ -42,7 +41,7 @@ class PlayModeViewModelTest {
     private fun UiState<PlayHome>.home() = (this as UiState.Success).data
 
     @Test
-    fun `shows the deck of the screen and only its matchups, active or not`() = runTest {
+    fun `shows the deck of the screen and only its matchups`() = runTest {
         seedDecks()
 
         createViewModel(deckId = 2).uiState.test {
@@ -50,7 +49,6 @@ class PlayModeViewModelTest {
             assertEquals(2L, home.deck.id)
             assertEquals(listOf(20L), home.matchups.map { it.id })
         }
-        assertTrue(decks.activated.isEmpty())
     }
 
     @Test

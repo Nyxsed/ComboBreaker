@@ -32,7 +32,6 @@ fun DeckEntity.toModel(): Deck = Deck(
     description = description,
     notes = notes,
     source = source.toModel(),
-    isActive = isActive,
     faceCardIds = listOfNotNull(faceCardId, secondFaceCardId),
     createdAt = createdAt,
     updatedAt = updatedAt,
@@ -102,7 +101,6 @@ fun List<DecklistRow>.toDecklists(): List<Decklist> =
         Decklist(
             deckId = deckId,
             name = rows.first().deckName,
-            isActive = rows.first().isActive,
             format = rows.first().deckFormat,
             cards = rows.mapNotNull { row ->
                 // A deck without cards in the requested sections has one row without a card.

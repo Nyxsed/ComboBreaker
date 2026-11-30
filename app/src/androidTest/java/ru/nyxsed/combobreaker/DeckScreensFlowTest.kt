@@ -42,7 +42,7 @@ import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 
 /**
- * The deck page, the card page, the block of the active deck, combo cards and adding a deck from
+ * The deck page, the card page, combo cards and adding a deck from
  * the clipboard. Links and combos are answered by test sources (TestImportModule,
  * TestComboProviderModule).
  */
@@ -102,7 +102,6 @@ class DeckScreensFlowTest {
                     ),
                 ) as AppResult.Success
                 ).data
-            decks.setActiveDeck(deckId)
             val ids = decks.observeDeckCards(deckId).first().associate { it.card.name to it.card.id }
             elfId = ids.getValue("Test Oracle")
             sideId = ids.getValue("Side Instant")

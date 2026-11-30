@@ -14,12 +14,10 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -51,7 +49,6 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSearchField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
-import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
@@ -69,7 +66,6 @@ object DeckLibraryTestTags {
     const val SETTINGS = "deck_library_settings"
     fun deckItem(deckId: Long) = "deck_item_$deckId"
     fun deckMenu(deckId: Long) = "deck_menu_$deckId"
-    fun deckActivate(deckId: Long) = "deck_activate_$deckId"
 }
 
 @Composable
@@ -99,7 +95,6 @@ fun DeckLibraryScreen(
             onOpenSettings = onOpenSettings,
             onQueryChange = viewModel::onQueryChange,
             onFormatFilterChange = viewModel::onFormatFilterChange,
-            onSetActive = viewModel::onSetActive,
             onDeleteRequest = viewModel::onDeleteRequest,
             onDeleteConfirm = viewModel::onDeleteConfirm,
             onDeleteDismiss = viewModel::onDeleteDismiss,
@@ -117,7 +112,6 @@ data class DeckLibraryActions(
     val onOpenSettings: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onFormatFilterChange: (DeckFormat?) -> Unit = {},
-    val onSetActive: (Long) -> Unit = {},
     val onDeleteRequest: (DeckSummary) -> Unit = {},
     val onDeleteConfirm: () -> Unit = {},
     val onDeleteDismiss: () -> Unit = {},
@@ -259,19 +253,6 @@ private fun DeckSummaryCard(summary: DeckSummary, actions: DeckLibraryActions) {
         modifier = Modifier.testTag(DeckLibraryTestTags.deckItem(deckId)),
     ) {
         DeckMenu(summary, actions)
-        // The quick way to start playing with another deck.
-        if (!summary.deck.isActive) {
-            ThemedIconButton(
-                onClick = { actions.onSetActive(deckId) },
-                modifier = Modifier.testTag(DeckLibraryTestTags.deckActivate(deckId)),
-            ) {
-                Icon(
-                    Icons.Filled.Star,
-                    contentDescription = stringResource(R.string.deck_action_make_active),
-                    tint = MaterialTheme.tokens.colors.textDisabled,
-                )
-            }
-        }
     }
 }
 
@@ -288,12 +269,6 @@ private fun DeckMenu(summary: DeckSummary, actions: DeckLibraryActions) {
                 text = { Text(stringResource(R.string.deck_action_open)) },
                 onClick = { expanded = false; actions.onDeckClick(deckId) },
             )
-            if (!summary.deck.isActive) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.deck_action_make_active)) },
-                    onClick = { expanded = false; actions.onSetActive(deckId) },
-                )
-            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.deck_action_reimport)) },
                 onClick = { expanded = false; actions.onReimport(deckId) },
@@ -312,7 +287,7 @@ private fun DeckLibraryPreview() {
     val now = Instant.now()
     val decks = listOf(
         DeckSummary(
-            Deck(1, "Atraxa Superfriends", DeckFormat.COMMANDER, isActive = true, createdAt = now, updatedAt = now),
+            Deck(1, "Atraxa Superfriends", DeckFormat.COMMANDER, createdAt = now, updatedAt = now),
             deckCardCount = 100,
             sideboardCardCount = 0,
             commanderNames = listOf("Atraxa, Praetors' Voice"),

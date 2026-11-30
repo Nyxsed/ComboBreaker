@@ -94,7 +94,6 @@ class DeckLibraryViewModel @Inject constructor(
 
     fun onFormatFilterChange(format: DeckFormat?) = formatFilter.update { format }
 
-    fun onSetActive(deckId: Long) = launchAction { deckRepository.setActiveDeck(deckId) }
 
     fun onDeleteRequest(deck: DeckSummary) = pendingDeletion.update { deck }
 

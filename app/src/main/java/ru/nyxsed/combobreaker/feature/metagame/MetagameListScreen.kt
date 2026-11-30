@@ -2,23 +2,16 @@ package ru.nyxsed.combobreaker.feature.metagame
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -29,14 +22,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
-import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
 
 object MetagameListTestTags {
-    const val OTHER_FORMAT = "metagame_other_format"
     fun format(format: DeckFormat) = "metagame_format_$format"
 }
 
@@ -64,8 +55,15 @@ fun MetagameListScreen(
                     FormatRow(row) { onOpenFormat(row.format) }
                     HorizontalDivider()
                 }
-                if (list.otherFormats.isNotEmpty()) {
-                    item(key = "other") { OtherFormats(list.otherFormats, onOpenFormat) }
+                if (list.rows.isEmpty()) {
+                    item(key = "no_decks") {
+                        Text(
+                            stringResource(R.string.metagame_no_decks),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = Spacing.m),
+                        )
+                    }
                 }
             }
         }
@@ -99,29 +97,4 @@ private fun FormatRow(row: MetagameRow, onClick: () -> Unit) {
             }
         },
     )
-}
-
-/** Formats without decks and without a metagame, hidden behind a button to keep the list short. */
-@Composable
-private fun OtherFormats(formats: List<DeckFormat>, onOpenFormat: (DeckFormat) -> Unit) {
-    var isOpen by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.padding(Spacing.m)) {
-        SecondaryButton(
-            onClick = { isOpen = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(MetagameListTestTags.OTHER_FORMAT),
-        ) { Text(stringResource(R.string.metagame_other_format)) }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            formats.forEach { format ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(format.labelRes())) },
-                    onClick = {
-                        isOpen = false
-                        onOpenFormat(format)
-                    },
-                )
-            }
-        }
-    }
 }

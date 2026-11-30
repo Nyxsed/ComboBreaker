@@ -48,7 +48,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupCommentEntity::class,
         FormatMetagameEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -76,6 +76,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 11, to = 12),
         // v13: local metagames of formats (new table only).
         AutoMigration(from = 12, to = 13),
+        // v14: there is no active deck any more; its flag is dropped.
+        AutoMigration(from = 13, to = 14, spec = RemoveActiveDeckMigration::class),
     ],
 )
 @TypeConverters(InstantConverter::class)

@@ -56,8 +56,6 @@ data class DecklistRow(
     val deckId: Long,
     @ColumnInfo(name = "deck_name")
     val deckName: String,
-    @ColumnInfo(name = "deck_is_active")
-    val isActive: Boolean,
     @ColumnInfo(name = "deck_format")
     val deckFormat: DeckFormat,
     @Embedded

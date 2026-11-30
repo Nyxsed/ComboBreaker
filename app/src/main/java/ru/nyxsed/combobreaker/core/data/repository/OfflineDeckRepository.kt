@@ -48,11 +48,6 @@ class OfflineDeckRepository @Inject constructor(
         }
             .mapLocalErrors()
 
-    override fun observeActiveDeck(): Flow<Deck?> =
-        deckDao.observeActiveDeck()
-            .map { it?.toModel() }
-            .mapLocalErrors()
-
     override fun observeDeck(deckId: Long): Flow<Deck?> =
         deckDao.observeDeck(deckId)
             .map { it?.toModel() }
@@ -98,7 +93,7 @@ class OfflineDeckRepository @Inject constructor(
                     description = content.description,
                     source = content.source.toEmbedded(),
                     updatedAt = clock.instant(),
-                    // notes, isActive and createdAt are kept as they are.
+                    // notes and createdAt are kept as they are.
                 ),
             )
             if (content.replacedBoards.isNotEmpty()) {
@@ -111,13 +106,6 @@ class OfflineDeckRepository @Inject constructor(
 
     override suspend fun deleteDeck(deckId: Long): AppResult<Unit> = localCall {
         if (deckDao.delete(deckId) == 0) throw AppException(AppError.NotFound)
-    }
-
-    override suspend fun setActiveDeck(deckId: Long): AppResult<Unit> = localCall {
-        db.withTransaction {
-            deckDao.getDeck(deckId) ?: throw AppException(AppError.NotFound)
-            deckDao.setActive(deckId)
-        }
     }
 
     override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = localCall {

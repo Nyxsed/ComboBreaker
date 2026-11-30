@@ -11,8 +11,6 @@ data class Deck(
     /** User's own notes; never touched by re-import. */
     val notes: String? = null,
     val source: DeckSource = DeckSource.Manual,
-    /** The deck the user currently plays with. At most one deck is active. */
-    val isActive: Boolean = false,
     /**
      * Card ids of the deck's face: empty (no suitable card), one, or two for a pair of
      * commanders. See [ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector].

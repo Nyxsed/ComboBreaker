@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,21 +19,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
-import ru.nyxsed.combobreaker.core.designsystem.component.HighlightCard
-import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
-import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.model.DeckSummary
-
-/** The mark of the active deck: a star and a word, so it never depends on color. */
-@Composable
-fun ActiveBadge(modifier: Modifier = Modifier) {
-    StatusBadge(stringResource(R.string.deck_active), modifier, icon = Icons.Filled.Star)
-}
 
 /**
  * A deck in the library: its face at the left, then name, format, colors and counts. Compact, so
- * that a large library is quick to look through. The active deck is highlighted and marked.
+ * that a large library is quick to look through.
  *
  * @param actions quick actions at the end of the card.
  */
@@ -48,7 +37,6 @@ fun DeckTile(
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
     val deck = summary.deck
-    val tokens = MaterialTheme.tokens
     val content: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.Top) {
             DeckFaceImage(
@@ -76,7 +64,6 @@ fun DeckTile(
                 ) {
                     FormatBadge(deck.format)
                     ColorIdentityIndicator(summary.colorIdentity)
-                    if (deck.isActive) ActiveBadge()
                 }
                 Text(
                     stringResource(
@@ -90,9 +77,5 @@ fun DeckTile(
             Column(horizontalAlignment = Alignment.CenterHorizontally, content = actions)
         }
     }
-    if (deck.isActive) {
-        HighlightCard(modifier = modifier.fillMaxWidth(), onClick = onClick, content = content)
-    } else {
-        ContentCard(modifier = modifier.fillMaxWidth(), onClick = onClick, content = content)
-    }
+    ContentCard(modifier = modifier.fillMaxWidth(), onClick = onClick, content = content)
 }

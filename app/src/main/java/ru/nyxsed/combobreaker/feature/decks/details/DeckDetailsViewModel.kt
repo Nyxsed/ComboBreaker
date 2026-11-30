@@ -165,7 +165,6 @@ class DeckDetailsViewModel @Inject constructor(
 
     fun onRetry() = retryTrigger.retry()
 
-    fun onSetActive() = launchAction { deckRepository.setActiveDeck(deckId) }
 
     fun onEditNotes() {
         val current = (uiState.value.content as? UiState.Success)?.data?.deck?.notes.orEmpty()

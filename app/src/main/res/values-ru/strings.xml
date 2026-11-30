@@ -83,9 +83,7 @@
     <string name="deck_library_all_formats">Все форматы</string>
     <string name="deck_library_no_matches">Нет колод, подходящих под поиск и фильтр.</string>
     <string name="deck_library_source_and_date">%1$s · обновлено %2$s</string>
-    <string name="deck_active">Активная</string>
     <string name="deck_action_open">Открыть</string>
-    <string name="deck_action_make_active">Сделать активной</string>
     <string name="deck_action_reimport">Обновить из источника</string>
     <string name="deck_delete_title">Удалить колоду?</string>
     <string name="deck_delete_message">Колода «%1$s» будет удалена вместе с матчапами и заметками. Это действие нельзя отменить.</string>
@@ -103,7 +101,7 @@
     <string name="import_name_supporting">Можно оставить пустым, если название есть в тексте (строка «Name …» из Arena)</string>
     <string name="import_submit_new">Импортировать</string>
     <string name="import_submit_update">Обновить</string>
-    <string name="import_update_info">Заметки, матчапы и отметка активной колоды сохранятся. Будут заменены только разделы, которые передаёт источник.</string>
+    <string name="import_update_info">Заметки и матчапы сохранятся. Будут заменены только разделы, которые передаёт источник.</string>
     <string name="import_done_title">Колода сохранена</string>
     <string name="import_done_open">Открыть колоду</string>
     <string name="import_warning_unrecognized">Пропущены нераспознанные строки (%1$d): %2$s</string>
@@ -736,7 +734,7 @@
     <string name="metagame_hint">Что играют там, где играете вы. Один текст на формат: его можно учитывать в запросах к ИИ, и он под рукой при добавлении матчапа.</string>
     <string name="metagame_empty">Не заполнена</string>
     <string name="metagame_updated">Обновлена %1$s</string>
-    <string name="metagame_other_format">Другой формат</string>
+    <string name="metagame_no_decks">Колод пока нет. Формат появится здесь вместе с первой колодой в нём.</string>
     <string name="metagame_editor_title">Мета: %1$s</string>
     <string name="metagame_field">Локальная мета</string>
     <string name="metagame_field_hint">Какие колоды вам встречаются и как часто — своими словами</string>

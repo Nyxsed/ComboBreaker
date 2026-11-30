@@ -268,7 +268,7 @@ private fun LazyListScope.cardBlocks(
     decksById: Map<Long, DeckSummary>,
     actions: CardFinderActions,
 ) {
-    items.groupBy { it.match.activeBoard }.forEach { (board, ofBoard) ->
+    items.groupBy { it.match.deckBoard }.forEach { (board, ofBoard) ->
         item(key = "section_$board") { ActiveSectionTitle(board, CardFinderTestTags.section(board)) }
         items(ofBoard, key = { it.match.cardId }) { item ->
             MatchCard(
@@ -293,7 +293,7 @@ private fun LazyListScope.deckBlocks(
         item(key = "group_${group.deckId}") {
             FoundDeckCard(group, decksById[group.deckId], onClick = { actions.onOpenDeck(group.deckId) })
         }
-        group.cards.groupBy { it.match.activeBoard }.forEach { (board, cards) ->
+        group.cards.groupBy { it.match.deckBoard }.forEach { (board, cards) ->
             item(key = "group_${group.deckId}_section_$board") { ActiveSectionTitle(board) }
             items(cards, key = { "group_${group.deckId}_card_${it.match.cardId}" }) { card ->
                 // A line per section of that deck; copies are never added up.
@@ -457,7 +457,7 @@ private fun MatchCard(
                             .testTag(CardFinderTestTags.cardName(match.name)),
                     )
                     Text(
-                        stringResource(R.string.card_finder_in_this_deck, locationsText(match.activeLocations)),
+                        stringResource(R.string.card_finder_in_this_deck, locationsText(match.deckLocations)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -514,7 +514,7 @@ private fun CardFinderPreview() {
         cardId = 1,
         name = "Card X",
         printing = CardPrinting.Unknown,
-        activeLocations = listOf(CardLocation(DeckBoard.MAIN, 2, emptyList())),
+        deckLocations = listOf(CardLocation(DeckBoard.MAIN, 2, emptyList())),
         otherDecks = listOf(DeckOccurrence(2, "Deck B", listOf(CardLocation(DeckBoard.MAIN, 1, emptyList())))),
     )
     val result = CardFinderResult(

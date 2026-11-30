@@ -6,27 +6,27 @@ import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.Decklist
 
-/** A card of the active deck that other saved deck lists contain too. */
+/** A card of the open deck that other saved deck lists contain too. */
 data class CardMatch(
-    /** Stable key of the match within the active deck. */
+    /** Stable key of the match within the open deck. */
     val cardId: Long,
-    /** Name as written in the active deck. */
+    /** Name as written in the open deck. */
     val name: String,
-    /** Printing in the active deck (the first section that has one), for the picture. */
+    /** Printing in the open deck (the first section that has one), for the picture. */
     val printing: CardPrinting,
-    /** Where the active deck has the card. */
-    val activeLocations: List<CardLocation>,
+    /** Where the open deck has the card. */
+    val deckLocations: List<CardLocation>,
     /** Other decks listing the card, ordered by name. Never empty. */
     val otherDecks: List<DeckOccurrence>,
 ) {
     /**
-     * The most prominent section of the card in the active deck, in [DeckBoard] order: a card of
+     * The most prominent section of the card in the open deck, in [DeckBoard] order: a card of
      * both the main deck and the sideboard belongs to the main deck.
      */
-    val activeBoard: DeckBoard get() = activeLocations.first().board
+    val deckBoard: DeckBoard get() = deckLocations.first().board
 }
 
-/** The other way round: one other deck and every card of the active deck that it lists. */
+/** The other way round: one other deck and every card of the open deck that it lists. */
 data class DeckMatches(
     val deckId: Long,
     val deckName: String,
@@ -57,9 +57,9 @@ data class CardLocation(
 )
 
 /**
- * "In which of my other decks are the cards of my active deck?" Pure function of saved deck lists.
+ * "In which of my other decks are the cards of open deck?" Pure function of saved deck lists.
  *
- * The search always starts from the active deck: a card it does not have is never reported, even
+ * The search always starts from the open deck: a card it does not have is never reported, even
  * if several other decks share it. A deck list says nothing about where physical cards are.
  */
 object DeckCardFinder {
@@ -69,17 +69,17 @@ object DeckCardFinder {
         setOf(DeckBoard.COMMANDER, DeckBoard.COMPANION, DeckBoard.MAIN, DeckBoard.SIDEBOARD)
 
     /**
-     * @param others the other decks; a list with the id of [active] is ignored.
-     * @return matches ordered by the card's section in the active deck (commander, companion,
+     * @param others the other decks; a list with the id of [deck] is ignored.
+     * @return matches ordered by the card's section in the open deck (commander, companion,
      *   main deck, sideboard), then by name.
      */
-    fun find(active: Decklist, others: List<Decklist>): List<CardMatch> {
+    fun find(deck: Decklist, others: List<Decklist>): List<CardMatch> {
         val otherEntries = others
-            .filter { it.deckId != active.deckId }
-            .flatMap { deck -> deck.countedCards().map { Entry(deck, it, CardIdentity.of(it.card)) } }
+            .filter { it.deckId != deck.deckId }
+            .flatMap { other -> other.countedCards().map { Entry(other, it, CardIdentity.of(it.card)) } }
         val index = EntryIndex(otherEntries)
 
-        return groupSameCards(active.countedCards())
+        return groupSameCards(deck.countedCards())
             .mapNotNull { group ->
                 val found = group.identities
                     .flatMap { identity -> index.candidates(identity).filter { identity.isSameCard(it.identity) } }
@@ -87,7 +87,7 @@ object DeckCardFinder {
                 if (found.isEmpty()) null else group.toMatch(found)
             }
             .sortedWith(
-                compareBy<CardMatch> { it.activeBoard }.thenBy { it.name.lowercase() }.thenBy { it.cardId },
+                compareBy<CardMatch> { it.deckBoard }.thenBy { it.name.lowercase() }.thenBy { it.cardId },
             )
     }
 
@@ -119,7 +119,7 @@ object DeckCardFinder {
         }
     }
 
-    /** Entries of the active deck that are the same card (e.g. main deck and sideboard). */
+    /** Entries of the open deck that are the same card (e.g. main deck and sideboard). */
     private class Group(val cards: MutableList<DeckCard>, val identities: MutableList<CardIdentity>)
 
     private fun groupSameCards(cards: List<DeckCard>): List<Group> {
@@ -143,7 +143,7 @@ object DeckCardFinder {
             cardId = first.card.id,
             name = first.card.name,
             printing = cards.firstOrNull { !it.printing.isUnknown }?.printing ?: CardPrinting.Unknown,
-            activeLocations = cards.toLocations(),
+            deckLocations = cards.toLocations(),
             otherDecks = found
                 .groupBy { it.deck.deckId }
                 .map { (deckId, entries) ->

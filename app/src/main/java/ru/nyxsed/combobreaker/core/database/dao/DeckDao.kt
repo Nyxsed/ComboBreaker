@@ -38,7 +38,7 @@ interface DeckDao {
         FROM decks AS d
         LEFT JOIN deck_cards AS dc ON dc.deck_id = d.id
         GROUP BY d.id
-        ORDER BY d.is_active DESC, d.updated_at DESC, d.id DESC
+        ORDER BY d.updated_at DESC, d.id DESC
         """,
     )
     fun observeDeckSummaries(): Flow<List<DeckSummaryRow>>
@@ -63,9 +63,6 @@ interface DeckDao {
     @Query("UPDATE decks SET face_card_id = :faceCardId, second_face_card_id = :secondFaceCardId WHERE id = :deckId")
     suspend fun setFaceCards(deckId: Long, faceCardId: Long?, secondFaceCardId: Long?)
 
-    @Query("SELECT * FROM decks WHERE is_active = 1 LIMIT 1")
-    fun observeActiveDeck(): Flow<DeckEntity?>
-
     @Query("SELECT * FROM decks WHERE id = :deckId")
     fun observeDeck(deckId: Long): Flow<DeckEntity?>
 
@@ -81,10 +78,6 @@ interface DeckDao {
     /** Returns the number of deleted rows. */
     @Query("DELETE FROM decks WHERE id = :deckId")
     suspend fun delete(deckId: Long): Int
-
-    /** Activates one deck and deactivates all others in a single statement. */
-    @Query("UPDATE decks SET is_active = (id = :deckId)")
-    suspend fun setActive(deckId: Long)
 
     /** Returns the number of updated rows. */
     @Query("UPDATE decks SET notes = :notes WHERE id = :deckId")

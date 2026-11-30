@@ -88,7 +88,6 @@ class NavigationFlowTest {
                 ImportedDeckCard("Test Side", 2, DeckBoard.SIDEBOARD),
             )
             otherDeck = createDeck("Other deck", ImportedDeckCard("Test Oracle", 2, DeckBoard.MAIN))
-            decks.setActiveDeck(mainDeck)
             val cards = decks.observeDeckCards(mainDeck).first().associate { it.card.name to it.card.id }
             oracleId = cards.getValue("Test Oracle")
             matchupId = (

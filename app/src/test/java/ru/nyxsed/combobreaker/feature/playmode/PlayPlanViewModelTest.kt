@@ -79,8 +79,8 @@ class PlayPlanViewModelTest {
     }
 
     @Test
-    fun `shows the plan of a deck that is not the active one`() = runTest {
-        decks.decks.value = mapOf(1L to TestData.deck(1, "Elves", isActive = false))
+    fun `shows the plan with the name of its deck`() = runTest {
+        decks.decks.value = mapOf(1L to TestData.deck(1, "Elves"))
         matchups.plans.value = listOf(TestData.plan(7, opponent = "Tron"))
 
         createViewModel().uiState.test {
@@ -92,7 +92,7 @@ class PlayPlanViewModelTest {
 
     @Test
     fun `deleted matchup is NotFound`() = runTest {
-        decks.decks.value = mapOf(1L to TestData.deck(1, isActive = true))
+        decks.decks.value = mapOf(1L to TestData.deck(1))
 
         createViewModel(matchupId = 99).uiState.test {
             assertEquals(UiState.Error(AppError.NotFound), awaitItem())

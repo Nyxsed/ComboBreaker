@@ -3,7 +3,6 @@ package ru.nyxsed.combobreaker
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -11,7 +10,6 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,7 +29,7 @@ import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 
 /**
  * Critical offline scenario end to end: import a deck from text, see it in the library,
- * open it, open a card, make it active, edit notes. Uses an in-memory database (TestDatabaseModule).
+ * open it, open a card, edit notes. Uses an in-memory database (TestDatabaseModule).
  */
 @HiltAndroidTest
 class DeckImportFlowTest {
@@ -80,9 +78,7 @@ class DeckImportFlowTest {
         text(string(R.string.card_details_no_data)).assertIsDisplayed()
         pressBack()
 
-        // Make active and edit notes
-        composeRule.onNodeWithTag(DeckDetailsTestTags.MAKE_ACTIVE).performClick()
-        composeRule.onNodeWithTag(DeckDetailsTestTags.MAKE_ACTIVE).assertIsNotEnabled()
+        // Edit notes
         composeRule.onNodeWithTag(DeckDetailsTestTags.tab(DeckDetailsTab.COACH)).performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag(CoachTabTestTags.EDIT_NOTES).fetchSemanticsNodes().isNotEmpty()
@@ -93,10 +89,9 @@ class DeckImportFlowTest {
         text(string(R.string.action_save)).performClick()
         text("Keep Pyroblast for Tron").assertIsDisplayed()
 
-        // Back in the library the deck is listed as active with counts
+        // Back in the library the deck is listed
         pressBack()
         text("Izzet Tempo").assertIsDisplayed()
-        composeRule.onAllNodesWithText(string(R.string.deck_active)).onFirst().assertIsDisplayed()
     }
 
     @Test

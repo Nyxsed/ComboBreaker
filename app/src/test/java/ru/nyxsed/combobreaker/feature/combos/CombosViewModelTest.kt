@@ -44,8 +44,8 @@ class CombosViewModelTest {
     private val combos = FakeComboRepository()
     private val provider = FakeComboProvider()
 
-    private fun setDeck(format: DeckFormat = DeckFormat.COMMANDER, isActive: Boolean = false) {
-        decks.decks.value = mapOf(1L to TestData.deck(1, "Deck", format, isActive))
+    private fun setDeck(format: DeckFormat = DeckFormat.COMMANDER) {
+        decks.decks.value = mapOf(1L to TestData.deck(1, "Deck", format))
         decks.cards.value = mapOf(1L to listOf(TestData.deckCard(1, "A", 1, DeckBoard.MAIN)))
     }
 
@@ -191,7 +191,7 @@ class CombosViewModelTest {
 
     @Test
     fun `play mode shows complete combos only, the deck page keeps every category`() = runTest {
-        setDeck(isActive = true)
+        setDeck()
         seedMixedResult()
 
         val playMode = createViewModel(playMode = true)
@@ -207,7 +207,7 @@ class CombosViewModelTest {
 
     @Test
     fun `search by card filters loaded complete combos without new requests`() = runTest {
-        setDeck(isActive = true)
+        setDeck()
         seedMixedResult()
         val viewModel = createViewModel(playMode = true)
 

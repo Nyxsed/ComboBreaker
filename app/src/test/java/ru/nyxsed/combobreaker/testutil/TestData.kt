@@ -23,12 +23,10 @@ object TestData {
         id: Long = 1,
         name: String = "Test deck $id",
         format: DeckFormat = DeckFormat.MODERN,
-        isActive: Boolean = false,
     ) = Deck(
         id = id,
         name = name,
         format = format,
-        isActive = isActive,
         createdAt = NOW,
         updatedAt = NOW,
     )

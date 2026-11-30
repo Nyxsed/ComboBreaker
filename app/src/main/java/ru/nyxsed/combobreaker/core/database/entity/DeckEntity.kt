@@ -17,8 +17,6 @@ data class DeckEntity(
     val description: String? = null,
     /** User's own notes, never overwritten by re-import. */
     val notes: String? = null,
-    @ColumnInfo(name = "is_active", defaultValue = "0")
-    val isActive: Boolean = false,
     /** Chosen face card of the deck; cards are never deleted, so there is no foreign key. */
     @ColumnInfo(name = "face_card_id")
     val faceCardId: Long? = null,

@@ -62,13 +62,12 @@ object ThemePreviewTestTags {
 internal object ThemeSample {
     private val date: Instant = Instant.parse("2026-01-15T12:00:00Z")
 
-    private fun deck(id: Long, name: String, face: String, active: Boolean) = DeckSummary(
+    private fun deck(id: Long, name: String, face: String) = DeckSummary(
         deck = Deck(
             id = id,
             name = name,
             format = DeckFormat.PAUPER,
             source = DeckSource(DeckSourceType.TEXT),
-            isActive = active,
             createdAt = date,
             updatedAt = date,
         ),
@@ -80,8 +79,8 @@ internal object ThemeSample {
     )
 
     // Negative ids: they can never be a stored deck.
-    val libraryDeck = deck(-2, "Elfball", "Elvish Mystic", active = false)
-    val activeDeck = deck(-1, "Mono-Green Stompy", "Llanowar Elves", active = true)
+    val firstDeck = deck(-1, "Mono-Green Stompy", "Llanowar Elves")
+    val secondDeck = deck(-2, "Elfball", "Elvish Mystic")
 
     /** Quantity, name (the last one is deliberately long) and mana cost. */
     val cards = listOf(
@@ -115,8 +114,8 @@ internal fun ThemePreview(modifier: Modifier = Modifier) {
                 Modifier.padding(horizontal = Spacing.m),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                DeckTile(ThemeSample.activeDeck, onClick = {})
-                DeckTile(ThemeSample.libraryDeck, onClick = {})
+                DeckTile(ThemeSample.firstDeck, onClick = {})
+                DeckTile(ThemeSample.secondDeck, onClick = {})
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -157,7 +156,6 @@ internal fun ThemePreview(modifier: Modifier = Modifier) {
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     FormatBadge(DeckFormat.PAUPER)
-                    StatusBadge(stringResource(R.string.deck_active))
                     StatusBadge(
                         stringResource(R.string.matchups_unbalanced),
                         style = BadgeStyle.WARNING,

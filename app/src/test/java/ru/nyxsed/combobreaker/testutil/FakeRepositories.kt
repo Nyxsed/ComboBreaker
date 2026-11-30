@@ -40,12 +40,9 @@ class FakeDeckRepository : DeckRepository {
     val created = mutableListOf<DeckContent>()
     val updated = mutableListOf<Pair<Long, DeckContent>>()
     val deleted = mutableListOf<Long>()
-    val activated = mutableListOf<Long>()
     var nextId = 100L
 
     override fun observeDeckSummaries(): Flow<List<DeckSummary>> = failingOr(summaries)
-
-    override fun observeActiveDeck(): Flow<Deck?> = failingOr(decks.map { all -> all.values.firstOrNull { it.isActive } })
 
     override fun observeDeck(deckId: Long): Flow<Deck?> = failingOr(decks.map { it[deckId] })
 
@@ -58,7 +55,6 @@ class FakeDeckRepository : DeckRepository {
                 Decklist(
                     deck.id,
                     deck.name,
-                    deck.isActive,
                     allCards[deck.id].orEmpty().filter { it.board in boards },
                     deck.format,
                 )
@@ -78,11 +74,6 @@ class FakeDeckRepository : DeckRepository {
     override suspend fun deleteDeck(deckId: Long): AppResult<Unit> = write {
         deleted += deckId
         summaries.update { list -> list.filterNot { it.deck.id == deckId } }
-    }
-
-    override suspend fun setActiveDeck(deckId: Long): AppResult<Unit> = write {
-        activated += deckId
-        decks.update { all -> all.mapValues { (id, deck) -> deck.copy(isActive = id == deckId) } }
     }
 
     override suspend fun assignMissingFaceCards(): AppResult<Unit> = write { }

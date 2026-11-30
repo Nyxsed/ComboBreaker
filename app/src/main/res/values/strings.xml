@@ -109,9 +109,7 @@
     <string name="deck_library_all_formats">All formats</string>
     <string name="deck_library_no_matches">No decks match the search and filter.</string>
     <string name="deck_library_source_and_date">%1$s · updated %2$s</string>
-    <string name="deck_active">Active</string>
     <string name="deck_action_open">Open</string>
-    <string name="deck_action_make_active">Set as active</string>
     <string name="deck_action_reimport">Update from source</string>
     <string name="deck_delete_title">Delete deck?</string>
     <string name="deck_delete_message">The deck “%1$s” will be deleted together with its matchups and notes. This can\'t be undone.</string>
@@ -132,7 +130,7 @@
     <string name="import_name_supporting">Can be left empty if the text has a name (Arena: “Name …”)</string>
     <string name="import_submit_new">Import</string>
     <string name="import_submit_update">Update</string>
-    <string name="import_update_info">Notes, matchups and the active deck mark are kept. Only the sections provided by the source will be replaced.</string>
+    <string name="import_update_info">Notes and matchups are kept. Only the sections provided by the source will be replaced.</string>
     <string name="import_done_title">Deck saved</string>
     <string name="import_done_open">Open deck</string>
     <string name="import_warning_unrecognized">Skipped unrecognized lines (%1$d): %2$s</string>
@@ -769,7 +767,7 @@
     <string name="metagame_hint">What is played where you play. One text per format: AI requests can take it into account, and it is at hand when you add a matchup.</string>
     <string name="metagame_empty">Not filled in</string>
     <string name="metagame_updated">Updated %1$s</string>
-    <string name="metagame_other_format">Another format</string>
+    <string name="metagame_no_decks">There are no decks yet. A format appears here with its first deck.</string>
     <string name="metagame_editor_title">Metagame: %1$s</string>
     <string name="metagame_field">Local metagame</string>
     <string name="metagame_field_hint">Which decks you meet and how often, in your own words</string>

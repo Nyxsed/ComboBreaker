@@ -70,7 +70,6 @@ data class BackupDeck(
     val format: DeckFormat,
     val description: String? = null,
     val notes: String? = null,
-    val isActive: Boolean = false,
     val faceCardId: Long? = null,
     val secondFaceCardId: Long? = null,
     val source: BackupSource,

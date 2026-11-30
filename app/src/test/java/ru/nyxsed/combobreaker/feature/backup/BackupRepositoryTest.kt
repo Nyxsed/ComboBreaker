@@ -129,7 +129,6 @@ class BackupRepositoryTest {
     private suspend fun fill(device: Device): Long {
         val deckId = device.deck("Burn", cards, externalId = "abc")
         device.decks.updateNotes(deckId, "My notes").value()
-        device.decks.setActiveDeck(deckId).value()
         val version = device.snapshot(deckId).first().fingerprint
         val spike = device.cardId(deckId, "Lava Spike")
         val blast = device.cardId(deckId, "Pyroblast")
@@ -204,7 +203,6 @@ class BackupRepositoryTest {
         assertEquals("My notes", deck.notes)
         assertEquals(listOf("Close game"), commentTexts(target, deckId))
         assertEquals("abc", deck.source.externalId)
-        assertTrue("no other deck was active", deck.isActive)
         assertEquals("Sorcery", target.decks.observeDeckCards(deckId).first()
             .first { it.card.name == "Lava Spike" }.card.typeLine)
 
@@ -270,9 +268,6 @@ class BackupRepositoryTest {
         val copied = source.backup.import(text, DuplicateDecks.ADD_COPY).success()
         assertEquals(ImportReport(BackupContents(2, 1, 1), 0), copied)
         assertEquals(listOf("Burn", "Burn", "Typed", "Typed"), source.deckNames())
-        // The deck that was active stays the only active one.
-        assertEquals(deckId, source.decks.observeActiveDeck().first()!!.id)
-        assertEquals(1, source.decks.observeDeckSummaries().first().count { it.deck.isActive })
         assertEquals(1, source.matchups.observeDeckMatchups(deckId).first().size)
     }
 

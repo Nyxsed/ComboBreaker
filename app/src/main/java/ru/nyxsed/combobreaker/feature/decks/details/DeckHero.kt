@@ -31,7 +31,6 @@ import ru.nyxsed.combobreaker.core.domain.deck.DeckStats
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFaceCard
 import ru.nyxsed.combobreaker.core.model.MtgColor
-import ru.nyxsed.combobreaker.core.ui.ActiveBadge
 import ru.nyxsed.combobreaker.core.ui.ColorIdentityIndicator
 import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
 import ru.nyxsed.combobreaker.core.ui.FormatBadge
@@ -77,7 +76,6 @@ internal fun DeckHero(
                     ) {
                         FormatBadge(deck.format)
                         ColorIdentityIndicator(colorIdentity, symbolSize = 18.sp)
-                        if (deck.isActive) ActiveBadge()
                     }
                     Text(
                         stringResource(

@@ -33,7 +33,7 @@ import java.time.Instant
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
-import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTab
+import ru.nyxsed.combobreaker.core.designsystem.component.TabPager
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTabRow
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
@@ -96,28 +96,32 @@ fun PlayModeContent(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            ThemedTabRow(selectedIndex = selectedTab.ordinal) {
-                PlayModeTab.entries.forEach { tab ->
-                    ThemedTab(
-                        selected = tab == selectedTab,
-                        onClick = { selectedTab = tab },
-                        text = stringResource(
-                            when (tab) {
-                                PlayModeTab.OPPONENTS -> R.string.play_mode_tab_opponents
-                                PlayModeTab.COMBOS -> R.string.deck_details_tab_combos
-                            },
-                        ),
-                        modifier = Modifier.testTag(PlayModeTestTags.tab(tab)),
+            ThemedTabRow(
+                labels = PlayModeTab.entries.map { tab ->
+                    stringResource(
+                        when (tab) {
+                            PlayModeTab.OPPONENTS -> R.string.play_mode_tab_opponents
+                            PlayModeTab.COMBOS -> R.string.deck_details_tab_combos
+                        },
                     )
+                },
+                selectedIndex = selectedTab.ordinal,
+                onSelected = { selectedTab = PlayModeTab.entries[it] },
+                tabModifier = { Modifier.testTag(PlayModeTestTags.tab(PlayModeTab.entries[it])) },
+            )
+            TabPager(
+                selectedIndex = selectedTab.ordinal,
+                pageCount = PlayModeTab.entries.size,
+                onSelected = { selectedTab = PlayModeTab.entries[it] },
+            ) { page ->
+                when (PlayModeTab.entries[page]) {
+                    PlayModeTab.OPPONENTS -> UiStateContent(
+                        state = state,
+                        modifier = Modifier.fillMaxSize(),
+                        onRetry = actions.onRetry,
+                    ) { content -> ChooseMatchup(content, opponentsListState, actions) }
+                    PlayModeTab.COMBOS -> combosTab()
                 }
-            }
-            when (selectedTab) {
-                PlayModeTab.OPPONENTS -> UiStateContent(
-                    state = state,
-                    modifier = Modifier.fillMaxSize(),
-                    onRetry = actions.onRetry,
-                ) { content -> ChooseMatchup(content, opponentsListState, actions) }
-                PlayModeTab.COMBOS -> combosTab()
             }
         }
     }

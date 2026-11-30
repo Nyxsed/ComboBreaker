@@ -20,10 +20,8 @@ import javax.inject.Inject
 data class MetagameRow(val format: DeckFormat, val metagame: FormatMetagame?)
 
 data class MetagameList(
-    /** Formats of the saved decks and formats with a metagame. */
+    /** Formats of the saved decks only. */
     val rows: List<MetagameRow>,
-    /** The remaining formats, which can be filled in too. */
-    val otherFormats: List<DeckFormat>,
 )
 
 @HiltViewModel
@@ -41,8 +39,8 @@ class MetagameListViewModel @Inject constructor(
         ) { decks, metagames ->
             val written = metagames.associateBy { it.format }
             val deckFormats = decks.mapTo(mutableSetOf()) { it.deck.format }
-            val (listed, others) = DeckFormat.entries.partition { it in deckFormats || it in written }
-            MetagameList(listed.map { MetagameRow(it, written[it]) }, others)
+            val listed = DeckFormat.entries.filter { it in deckFormats }
+            MetagameList(listed.map { MetagameRow(it, written[it]) })
         }.asUiState()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 

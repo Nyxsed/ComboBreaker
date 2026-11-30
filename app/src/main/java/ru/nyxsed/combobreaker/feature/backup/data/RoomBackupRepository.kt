@@ -99,7 +99,6 @@ class RoomBackupRepository @Inject constructor(
                 format = deck.format,
                 description = deck.description,
                 notes = deck.notes,
-                isActive = deck.isActive,
                 faceCardId = deck.faceCardId,
                 secondFaceCardId = deck.secondFaceCardId,
                 source = BackupSource(
@@ -190,12 +189,9 @@ class RoomBackupRepository @Inject constructor(
         val decks = file.decks.filterNot { it.id in skipped }
         val needed = decks.flatMapTo(mutableSetOf()) { it.mentionedCards() }
         val cardIds = file.cards.filter { it.id in needed }.associate { it.id to cardId(it) }
-        var hasActive = library.decks.any { it.isActive }
 
         decks.forEach { deck ->
-            val makeActive = deck.isActive && !hasActive
-            hasActive = hasActive || makeActive
-            val deckId = deckDao.insert(deck.toEntity(cardIds, makeActive))
+            val deckId = deckDao.insert(deck.toEntity(cardIds))
             dao.insertDeckCards(deck.cards.map { it.toEntity(deckId, cardIds.getValue(it.cardId)) })
             // The version of a deck depends on the ids of its cards, which are new here.
             val versions = fingerprint(deck.format, deck.cards) { it } to
@@ -294,12 +290,11 @@ class RoomBackupRepository @Inject constructor(
             cards.map { DeckCard(Card(id(it.cardId), ""), it.quantity, it.board) },
         )
 
-    private fun BackupDeck.toEntity(cardIds: Map<Long, Long>, isActive: Boolean) = DeckEntity(
+    private fun BackupDeck.toEntity(cardIds: Map<Long, Long>) = DeckEntity(
         name = name,
         format = format,
         description = description,
         notes = notes,
-        isActive = isActive,
         faceCardId = faceCardId?.let(cardIds::getValue),
         secondFaceCardId = secondFaceCardId?.let(cardIds::getValue),
         source = DeckSourceEmbedded(

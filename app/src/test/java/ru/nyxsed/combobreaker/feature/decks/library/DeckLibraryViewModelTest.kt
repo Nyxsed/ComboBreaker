@@ -83,15 +83,16 @@ class DeckLibraryViewModelTest {
     }
 
     @Test
-    fun `set active failure is reported`() = runTest {
+    fun `delete failure is reported`() = runTest {
         repository.summaries.value = listOf(TestData.summary(1))
         repository.writeFailure = AppError.Storage
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
             awaitItem()
-            viewModel.onSetActive(1)
-            assertEquals(AppError.Storage, awaitItem().actionError)
+            viewModel.onDeleteRequest(TestData.summary(1))
+            viewModel.onDeleteConfirm()
+            assertEquals(AppError.Storage, expectMostRecentItem().actionError)
         }
     }
 

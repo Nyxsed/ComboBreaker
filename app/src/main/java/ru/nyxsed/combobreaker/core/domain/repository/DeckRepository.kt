@@ -16,11 +16,8 @@ import ru.nyxsed.combobreaker.core.model.Decklist
  * failures are delivered as [ru.nyxsed.combobreaker.core.domain.error.AppException].
  */
 interface DeckRepository {
-    /** Active deck first, then most recently updated. */
+    /** Most recently updated first. */
     fun observeDeckSummaries(): Flow<List<DeckSummary>>
-
-    /** The deck the user plays with; `null` if none is chosen. */
-    fun observeActiveDeck(): Flow<Deck?>
 
     /** Emits `null` when the deck does not exist (or was deleted). */
     fun observeDeck(deckId: Long): Flow<Deck?>
@@ -29,7 +26,7 @@ interface DeckRepository {
 
     /**
      * Every saved deck (also ones without cards) with its cards of [boards]. Each emission is a
-     * consistent snapshot of the whole library, including which deck is active.
+     * consistent snapshot of the whole library.
      */
     fun observeDecklists(boards: Set<DeckBoard>): Flow<List<Decklist>>
 
@@ -39,15 +36,12 @@ interface DeckRepository {
     /**
      * Updates an existing deck from a new import in one transaction.
      * Replaces name, format, description, source and the cards of [DeckContent.replacedBoards];
-     * keeps notes, the active flag, creation date, matchups and all other sections.
+     * keeps notes, creation date, matchups and all other sections.
      */
     suspend fun updateDeckContent(deckId: Long, content: DeckContent): AppResult<Unit>
 
     /** Deletes the deck with its cards, matchups and sideboard plans. */
     suspend fun deleteDeck(deckId: Long): AppResult<Unit>
-
-    /** Makes the deck the only active one. */
-    suspend fun setActiveDeck(deckId: Long): AppResult<Unit>
 
     suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit>
 

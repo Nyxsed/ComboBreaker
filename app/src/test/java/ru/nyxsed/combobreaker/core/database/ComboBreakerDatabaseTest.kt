@@ -192,12 +192,10 @@ class ComboBreakerDatabaseTest {
             content(listOf(entry("Opt", 4, DeckBoard.MAYBEBOARD)), name = "Only maybeboard"),
         ).id()
         val empty = insertDeck("Empty", updatedAt = 1)
-        repository.setActiveDeck(full)
 
         val lists = repository.observeDecklists(setOf(DeckBoard.MAIN, DeckBoard.SIDEBOARD)).first()
 
         assertEquals(listOf(full, onlyMaybe, empty), lists.map { it.deckId })
-        assertEquals(listOf(true, false, false), lists.map { it.isActive })
         assertEquals(listOf("Pyroblast", "Sol Ring"), lists[0].cards.map { it.card.name })
         val solRing = lists[0].cards.last()
         assertEquals("moxfield:s", solRing.card.sourceKey)
@@ -207,15 +205,12 @@ class ComboBreakerDatabaseTest {
     }
 
     @Test
-    fun decklists_followActiveDeckNewDeletedAndEditedDecks() = runTest {
+    fun decklists_followNewDeletedAndEditedDecks() = runTest {
         repository.observeDecklists(DeckBoard.entries.toSet()).test {
             assertTrue(awaitItem().isEmpty())
 
             val first = repository.createDeck(content(listOf(entry("Opt", 4)), name = "First")).id()
             assertEquals(listOf(first), awaitItem().map { it.deckId })
-
-            repository.setActiveDeck(first)
-            assertTrue(awaitItem().single().isActive)
 
             val second = repository.createDeck(content(listOf(entry("Opt", 1)), name = "Second")).id()
             assertEquals(2, awaitItem().size)
@@ -265,24 +260,7 @@ class ComboBreakerDatabaseTest {
     }
 
     @Test
-    fun activeDeck_isExclusiveAndListedFirst() = runTest {
-        val first = insertDeck("First", updatedAt = 2)
-        val second = insertDeck("Second", updatedAt = 1)
-
-        repository.setActiveDeck(first)
-        repository.setActiveDeck(second)
-
-        val summaries = repository.observeDeckSummaries().first()
-        assertEquals(listOf(second, first), summaries.map { it.deck.id })
-        assertEquals(listOf(true, false), summaries.map { it.deck.isActive })
-        assertEquals(second, repository.observeActiveDeck().first()?.id)
-        repository.deleteDeck(second)
-        assertNull(repository.observeActiveDeck().first())
-        assertEquals(AppResult.Failure(AppError.NotFound), repository.setActiveDeck(999))
-    }
-
-    @Test
-    fun reimport_replacesOnlyProvidedSections_andKeepsNotesMatchupsAndActiveFlag() = runTest {
+    fun reimport_replacesOnlyProvidedSections_andKeepsNotesAndMatchups() = runTest {
         val deckId = repository.createDeck(
             content(
                 listOf(
@@ -293,7 +271,6 @@ class ComboBreakerDatabaseTest {
             ),
         ).id()
         repository.updateNotes(deckId, "Mulligan aggressively")
-        repository.setActiveDeck(deckId)
         val matchupId = insertMatchup(deckId)
         val sbCard = db.cardDao().getByName("Hand-made Sideboard Card")!!.id
         db.matchupDao().insertSideboardChanges(
@@ -319,7 +296,6 @@ class ComboBreakerDatabaseTest {
         val deck = repository.observeDeck(deckId).first()!!
         assertEquals("Renamed", deck.name)
         assertEquals("Mulligan aggressively", deck.notes)
-        assertTrue(deck.isActive)
         assertEquals(TestData.NOW, deck.createdAt)
         assertEquals(later, deck.updatedAt)
         assertEquals(moxfield, deck.source)

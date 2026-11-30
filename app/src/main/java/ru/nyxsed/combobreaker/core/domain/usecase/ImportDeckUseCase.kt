@@ -35,7 +35,7 @@ data class DeckImportOutcome(
 
 /**
  * Imports a deck from any registered [DeckImportSource] and stores it locally,
- * either as a new deck or as an update of an existing one (keeping notes, matchups, active flag).
+ * either as a new deck or as an update of an existing one (keeping notes and matchups).
  *
  * Name and format: the user's value wins, then the source's. For a new deck a missing name
  * falls back to the source's external id; on update missing values keep the stored ones.

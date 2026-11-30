@@ -46,7 +46,7 @@ class MetagameViewModelTest {
     private val stored: Map<DeckFormat, String> get() = repository.metagames.value.associate { it.format to it.text }
 
     @Test
-    fun `the list has the formats of the decks and the written ones, and offers the rest`() = runTest {
+    fun `the list has only the formats of the saved decks`() = runTest {
         val decks = FakeDeckRepository()
         decks.summaries.value = listOf(DeckSummary(TestData.deck(1, format = DeckFormat.MODERN), 60, 15, emptyList()))
         val viewModel = MetagameListViewModel(decks, repository)
@@ -54,9 +54,9 @@ class MetagameViewModelTest {
 
         val list = (viewModel.uiState.value as UiState.Success).data
 
-        assertEquals(listOf(DeckFormat.MODERN, DeckFormat.PAUPER), list.rows.map { it.format })
-        assertEquals(listOf(null, "Many Elves"), list.rows.map { it.metagame?.text })
-        assertEquals(DeckFormat.entries - DeckFormat.MODERN - DeckFormat.PAUPER, list.otherFormats)
+        // Pauper has a metagame but no deck: it is not listed.
+        assertEquals(listOf(DeckFormat.MODERN), list.rows.map { it.format })
+        assertEquals(listOf(null), list.rows.map { it.metagame?.text })
     }
 
     @Test

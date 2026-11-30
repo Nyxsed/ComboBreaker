@@ -4,7 +4,6 @@ package ru.nyxsed.combobreaker.core.model
 data class Decklist(
     val deckId: Long,
     val name: String,
-    val isActive: Boolean,
     val cards: List<DeckCard>,
     val format: DeckFormat,
 )

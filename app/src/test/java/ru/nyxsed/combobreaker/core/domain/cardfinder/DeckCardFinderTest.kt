@@ -30,9 +30,9 @@ class DeckCardFinderTest {
     )
 
     private fun deck(id: Long, name: String, vararg cards: DeckCard) =
-        Decklist(id, name, isActive = false, cards = cards.toList(), format = DeckFormat.PAUPER)
+        Decklist(id, name, cards = cards.toList(), format = DeckFormat.PAUPER)
 
-    private fun find(active: Decklist, vararg decks: Decklist) = DeckCardFinder.find(active, decks.toList())
+    private fun find(open: Decklist, vararg decks: Decklist) = DeckCardFinder.find(open, decks.toList())
 
     /** "Deck B: 1 MAIN" per card name. */
     private fun List<CardMatch>.summary(): Map<String, List<String>> = associate { match ->
@@ -42,7 +42,7 @@ class DeckCardFinderTest {
     }
 
     @Test
-    fun `the search starts from the cards of the active deck`() {
+    fun `the search starts from the cards of the open deck`() {
         val a = deck(1, "Deck A", card("Card X", 2))
         val b = deck(2, "Deck B", card("Card X", 1))
         val c = deck(3, "Deck C")
@@ -56,7 +56,7 @@ class DeckCardFinderTest {
     @Test
     fun `cards shared only by other decks are never reported`() {
         val matches = find(
-            deck(1, "Active", card("Opt", 1)),
+            deck(1, "Open", card("Opt", 1)),
             deck(2, "B", card("Sol Ring", 1), card("Opt", 1)),
             deck(3, "C", card("Sol Ring", 1)),
         )
@@ -67,7 +67,7 @@ class DeckCardFinderTest {
     @Test
     fun `quantities are listed per deck and never added up across decks`() {
         val match = find(
-            deck(1, "Active", card("Opt", 4)),
+            deck(1, "Open", card("Opt", 4)),
             deck(2, "Zoo", card("Opt", 2, DeckBoard.SIDEBOARD)),
             deck(3, "burn", card("Opt", 1)),
             deck(4, "Without", card("Ponder", 4)),
@@ -75,14 +75,14 @@ class DeckCardFinderTest {
 
         assertEquals(listOf("burn", "Zoo"), match.otherDecks.map { it.deckName })
         assertEquals(listOf(1, 2), match.otherDecks.map { it.locations.single().quantity })
-        assertEquals(listOf(CardLocation(DeckBoard.MAIN, 4, emptyList())), match.activeLocations)
+        assertEquals(listOf(CardLocation(DeckBoard.MAIN, 4, emptyList())), match.deckLocations)
     }
 
     @Test
     fun `every counted section is searched on both sides and shown separately`() {
         val matches = find(
             deck(
-                1, "Active",
+                1, "Open",
                 card("Commander card", 1, DeckBoard.COMMANDER),
                 card("Companion card", 1, DeckBoard.COMPANION),
                 card("Side card", 2, DeckBoard.SIDEBOARD),
@@ -122,15 +122,15 @@ class DeckCardFinderTest {
     }
 
     @Test
-    fun `a card in several sections of the active deck is one match`() {
+    fun `a card in several sections of the open deck is one match`() {
         val matches = find(
-            deck(1, "Active", card("Opt", 1, DeckBoard.SIDEBOARD), card("Opt", 3)),
+            deck(1, "Open", card("Opt", 1, DeckBoard.SIDEBOARD), card("Opt", 3)),
             deck(2, "B", card("Opt", 1)),
         )
 
         assertEquals(
             listOf(DeckBoard.MAIN to 3, DeckBoard.SIDEBOARD to 1),
-            matches.single().activeLocations.map { it.board to it.quantity },
+            matches.single().deckLocations.map { it.board to it.quantity },
         )
         assertEquals(1, matches.single().otherDecks.single().locations.single().quantity)
     }
@@ -138,7 +138,7 @@ class DeckCardFinderTest {
     @Test
     fun `different printings are the same card and keep their printing information`() {
         val match = find(
-            deck(1, "Active", card("Opt", 1, setCode = "XLN")),
+            deck(1, "Open", card("Opt", 1, setCode = "XLN")),
             deck(2, "B", card("Opt", 2, setCode = "ELD")),
         ).single()
 
@@ -147,13 +147,13 @@ class DeckCardFinderTest {
     }
 
     @Test
-    fun `cards of the active main deck come before those of its sideboard`() {
+    fun `cards of the open main deck come before those of its sideboard`() {
         val everything = deck(
             2, "B",
             card("Alpha", 1), card("Beta", 1), card("Gamma", 1), card("Delta", 1), card("Commander", 1),
         )
-        val active = deck(
-            1, "Active",
+        val open = deck(
+            1, "Open",
             card("Alpha", 1, DeckBoard.SIDEBOARD),
             card("Gamma", 1),
             card("Beta", 1, DeckBoard.SIDEBOARD),
@@ -163,21 +163,21 @@ class DeckCardFinderTest {
             card("Commander", 1, DeckBoard.COMMANDER),
         )
 
-        val matches = find(active, everything)
+        val matches = find(open, everything)
 
         assertEquals(listOf("Commander", "Delta", "Gamma", "Alpha", "Beta"), matches.map { it.name })
         assertEquals(
             listOf(DeckBoard.COMMANDER, DeckBoard.MAIN, DeckBoard.MAIN, DeckBoard.SIDEBOARD, DeckBoard.SIDEBOARD),
-            matches.map { it.activeBoard },
+            matches.map { it.deckBoard },
         )
     }
 
     @Test
     fun `grouped by deck, every deck lists all the found cards it has, in the same order`() {
         val matches = find(
-            deck(1, "Active", card("Side", 1, DeckBoard.SIDEBOARD), card("Main", 4), card("Only in zoo", 1)),
+            deck(1, "Open", card("Side", 1, DeckBoard.SIDEBOARD), card("Main", 4), card("Only in zoo", 1)),
             deck(2, "Zoo", card("Side", 2), card("Only in zoo", 1), card("Main", 3, DeckBoard.SIDEBOARD)),
-            deck(3, "burn", card("Side", 1), card("Not of the active deck", 4)),
+            deck(3, "burn", card("Side", 1), card("Not of the open deck", 4)),
         )
 
         val groups = DeckCardFinder.groupByDeck(matches)
@@ -195,8 +195,8 @@ class DeckCardFinderTest {
 
     @Test
     fun `identifiers are preferred over names`() {
-        val active = deck(
-            1, "Active",
+        val open = deck(
+            1, "Open",
             card("Renamed", 1, oracleId = "o1"),
             card("Twin", 1, sourceKey = "moxfield:a"),
         )
@@ -206,14 +206,14 @@ class DeckCardFinderTest {
             card("Twin ", 1, sourceKey = "moxfield:b"),
         )
 
-        assertEquals(mapOf("Renamed" to listOf("B: 1 MAIN")), find(active, other).summary())
+        assertEquals(mapOf("Renamed" to listOf("B: 1 MAIN")), find(open, other).summary())
     }
 
     @Test
-    fun `the active deck is never one of the other decks and matches are sorted by name`() {
-        val active = deck(1, "Active", card("Ponder", 1), card("brainstorm", 1))
+    fun `the open deck is never one of the other decks and matches are sorted by name`() {
+        val open = deck(1, "Open", card("Ponder", 1), card("brainstorm", 1))
 
-        val matches = find(active, active, deck(2, "B", card("Ponder", 1), card("brainstorm", 1)))
+        val matches = find(open, open, deck(2, "B", card("Ponder", 1), card("brainstorm", 1)))
 
         assertEquals(listOf("brainstorm", "Ponder"), matches.map { it.name })
         assertTrue(matches.all { match -> match.otherDecks.map { it.deckId } == listOf(2L) })

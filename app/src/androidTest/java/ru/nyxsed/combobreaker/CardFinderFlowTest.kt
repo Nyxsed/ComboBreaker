@@ -34,7 +34,7 @@ import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 
-/** The card finder on local data (in-memory database): results always follow the active deck. */
+/** The card finder on local data (in-memory database): results always follow the open deck. */
 @HiltAndroidTest
 class CardFinderFlowTest {
 

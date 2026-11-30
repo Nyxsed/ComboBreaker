@@ -43,7 +43,7 @@ import ru.nyxsed.combobreaker.feature.playmode.plan.PlayPlanTestTags
 
 /**
  * The whole play mode scenario on local data only (in-memory database, pictures unavailable):
- * open play mode, choose the active deck, choose a matchup, read IN / OUT and the advice.
+ * open a deck, open play mode, choose a matchup, read IN / OUT and the advice.
  */
 @HiltAndroidTest
 class PlayModeFlowTest {
@@ -131,7 +131,6 @@ class PlayModeFlowTest {
 
     @Test
     fun openPlayModeOfADeckThenChooseTheMatchupAndReadThePlan() {
-        // No deck is active: play mode is of the deck it was opened from.
         openPlayMode(elvesId)
 
         waitForTag(PlayModeTestTags.matchup(matchupId))
@@ -164,7 +163,6 @@ class PlayModeFlowTest {
 
     @Test
     fun aDeckWithoutMatchupsShowsNoneOfAnotherDeck() {
-        runBlocking { decks.setActiveDeck(elvesId) }
         openPlayMode(burnId)
 
         composeRule.waitUntil(5_000) {
