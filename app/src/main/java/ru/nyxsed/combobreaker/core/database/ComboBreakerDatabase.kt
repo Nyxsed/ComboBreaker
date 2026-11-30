@@ -13,12 +13,14 @@ import ru.nyxsed.combobreaker.core.database.dao.DeckDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupAiInfoDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupCommentDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupDao
+import ru.nyxsed.combobreaker.core.database.dao.MetagameDao
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboMatchEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboSearchEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
@@ -44,8 +46,9 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupAiInfoEntity::class,
         DeckCoachReportEntity::class,
         MatchupCommentEntity::class,
+        FormatMetagameEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -71,6 +74,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 10, to = 11, spec = PlayOrderMigration::class),
         // v12: comments of the player about played matches (new table only).
         AutoMigration(from = 11, to = 12),
+        // v13: local metagames of formats (new table only).
+        AutoMigration(from = 12, to = 13),
     ],
 )
 @TypeConverters(InstantConverter::class)
@@ -84,6 +89,7 @@ abstract class ComboBreakerDatabase : RoomDatabase() {
     abstract fun matchupAiInfoDao(): MatchupAiInfoDao
     abstract fun deckCoachDao(): DeckCoachDao
     abstract fun backupDao(): BackupDao
+    abstract fun metagameDao(): MetagameDao
 
     companion object {
         const val NAME = "combobreaker.db"

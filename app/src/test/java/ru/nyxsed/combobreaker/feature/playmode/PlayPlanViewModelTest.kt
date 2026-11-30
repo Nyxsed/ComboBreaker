@@ -79,17 +79,14 @@ class PlayPlanViewModelTest {
     }
 
     @Test
-    fun `shows the plan and notices when the deck stops being active`() = runTest {
-        decks.decks.value = mapOf(1L to TestData.deck(1, "Elves", isActive = true))
+    fun `shows the plan of a deck that is not the active one`() = runTest {
+        decks.decks.value = mapOf(1L to TestData.deck(1, "Elves", isActive = false))
         matchups.plans.value = listOf(TestData.plan(7, opponent = "Tron"))
 
         createViewModel().uiState.test {
             val content = (awaitItem() as UiState.Success<PlayPlanContent>).data
             assertEquals("Elves" to "Tron", content.deckName to content.plan.matchup.opponentName)
-            assertTrue(content.isDeckActive)
-
-            decks.decks.value = mapOf(1L to TestData.deck(1, "Elves", isActive = false))
-            assertFalse((awaitItem() as UiState.Success<PlayPlanContent>).data.isDeckActive)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

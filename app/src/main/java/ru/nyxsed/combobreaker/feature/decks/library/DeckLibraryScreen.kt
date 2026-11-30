@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -32,11 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
@@ -58,11 +61,12 @@ import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.clipboardText
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
-import java.time.Instant
 
 object DeckLibraryTestTags {
     const val ADD_DECK = "deck_library_add"
     const val SEARCH = "deck_library_search"
+    const val METAGAME = "deck_library_metagame"
+    const val SETTINGS = "deck_library_settings"
     fun deckItem(deckId: Long) = "deck_item_$deckId"
     fun deckMenu(deckId: Long) = "deck_menu_$deckId"
     fun deckActivate(deckId: Long) = "deck_activate_$deckId"
@@ -73,6 +77,8 @@ fun DeckLibraryScreen(
     onDeckClick: (deckId: Long) -> Unit,
     onAddDeck: (clipboardLink: String?) -> Unit,
     onReimport: (deckId: Long) -> Unit,
+    onOpenMetagame: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: DeckLibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +95,8 @@ fun DeckLibraryScreen(
             onDeckClick = onDeckClick,
             onAddDeck = { viewModel.onAddDeck(context.clipboardText()) },
             onReimport = onReimport,
+            onOpenMetagame = onOpenMetagame,
+            onOpenSettings = onOpenSettings,
             onQueryChange = viewModel::onQueryChange,
             onFormatFilterChange = viewModel::onFormatFilterChange,
             onSetActive = viewModel::onSetActive,
@@ -105,6 +113,8 @@ data class DeckLibraryActions(
     val onDeckClick: (Long) -> Unit = {},
     val onAddDeck: () -> Unit = {},
     val onReimport: (Long) -> Unit = {},
+    val onOpenMetagame: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onFormatFilterChange: (DeckFormat?) -> Unit = {},
     val onSetActive: (Long) -> Unit = {},
@@ -128,6 +138,20 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
 
     ScreenScaffold(
         title = stringResource(R.string.deck_library_title),
+        actions = {
+            ThemedIconButton(
+                onClick = actions.onOpenMetagame,
+                modifier = Modifier.testTag(DeckLibraryTestTags.METAGAME),
+            ) {
+                Icon(painterResource(R.drawable.ic_metagame), stringResource(R.string.metagame_title))
+            }
+            ThemedIconButton(
+                onClick = actions.onOpenSettings,
+                modifier = Modifier.testTag(DeckLibraryTestTags.SETTINGS),
+            ) {
+                Icon(Icons.Filled.Settings, stringResource(R.string.settings_title))
+            }
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             PrimaryFloatingButton(
@@ -197,12 +221,13 @@ private fun SearchAndFilters(state: DeckLibraryUiState, formats: List<DeckFormat
         clearDescription = stringResource(R.string.deck_library_clear_search),
         modifier = Modifier
             .padding(horizontal = Spacing.m)
-            .padding(top = Spacing.s)
+            .padding(top = Spacing.xs)
             .testTag(DeckLibraryTestTags.SEARCH),
     )
     if (formats.size > 1) {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = Spacing.m, vertical = Spacing.s),
+            // A chip's touch target already leaves room above and below it.
+            contentPadding = PaddingValues(horizontal = Spacing.m),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             item {

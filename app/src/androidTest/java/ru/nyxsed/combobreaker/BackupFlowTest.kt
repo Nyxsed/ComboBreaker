@@ -11,14 +11,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.app.AppTestTags
-import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
@@ -32,9 +32,8 @@ import ru.nyxsed.combobreaker.feature.backup.domain.model.DuplicateDecks
 import ru.nyxsed.combobreaker.feature.backup.domain.repository.BackupFiles
 import ru.nyxsed.combobreaker.feature.backup.domain.repository.BackupRepository
 import ru.nyxsed.combobreaker.feature.backup.presentation.BackupTestTags
+import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 import ru.nyxsed.combobreaker.feature.settings.SettingsTestTags
-import java.io.File
-import javax.inject.Inject
 
 /**
  * Backups on a device: the screen is reached from the settings, and a backup goes through a
@@ -69,7 +68,7 @@ class BackupFlowTest {
 
     @Test
     fun theScreenIsReachedFromTheSettings() {
-        composeRule.onNodeWithTag(AppTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        composeRule.onNodeWithTag(DeckLibraryTestTags.SETTINGS).performClick()
         waitForTag(SettingsTestTags.BACKUP)
         composeRule.onNodeWithTag(SettingsTestTags.BACKUP).performScrollTo().performClick()
 

@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.playmode
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -10,7 +11,6 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.playmode.home.PlayHome
-import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeUiState
 import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeViewModel
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
@@ -25,86 +25,52 @@ class PlayModeViewModelTest {
     private val decks = FakeDeckRepository()
     private val matchups = FakeMatchupRepository()
 
-    private fun createViewModel() = PlayModeViewModel(decks, ObserveMatchupOverviewsUseCase(decks, matchups))
+    private fun createViewModel(deckId: Long = 1) = PlayModeViewModel(
+        SavedStateHandle(mapOf("deckId" to deckId)),
+        decks,
+        ObserveMatchupOverviewsUseCase(decks, matchups),
+    )
 
-    private fun seedDecks(activeId: Long? = null) {
-        decks.decks.value = (1L..2L).associateWith { TestData.deck(it, isActive = it == activeId) }
-        decks.summaries.value = listOf(TestData.summary(1), TestData.summary(2))
+    private fun seedDecks() {
+        decks.decks.value = mapOf(1L to TestData.deck(1, isActive = true), 2L to TestData.deck(2, isActive = false))
         matchups.plans.value = listOf(
             TestData.plan(10, deckId = 1, opponent = "Tron"),
             TestData.plan(20, deckId = 2, opponent = "Elves"),
         )
     }
 
-    private fun PlayModeUiState.home() = (content as UiState.Success).data
-
-    private fun PlayModeUiState.matchupIds() = (home() as PlayHome.ChooseMatchup).matchups.map { it.id }
+    private fun UiState<PlayHome>.home() = (this as UiState.Success).data
 
     @Test
-    fun `no decks is the empty state`() = runTest {
-        createViewModel().uiState.test {
-            assertEquals(UiState.Empty, awaitItem().content)
-        }
-    }
-
-    @Test
-    fun `without an active deck the user chooses one and then sees only its matchups`() = runTest {
+    fun `shows the deck of the screen and only its matchups, active or not`() = runTest {
         seedDecks()
-        val viewModel = createViewModel()
 
-        viewModel.uiState.test {
-            val choose = awaitItem().home() as PlayHome.ChooseDeck
-            assertEquals(listOf(1L, 2L), choose.decks.map { it.deck.id })
-
-            viewModel.onDeckSelected(2)
-
-            assertEquals(listOf(2L), decks.activated)
-            assertEquals(listOf(20L), expectMostRecentItem().matchupIds())
+        createViewModel(deckId = 2).uiState.test {
+            val home = awaitItem().home()
+            assertEquals(2L, home.deck.id)
+            assertEquals(listOf(20L), home.matchups.map { it.id })
         }
+        assertTrue(decks.activated.isEmpty())
     }
 
     @Test
-    fun `active deck is used automatically and can be switched`() = runTest {
-        seedDecks(activeId = 1)
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            assertEquals(listOf(10L), awaitItem().matchupIds())
-
-            viewModel.onSwitchDeckRequest()
-            assertTrue(awaitItem().isSwitchingDeck)
-            viewModel.onDeckSelected(2)
-
-            val switched = expectMostRecentItem()
-            assertEquals(false, switched.isSwitchingDeck)
-            assertEquals(listOf(20L), switched.matchupIds())
-        }
-    }
-
-    @Test
-    fun `failure to switch deck is reported`() = runTest {
-        seedDecks(activeId = 1)
-        decks.writeFailure = AppError.Storage
-        val viewModel = createViewModel()
-
-        viewModel.uiState.test {
-            awaitItem()
-            viewModel.onDeckSelected(2)
-            assertEquals(AppError.Storage, awaitItem().actionError)
+    fun `a missing deck is NotFound`() = runTest {
+        createViewModel(deckId = 42).uiState.test {
+            assertEquals(UiState.Error(AppError.NotFound), awaitItem())
         }
     }
 
     @Test
     fun `storage failure is shown and retry recovers`() = runTest {
-        seedDecks(activeId = 1)
+        seedDecks()
         decks.failure = AppError.Storage
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
-            assertEquals(UiState.Error(AppError.Storage), awaitItem().content)
+            assertEquals(UiState.Error(AppError.Storage), awaitItem())
             decks.failure = null
             viewModel.onRetry()
-            assertEquals(listOf(10L), expectMostRecentItem().matchupIds())
+            assertEquals(listOf(10L), expectMostRecentItem().home().matchups.map { it.id })
         }
     }
 }

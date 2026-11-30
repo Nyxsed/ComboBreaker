@@ -14,23 +14,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
-import ru.nyxsed.combobreaker.core.model.PlayOrder
-import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
-import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidatePriority
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
@@ -112,14 +109,8 @@ fun SideboardAssistantScreen(
     viewModel: SideboardAssistantViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // A second tap on the tab: leave only after the same confirmation, then go to the tab's root.
-    var leaveToTabRoot by remember { mutableStateOf<(() -> Unit)?>(null) }
-    InterceptTabReselect(enabled = state.hasUnsavedResults) { proceed ->
-        leaveToTabRoot = proceed
-        viewModel.onLeaveRequest()
-    }
     LaunchedEffect(state.isClosed) {
-        if (state.isClosed) leaveToTabRoot?.invoke() ?: onClose()
+        if (state.isClosed) onClose()
     }
     LaunchedEffect(state.editorRequest) {
         state.editorRequest?.let { request ->
@@ -155,22 +146,29 @@ fun SideboardAssistantScreen(
         QuestionDialog(
             question = question,
             onConfirm = viewModel::onQuestionConfirm,
-            onDismiss = {
-                leaveToTabRoot = null
-                viewModel.onQuestionDismiss()
-            },
+            onDismiss = viewModel::onQuestionDismiss,
         )
     }
     DuplicateDialog(state, viewModel)
     state.sendRequest?.let { request ->
         // The comments and the current plan are named only when the requests carry them.
         val isRevision = state.session.plans.any { it.id in request.ids && it.parameters.revision != null }
+        val sendsMeta = state.localMeta != null && request.ids.any { id ->
+            val parameters = if (id == Generations.DISCOVERY) {
+                state.session.discoveryParameters
+            } else {
+                state.session.plans.firstOrNull { it.id == id }?.parameters
+            }
+            parameters?.includeLocalMeta == true
+        }
+        val data = stringResource(if (isRevision) R.string.ai_revision_send_data else R.string.ai_send_data)
+        val metaData = stringResource(R.string.ai_send_data_meta)
         SendDialog(
             request,
             state.apiTarget,
             viewModel::onSendConfirm,
             viewModel::onSendDismiss,
-            dataText = stringResource(if (isRevision) R.string.ai_revision_send_data else R.string.ai_send_data),
+            dataText = if (sendsMeta) "$data $metaData" else data,
         )
     }
 }
@@ -190,6 +188,7 @@ private fun AssistantStepContent(
         AssistantStep.FORM -> FormStep(
             snapshot = snapshot,
             form = session.form,
+            hasLocalMeta = state.localMeta != null,
             onFormChange = viewModel::onFormChange,
             onSubmit = viewModel::onFormSubmit,
             modifier = modifier,

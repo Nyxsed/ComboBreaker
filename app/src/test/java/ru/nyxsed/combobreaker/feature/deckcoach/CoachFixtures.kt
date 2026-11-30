@@ -55,6 +55,7 @@ object CoachFixtures {
         main: String = "",
         side: String = "",
         swaps: String = "",
+        alternative: String = "",
         notes: String = "\"Count the damage.\"",
         sources: String = "",
     ) = """
@@ -67,8 +68,11 @@ object CoachFixtures {
          "goodHands":[$goodHands],"badHands":[$badHands],
          "mulligan":{"keep":["Two lands and burn"],"mulligan":["No lands"],"valuableCardRefs":["MB_002"],"riskyKeeps":[]},
          "mainboardSuggestions":[$main],"sideboardSuggestions":[$side],"swaps":[$swaps],
+         "alternativeSideboard":{"overview":"Against the field.","cards":[$alternative]},
          "notes":[$notes],"assumptions":["A usual metagame"],"warnings":[],"sources":[$sources]}
     """.trimIndent()
+
+    fun sideboardCard(card: String, quantity: Int) = """{"card":$card,"quantity":$quantity,"reason":"For {R}."}"""
 
     val generation = DeckCoachGeneration(
         interaction = AIInteractionMode.MANUAL,

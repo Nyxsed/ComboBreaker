@@ -132,6 +132,12 @@ data class MatchupEditorUiState(
     val areCommentsShown: Boolean = false,
     val commentEdit: CommentEdit? = null,
     val commentPendingDeletion: MatchupComment? = null,
+    /**
+     * For a new matchup: the saved local metagame of its format, shown as a suggestion of whom to
+     * prepare for. Nothing is taken from it by the app.
+     */
+    val localMeta: String? = null,
+    val isLocalMetaShown: Boolean = false,
 )
 
 /**

@@ -22,9 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,7 +39,6 @@ import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedCheckbox
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
-import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
@@ -62,6 +59,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeM
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.FieldLabel
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.LocalMetaChoice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.llmErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
@@ -98,14 +96,8 @@ fun DeckCoachScreen(
     viewModel: DeckCoachGenerationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // A second tap on the tab: leave only after the same confirmation, then go to the tab's root.
-    var leaveToTabRoot by remember { mutableStateOf<(() -> Unit)?>(null) }
-    InterceptTabReselect(enabled = state.hasUnsavedResult) { proceed ->
-        leaveToTabRoot = proceed
-        viewModel.onLeaveRequest()
-    }
     LaunchedEffect(state.isClosed) {
-        if (state.isClosed) leaveToTabRoot?.invoke() ?: onClose()
+        if (state.isClosed) onClose()
     }
     BackHandler(enabled = !state.isClosed, onBack = viewModel::onBack)
 
@@ -179,10 +171,7 @@ fun DeckCoachScreen(
         QuestionDialog(
             question = question,
             onConfirm = viewModel::onQuestionConfirm,
-            onDismiss = {
-                leaveToTabRoot = null
-                viewModel.onQuestionDismiss()
-            },
+            onDismiss = viewModel::onQuestionDismiss,
         )
     }
     if (state.isConfirmingSend) {
@@ -196,7 +185,11 @@ fun DeckCoachScreen(
             target = state.apiTarget,
             onConfirm = viewModel::onSendConfirm,
             onDismiss = viewModel::onSendDismiss,
-            dataText = stringResource(if (sendsNotes) R.string.coach_send_data_notes else R.string.coach_send_data),
+            dataText = listOfNotNull(
+                stringResource(if (sendsNotes) R.string.coach_send_data_notes else R.string.coach_send_data),
+                stringResource(R.string.ai_send_data_meta)
+                    .takeIf { state.localMeta != null && state.session.parameters.includeLocalMeta },
+            ).joinToString(" "),
         )
     }
 }
@@ -239,6 +232,12 @@ private fun CoachForm(
         val withoutData = snapshot.cards.count { it.typeLine == null && it.oracleText == null }
         if (withoutData > 0) {
             NoticeBanner(stringResource(R.string.ai_cards_without_data, withoutData, snapshot.cards.size))
+        }
+        if (state.localMeta != null) {
+            LocalMetaChoice(
+                checked = parameters.includeLocalMeta,
+                onCheckedChange = { value -> viewModel.onParametersChange { it.copy(includeLocalMeta = value) } },
+            )
         }
         FormTextField(
             value = parameters.localMetaNotes,

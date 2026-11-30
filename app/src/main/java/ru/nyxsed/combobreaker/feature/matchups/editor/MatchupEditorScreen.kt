@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -71,7 +72,6 @@ import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.DeckFormatDropdown
-import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
@@ -88,6 +88,8 @@ object MatchupEditorTestTags {
     const val MENU = "matchup_editor_menu"
     const val BALANCE_WARNING = "matchup_editor_balance_warning"
     const val REGENERATE = "matchup_editor_regenerate"
+    const val LOCAL_META = "matchup_editor_local_meta"
+    const val LOCAL_META_TEXT = "matchup_editor_local_meta_text"
     const val COMMENTS = "matchup_editor_comments"
     const val COMMENT_FIELD = "matchup_editor_comment_field"
     const val COMMENT_SAVE = "matchup_editor_comment_save"
@@ -122,6 +124,7 @@ data class MatchupEditorActions(
     val onDiscardDismiss: () -> Unit = {},
     val onErrorShown: () -> Unit = {},
     val onRegenerate: () -> Unit = {},
+    val onToggleLocalMeta: () -> Unit = {},
     val onToggleComments: () -> Unit = {},
     val onCommentEdit: (MatchupComment) -> Unit = {},
     val onCommentEditChange: (String) -> Unit = {},
@@ -141,10 +144,8 @@ fun MatchupEditorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
-    // Set while leaving was asked for by a second tap on the tab: it goes to the tab's root.
-    var leaveToTabRoot by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(state.isFinished) {
-        if (state.isFinished) leaveToTabRoot?.invoke() ?: onClose()
+        if (state.isFinished) onClose()
     }
     LaunchedEffect(state.copiedMatchupId) {
         state.copiedMatchupId?.let { onOpenCopy(viewModel.deckId, it) }
@@ -152,10 +153,6 @@ fun MatchupEditorScreen(
     // The system back button must not silently drop unsaved changes.
     val isDirty = (state.content as? UiState.Success)?.data?.isDirty == true
     BackHandler(enabled = isDirty, onBack = viewModel::onBack)
-    InterceptTabReselect(enabled = isDirty) { proceed ->
-        leaveToTabRoot = proceed
-        viewModel.onBack()
-    }
 
     MatchupEditorContent(
         state = state,
@@ -179,12 +176,10 @@ fun MatchupEditorScreen(
             onDeleteConfirm = viewModel::onDeleteConfirm,
             onDeleteDismiss = viewModel::onDeleteDismiss,
             onDiscardConfirm = viewModel::onDiscardConfirm,
-            onDiscardDismiss = {
-                leaveToTabRoot = null
-                viewModel.onDiscardDismiss()
-            },
+            onDiscardDismiss = viewModel::onDiscardDismiss,
             onErrorShown = viewModel::onErrorShown,
             onRegenerate = { viewModel.matchupId?.let { onRegenerate(viewModel.deckId, it) } },
+            onToggleLocalMeta = viewModel::onToggleLocalMeta,
             onToggleComments = viewModel::onToggleComments,
             onCommentEdit = viewModel::onCommentEdit,
             onCommentEditChange = viewModel::onCommentEditChange,
@@ -237,6 +232,7 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
                     }
                 }
                 detailsFields(editor, state.error, actions)
+                state.localMeta?.let { localMetaSuggestion(it, state.isLocalMetaShown, actions.onToggleLocalMeta) }
                 matchupHistory(editor, state, actions)
                 orderedPlan(editor, state.selectedOrder, actions)
                 sideboardPlan(editor, state.selectedOrder, state.selectedAction, actions)
@@ -269,6 +265,30 @@ private fun LazyListScope.detailsFields(editor: EditorContent, error: AppError?,
             onFormatChange = actions.onFormatChange,
             modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
         )
+    }
+}
+
+/** The metagame of the matchup's format to look into while naming the opponent; collapsed at first. */
+private fun LazyListScope.localMetaSuggestion(text: String, isShown: Boolean, onToggle: () -> Unit) {
+    item(key = "local_meta") {
+        Column(Modifier.padding(horizontal = Spacing.m)) {
+            TertiaryButton(onClick = onToggle, modifier = Modifier.testTag(MatchupEditorTestTags.LOCAL_META)) {
+                Text(
+                    stringResource(
+                        if (isShown) R.string.matchup_editor_hide_meta else R.string.matchup_editor_show_meta,
+                    ),
+                )
+            }
+            if (isShown) {
+                SelectionContainer {
+                    ManaText(
+                        text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag(MatchupEditorTestTags.LOCAL_META_TEXT),
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -59,7 +59,8 @@ object ExternalCardRules {
     /** The names of all cards from outside the deck. */
     fun names(report: DeckCoachReport): List<String> =
         ((report.mainboardSuggestions + report.sideboardSuggestions).mapNotNull { it.card } +
-            report.swaps.flatMap { listOf(it.remove, it.add) })
+            report.swaps.flatMap { listOf(it.remove, it.add) } +
+            report.alternativeSideboard?.cards.orEmpty().map { it.card })
             .mapNotNull { it.external?.name }
 
     /** @return [validation] with the cards marked, and the items about unusable cards moved to the rejected. */
@@ -109,13 +110,27 @@ object ExternalCardRules {
                 null
             }
         }
+        val alternative = report.alternativeSideboard?.let { sideboard ->
+            val cards = sideboard.cards.mapNotNull { entry ->
+                val (checked, issue) = check(entry.card, entry.quantity)
+                if (issue == null) {
+                    entry.copy(card = checked)
+                } else {
+                    rejected += RejectedItem(CoachPart.ALTERNATIVE_SIDEBOARD, entry.card.name, issue)
+                    null
+                }
+            }
+            sideboard.copy(cards = cards).takeIf { cards.isNotEmpty() }
+        }
         val checkedReport = report.copy(
+            alternativeSideboard = alternative,
             mainboardSuggestions = suggestions(CoachPart.MAIN_SUGGESTION, report.mainboardSuggestions),
             sideboardSuggestions = suggestions(CoachPart.SIDE_SUGGESTION, report.sideboardSuggestions),
             swaps = swaps,
         )
         val unverified = ((checkedReport.mainboardSuggestions + checkedReport.sideboardSuggestions)
-            .mapNotNull { it.card } + checkedReport.swaps.map { it.add })
+            .mapNotNull { it.card } + checkedReport.swaps.map { it.add } +
+            checkedReport.alternativeSideboard?.cards.orEmpty().map { it.card })
             .mapNotNull { it.external }
             .filter { it.check == ExternalCheck.UNVERIFIED }
             .distinctBy { key(it.name) }

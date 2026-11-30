@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMetagameRepository
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -65,6 +66,7 @@ class BackupRepositoryTest {
         val matchups = OfflineMatchupRepository(db, TestData.CLOCK)
         val ai = OfflineAiMatchupRepository(db)
         val coach = OfflineDeckCoachRepository(db)
+        val metagames = OfflineMetagameRepository(db, TestData.CLOCK)
         val backup = RoomBackupRepository(db, TestData.CLOCK)
         val snapshot = ObserveDeckSnapshotUseCase(decks)
 
@@ -98,6 +100,23 @@ class BackupRepositoryTest {
     fun tearDown() {
         source.db.close()
         target.db.close()
+    }
+
+    @Test
+    fun `metagames are added only to formats that have none`() = runBlocking {
+        source.metagames.saveMetagame(DeckFormat.PAUPER, "  Many Elves \n").value()
+        source.metagames.saveMetagame(DeckFormat.MODERN, "Tron").value()
+        target.metagames.saveMetagame(DeckFormat.PAUPER, "My own").value()
+
+        val file = (source.backup.create() as BackupResult.Success).value
+        val report = (target.backup.import(file.text, DuplicateDecks.SKIP) as BackupResult.Success).value
+
+        assertEquals(BackupContents(metagames = 2), file.contents)
+        assertEquals(ImportReport(BackupContents(metagames = 1), skippedDecks = 0, skippedMetagames = 1), report)
+        assertEquals(
+            mapOf(DeckFormat.MODERN to "Tron", DeckFormat.PAUPER to "My own"),
+            target.metagames.observeMetagames().first().associate { it.format to it.text },
+        )
     }
 
     private val cards = listOf(

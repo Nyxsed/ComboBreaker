@@ -35,6 +35,7 @@ private fun CoachPart.labelRes(): Int = when (this) {
     CoachPart.MAIN_SUGGESTION -> R.string.coach_part_main_suggestion
     CoachPart.SIDE_SUGGESTION -> R.string.coach_part_side_suggestion
     CoachPart.SWAP -> R.string.coach_part_swap
+    CoachPart.ALTERNATIVE_SIDEBOARD -> R.string.coach_part_alternative_sideboard
 }
 
 @Composable
@@ -61,6 +62,8 @@ private fun coachIssueText(issue: CoachIssue): String = when (issue) {
     is CoachIssue.TooManyCopies ->
         stringResource(R.string.coach_issue_too_many_copies, issue.name, issue.requested, issue.available)
     is CoachIssue.OverCopyLimit -> stringResource(R.string.coach_issue_copy_limit, issue.name, issue.limit)
+    is CoachIssue.SideboardTooLarge ->
+        stringResource(R.string.coach_issue_sideboard_too_large, issue.cards, issue.limit)
     CoachIssue.EmptyText -> stringResource(R.string.coach_issue_empty)
     is CoachIssue.SameCard -> stringResource(R.string.coach_issue_same_card, issue.name)
     is CoachIssue.CardNotFound -> stringResource(R.string.coach_issue_not_found, issue.name)

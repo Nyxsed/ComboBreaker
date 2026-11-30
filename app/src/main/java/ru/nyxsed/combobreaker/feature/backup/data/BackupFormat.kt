@@ -31,13 +31,19 @@ data class BackupFile(
     val createdAt: Long,
     val cards: List<BackupCard>,
     val decks: List<BackupDeck>,
+    /** Local metagames of formats; absent in files written before them. */
+    val metagames: List<BackupMetagame> = emptyList(),
 ) {
     fun contents() = BackupContents(
         decks = decks.size,
         matchups = decks.sumOf { it.matchups.size },
         analyses = decks.sumOf { it.analyses.size },
+        metagames = metagames.size,
     )
 }
+
+@Serializable
+data class BackupMetagame(val format: DeckFormat, val text: String, val updatedAt: Long)
 
 @Serializable
 data class BackupCard(
@@ -202,6 +208,8 @@ object BackupFormat {
         if (ids.size != file.cards.size) return false
         if (file.cards.any { it.name.isBlank() }) return false
         if (file.cards.map { it.name.trim().lowercase() }.toSet().size != file.cards.size) return false
+        if (file.metagames.any { it.text.isBlank() }) return false
+        if (file.metagames.map { it.format }.toSet().size != file.metagames.size) return false
         return file.decks.all { deck ->
             deck.name.isNotBlank() &&
                 listOfNotNull(deck.faceCardId, deck.secondFaceCardId).all { it in ids } &&

@@ -44,9 +44,9 @@ enum class CardFinderViewMode {
 
 data class CardFinderContent(
     val result: CardFinderResult,
-    /** Matches of [result]; empty unless it is [CardFinderResult.ForDeck]. */
+    /** Matches of [result] with pictures. */
     val items: List<CardFinderItem>,
-    /** Saved decks to choose the active one from. */
+    /** Saved decks, for the faces of the decks the cards were found in. */
     val decks: List<DeckSummary>,
 ) {
     /** [items] grouped by the other decks. */
@@ -54,52 +54,45 @@ data class CardFinderContent(
 }
 
 data class CardFinderUiState(
-    /** `Empty`: there are no decks at all. */
     val content: UiState<CardFinderContent> = UiState.Loading,
-    val isSwitchingDeck: Boolean = false,
     val actionError: AppError? = null,
     val viewMode: CardFinderViewMode = CardFinderViewMode.BY_CARD,
 )
 
+/** Cards of the deck of the page it is on, found in the other saved decks. */
 @HiltViewModel
 class CardFinderViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val deckRepository: DeckRepository,
-    private val findCardsInOtherDecks: FindCardsInOtherDecksUseCase,
+    deckRepository: DeckRepository,
+    findCardsInOtherDecks: FindCardsInOtherDecksUseCase,
     private val cardImages: CardImageSource,
     private val settings: CardFinderSettingsRepository,
 ) : ViewModel() {
 
+    /** `DeckDetailsRoute.deckId`. */
+    private val deckId: Long = checkNotNull(savedStateHandle["deckId"])
     private val retryTrigger = RetryTrigger()
-    private val isSwitchingDeck = MutableStateFlow(false)
     private val actionError = MutableStateFlow<AppError?>(null)
 
     private val content = retryTrigger.restartable {
-        combine(findCardsInOtherDecks(), deckRepository.observeDeckSummaries()) { result, decks ->
+        combine(findCardsInOtherDecks(deckId), deckRepository.observeDeckSummaries()) { result, decks ->
             CardFinderContent(
                 result = result,
-                items = (result as? CardFinderResult.ForDeck)?.matches.orEmpty().map { match ->
+                items = result.matches.map { match ->
                     CardFinderItem(match, cardImages.imageUrls(match.name, match.printing))
                 },
                 decks = decks,
             )
-        }.asUiState(isEmpty = { it.result == CardFinderResult.NoDecks })
+        }.asUiState()
     }
 
     private val viewMode = savedStateHandle.getStateFlow(VIEW_MODE_KEY, CardFinderViewMode.BY_CARD.name)
 
     val uiState: StateFlow<CardFinderUiState> =
-        combine(content, isSwitchingDeck, actionError, viewMode) { content, isSwitching, error, mode ->
-            CardFinderUiState(content, isSwitching, error, CardFinderViewMode.valueOf(mode))
+        combine(content, actionError, viewMode) { content, error, mode ->
+            CardFinderUiState(content, error, CardFinderViewMode.valueOf(mode))
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CardFinderUiState())
-
-    fun onDeckSelected(deckId: Long) {
-        isSwitchingDeck.update { false }
-        viewModelScope.launch {
-            deckRepository.setActiveDeck(deckId).onFailure { error -> actionError.update { error } }
-        }
-    }
 
     fun onViewModeSelected(mode: CardFinderViewMode) {
         savedStateHandle[VIEW_MODE_KEY] = mode.name
@@ -111,9 +104,11 @@ class CardFinderViewModel @Inject constructor(
         }
     }
 
-    fun onSwitchDeckRequest() = isSwitchingDeck.update { true }
-
-    fun onSwitchDeckDismiss() = isSwitchingDeck.update { false }
+    fun onIncludeBasicLandsChange(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setIncludeBasicLands(enabled).onFailure { error -> actionError.update { error } }
+        }
+    }
 
     fun onActionErrorShown() = actionError.update { null }
 

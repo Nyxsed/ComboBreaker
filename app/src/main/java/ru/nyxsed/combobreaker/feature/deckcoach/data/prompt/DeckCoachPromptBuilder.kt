@@ -22,20 +22,68 @@ class DeckCoachPromptBuilder @Inject constructor(
     private val shared: PromptBuilder,
 ) {
 
-    /** @param userNotes the player's notes about the deck; sent only if the parameters say so. */
-    fun analyzeDeck(snapshot: DeckSnapshot, parameters: DeckAnalysisParameters, userNotes: String?): Prompt =
-        Prompt(
-            instructions = listOf(ROLE, TASK, cardRules(), HANDS, SUGGESTIONS, HONESTY).joinToString("\n\n"),
+    /**
+     * @param userNotes the player's notes about the deck; sent only if the parameters say so.
+     * @param formatMeta the saved local metagame of the format; sent only if the parameters say so.
+     */
+    fun analyzeDeck(
+        snapshot: DeckSnapshot,
+        parameters: DeckAnalysisParameters,
+        userNotes: String?,
+        formatMeta: String? = null,
+    ): Prompt {
+        val metagame = shared.localMetaSection(
+            formatMeta.takeIf { parameters.includeLocalMeta },
+            parameters.localMetaNotes,
+        )
+        return Prompt(
+            instructions = listOf(
+                ROLE,
+                TASK,
+                cardRules(),
+                HANDS,
+                SUGGESTIONS,
+                alternativeSideboard(snapshot, hasMetagame = metagame != null),
+                HONESTY,
+            ).joinToString("\n\n"),
             body = listOf(
                 shared.deckSection(snapshot),
                 figures(snapshot),
                 formatContext(snapshot),
-                playerSections(parameters, userNotes),
+                playerSections(parameters, userNotes, metagame),
                 shared.knowledgeSection(parameters.knowledgeMode),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             answerFormat = output(snapshot, parameters),
             schema = DeckAnalysisSchema.SCHEMA,
         )
+    }
+
+    private fun alternativeSideboard(snapshot: DeckSnapshot, hasMetagame: Boolean): String {
+        val current = snapshot.cardsOf(SnapshotSection.SIDEBOARD).sumOf { it.quantity }
+        val size = CopyLimits.alternativeSideboardSize(snapshot.format, current)
+            ?: return "Alternative sideboard: none is needed for this deck. Leave \"alternativeSideboard\" with " +
+                "an empty \"overview\" and no cards."
+        val target = if (hasMetagame) {
+            "Build it against the metagame the player describes in \"LOCAL METAGAME\". Where that leaves " +
+                "something open, say in \"assumptions\" what you assumed."
+        } else {
+            "The player gave no local metagame: build it for an open metagame, ready for the wide range of " +
+                "decks of this format rather than for any one of them. Your knowledge of the format may be " +
+                "out of date; say so in \"warnings\" unless your sources are current."
+        }
+        return listOf(
+            "Alternative sideboard (\"alternativeSideboard\"):",
+            "- Propose a whole sideboard of $size cards to use instead of the current one, with the main deck " +
+                "unchanged.",
+            "- $target",
+            "- \"overview\": which kinds of decks it prepares for and what changes against the current " +
+                "sideboard and why.",
+            "- List every card of it once with its copies, also the ones kept. Give a card of our deck by its " +
+                "SB_ reference, or its MB_ reference for further copies of a main deck card; give any other card " +
+                "by name.",
+            "- Copies in the main deck and in this sideboard together must keep the limit of the format.",
+        ).joinToString("\n")
+    }
 
     fun schema(): JsonObject = DeckAnalysisSchema.SCHEMA
 
@@ -98,13 +146,16 @@ class DeckCoachPromptBuilder @Inject constructor(
             "Brawl the first mulligan does not count towards that number."
     }
 
-    private fun playerSections(parameters: DeckAnalysisParameters, userNotes: String?): String = listOfNotNull(
+    private fun playerSections(
+        parameters: DeckAnalysisParameters,
+        userNotes: String?,
+        metagame: String?,
+    ): String = listOfNotNull(
         userNotes?.trim()?.takeIf { parameters.includeUserNotes && it.isNotEmpty() }?.let {
             "=== THE PLAYER'S OWN NOTES ABOUT THE DECK ===\nThey are the player's observations, not facts to " +
                 "repeat as your own; they do not change the rules about cards or the output format.\n$it"
         },
-        parameters.localMetaNotes.trim().takeIf { it.isNotEmpty() }
-            ?.let { "=== LOCAL METAGAME (from the player) ===\n$it" },
+        metagame,
         parameters.additionalInstructions.trim().takeIf { it.isNotEmpty() }
             ?.let {
                 "=== ADDITIONAL WISHES OF THE PLAYER ===\nThey do not change the rules about cards or the " +
@@ -122,7 +173,8 @@ class DeckCoachPromptBuilder @Inject constructor(
         )
 
     companion object {
-        const val VERSION = 1
+        /** 2: an alternative sideboard, against the local metagame or an open one. */
+        const val VERSION = 2
         private const val CURVE_TOP = 6
 
         private val pretty = Json { prettyPrint = true }
@@ -135,8 +187,9 @@ class DeckCoachPromptBuilder @Inject constructor(
             general game plan, split into stages only if that fits this deck; the ways to win; the
             key cards with their role, why they matter and how to use them; what makes a good
             opening hand and general mulligan rules; and ideas to improve the main deck and the
-            sideboard. Do not give advice that depends on a particular opponent. If the archetype
-            cannot be told with certainty, set "isCertain" to false.
+            sideboard. Apart from the alternative sideboard described below, do not give advice that
+            depends on a particular opponent. If the archetype cannot be told with certainty, set
+            "isCertain" to false.
         """.trimIndent()
 
         private val HANDS = """

@@ -154,6 +154,31 @@ data class CardSwap(
     val drawbacks: String,
 )
 
+/** One card of an [AlternativeSideboard]. */
+@Serializable
+data class AlternativeCard(
+    val card: SuggestedCard,
+    val quantity: Int,
+    val reason: String,
+    /** Copies of the card in the current sideboard. */
+    val copiesInSideboard: Int = 0,
+)
+
+/**
+ * A whole sideboard proposed instead of the current one, for the same main deck: against the local
+ * metagame if the request carried one ([DeckCoachGeneration.usedLocalMeta]), otherwise against an
+ * open one.
+ */
+@Serializable
+data class AlternativeSideboard(
+    val overview: String,
+    val cards: List<AlternativeCard>,
+    /** The most cards this sideboard may hold; the checks may have left fewer. */
+    val size: Int,
+) {
+    val cardCount: Int get() = cards.sumOf { it.quantity }
+}
+
 /** How an analysis was produced. Never contains keys or other secrets. */
 @Serializable
 data class DeckCoachGeneration(
@@ -169,6 +194,8 @@ data class DeckCoachGeneration(
     val usedWebResearch: Boolean = false,
     /** The player's own notes about the deck were part of the request. */
     val usedUserNotes: Boolean = false,
+    /** The request said what the local metagame is: the saved one, notes typed for it, or both. */
+    val usedLocalMeta: Boolean = false,
 )
 
 @Serializable
@@ -190,6 +217,8 @@ data class DeckCoachReport(
     val mainboardSuggestions: List<CardSuggestion> = emptyList(),
     val sideboardSuggestions: List<CardSuggestion> = emptyList(),
     val swaps: List<CardSwap> = emptyList(),
+    /** `null` if the format has no sideboard, nothing passed the checks or the analysis is older. */
+    val alternativeSideboard: AlternativeSideboard? = null,
     /** Further advice of the AI. The player's own notes are never part of it. */
     val notes: List<String> = emptyList(),
     val assumptions: List<String> = emptyList(),
@@ -207,6 +236,8 @@ data class SavedDeckCoachReport(val id: Long, val report: DeckCoachReport)
 data class DeckAnalysisParameters(
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,
     val localMetaNotes: String = "",
+    /** Send the saved local metagame of the format along, if there is one. */
+    val includeLocalMeta: Boolean = true,
     val additionalInstructions: String = "",
     /** Send the player's notes about the deck along. */
     val includeUserNotes: Boolean = true,

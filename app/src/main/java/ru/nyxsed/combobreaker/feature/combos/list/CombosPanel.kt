@@ -30,10 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
@@ -69,7 +69,6 @@ import ru.nyxsed.combobreaker.feature.combos.comboTitle
 import ru.nyxsed.combobreaker.feature.combos.explanationRes
 import ru.nyxsed.combobreaker.feature.combos.labelRes
 import ru.nyxsed.combobreaker.feature.combos.missingText
-import java.time.Instant
 
 object CombosTestTags {
     const val LIST = "combos_list"
@@ -90,17 +89,11 @@ data class CombosActions(
     val onCardQueryChange: (String) -> Unit = {},
 )
 
-/**
- * Combos of a deck, used both as a tab of the deck page and by the bottom "Combos" tab.
- *
- * @param noDeckContent shown when there is no deck.
- */
+/** Combos of a deck, a tab both of the deck page and of play mode. */
 @Composable
 fun CombosPanel(
     onComboClick: (deckId: Long, comboId: String) -> Unit,
     modifier: Modifier = Modifier,
-    noDeckContent: @Composable () -> Unit = {},
-    topPadding: Dp = Spacing.m,
     viewModel: CombosViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,8 +107,6 @@ fun CombosPanel(
             onCardQueryChange = viewModel::onCardQueryChange,
         ),
         modifier = modifier,
-        noDeckContent = noDeckContent,
-        topPadding = topPadding,
     )
 }
 
@@ -124,22 +115,19 @@ fun CombosPanelContent(
     state: CombosUiState,
     actions: CombosActions,
     modifier: Modifier = Modifier,
-    noDeckContent: @Composable () -> Unit = {},
-    topPadding: Dp = Spacing.m,
 ) {
     val listState = rememberLazyListState()
     UiStateContent(
         state = state.content,
         modifier = modifier,
         onRetry = actions.onRetryLoading,
-        empty = noDeckContent,
     ) { data ->
         LazyColumn(
             state = listState,
             modifier = modifier
                 .fillMaxSize()
                 .testTag(CombosTestTags.LIST),
-            contentPadding = PaddingValues(start = Spacing.m, top = topPadding, end = Spacing.m, bottom = Spacing.m),
+            contentPadding = PaddingValues(start = Spacing.m, top = Spacing.m, end = Spacing.m, bottom = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             notices(state, data, actions)
@@ -309,7 +297,7 @@ private fun NoCardMatches(query: String) {
     )
 }
 
-/** The "Combos" tab: complete combos only, never mixed with potential ones. */
+/** Play mode: complete combos only, never mixed with potential ones. */
 private fun LazyListScope.completeResults(state: CombosUiState, data: CombosData, actions: CombosActions) {
     val complete = state.completeMatches
     if (complete.isEmpty()) {

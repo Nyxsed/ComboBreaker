@@ -31,11 +31,6 @@
     <string name="error_invalid_sideboard_plan">План сайдборда не соответствует составу колоды. Исправьте отмеченные карты.</string>
 
     <!-- Navigation -->
-    <string name="nav_decks">Колоды</string>
-    <string name="nav_play_mode">Игра</string>
-    <string name="nav_card_finder">Поиск карт</string>
-    <string name="nav_combos">Комбо</string>
-    <string name="nav_settings">Настройки</string>
 
     <!-- Deck formats -->
     <string name="format_other">Другой формат</string>
@@ -179,12 +174,8 @@
 
     <!-- feature/playmode -->
     <string name="play_mode_title">Режим игры</string>
-    <string name="play_mode_no_decks_title">Колод пока нет</string>
-    <string name="play_mode_no_decks_message">Импортируйте колоду и подготовьте для неё матчапы — здесь появятся готовые планы.</string>
-    <string name="action_go_to_decks">Перейти к колодам</string>
-    <string name="deck_picker_title">Выберите активную колоду</string>
-    <string name="deck_picker_active">Активная колода</string>
-    <string name="deck_picker_switch">Сменить</string>
+    <string name="play_mode_hint">Готовые планы против соперников этой колоды: что добавить и убрать, когда ходите первыми или вторыми, и совет по игре. После матча можно оставить комментарий.</string>
+    <string name="play_mode_tab_opponents">Соперники</string>
     <string name="play_mode_choose_opponent">Против кого играете?</string>
     <string name="play_order_counts">%1$s: добавить %2$d · убрать %3$d</string>
     <string name="play_mode_no_matchups_title">Для этой колоды нет матчапов</string>
@@ -223,22 +214,20 @@
     <string name="card_image_description">Изображение карты %1$s</string>
 
     <!-- feature/cardfinder -->
-    <string name="card_finder_title">Поиск карт в колодах</string>
-    <string name="card_finder_disclaimer">Карты активной колоды, найденные в других сохранённых деклистах. Карта в деклисте не означает, что она физически лежит в той колоде или свободна.</string>
-    <string name="card_finder_no_decks_message">Импортируйте хотя бы две колоды, чтобы увидеть, в каких из них есть одни и те же карты.</string>
+    <string name="card_finder_disclaimer">Карты этой колоды, найденные в других сохранённых деклистах. Карта в деклисте не означает, что она физически лежит в той колоде или свободна.</string>
     <string name="card_finder_no_other_decks">Других сохранённых колод нет, искать негде. Добавьте ещё одну колоду.</string>
-    <string name="card_finder_active_deck_empty">В активной колоде нет карт в разделах основной колоды, сайдборда, командира и компаньона.</string>
+    <string name="card_finder_deck_empty">В этой колоде нет карт в разделах основной колоды, сайдборда, командира и компаньона.</string>
     <string name="card_finder_no_matches">Ни одной карты этой колоды нет в других ваших деклистах.</string>
     <string name="card_finder_summary">Найдено карт: %1$d · проверено других колод: %2$d</string>
     <string name="card_finder_view_by_card">По картам</string>
     <string name="card_finder_view_by_deck">По колодам</string>
     <string name="card_finder_cards_in_deck">Найдено карт: %1$d</string>
-    <string name="card_finder_same_format">Только колоды того же формата (%1$s)</string>
+    <string name="card_finder_same_format">Тот же формат</string>
+    <string name="card_finder_basic_lands">Базовые земли</string>
     <string name="card_finder_no_decks_of_format">Других колод этого формата нет. Выключите фильтр, чтобы искать во всех колодах.</string>
-    <string name="card_finder_in_active_deck">В активной колоде: %1$s</string>
+    <string name="card_finder_in_this_deck">В этой колоде: %1$s</string>
 
     <!-- feature/combos -->
-    <string name="combos_title">Комбинации</string>
     <string name="combos_coverage">Показаны только комбинации из базы %1$s, созданной для Commander. Это не все возможные комбинации Magic.</string>
     <string name="combos_not_commander_format">Это не Commander-колода. База %1$s ориентирована на Commander (EDH): комбинации других форматов могут отсутствовать, а категории рассчитаны по правилам Commander.</string>
     <string name="combos_no_commander">В колоде нет раздела с командиром, поэтому комбинации, которым нужен определённый командир, показаны отдельно.</string>
@@ -253,8 +242,6 @@
     <string name="combos_none_title">Комбинации не найдены</string>
     <string name="combos_none_message">В базе %1$s нет комбинаций, которые есть в колоде или которым не хватает одного элемента.</string>
     <string name="combos_category_empty">В этой категории комбинаций нет.</string>
-    <string name="combos_no_deck_title">Нет активной колоды</string>
-    <string name="combos_no_deck_message">Добавьте колоду, чтобы увидеть здесь её комбинации.</string>
 
     <string name="combo_category_included">Есть в колоде</string>
     <string name="combo_category_included_explanation">В колоде есть всё, что нужно этим комбинациям.</string>
@@ -559,11 +546,6 @@
     <string name="notice_error">Ошибка</string>
     <string name="notice_info">Обратите внимание</string>
     <string name="deck_tile_counts">%1$s · сайдборд %2$d</string>
-    <string name="deck_stat_deck">Колода</string>
-    <string name="deck_stat_sideboard">Сайдборд</string>
-    <string name="deck_stat_lands">Земли</string>
-    <string name="deck_stat_creatures">Существа</string>
-    <string name="deck_stat_mana_value">Ср. мана</string>
     <string name="settings_theme_entry">Тема</string>
     <string name="settings_current_theme">%1$s, светлая или тёмная</string>
     <string name="theme_system_short">Система</string>
@@ -583,6 +565,7 @@
 
     <!-- Deck Coach -->
     <string name="deck_details_tab_coach">Тренер</string>
+    <string name="deck_details_tab_finder">Поиск</string>
     <string name="coach_title">Тренер колоды</string>
     <string name="coach_analysis_title">Анализ колоды</string>
     <string name="coach_generate">Создать анализ колоды</string>
@@ -706,7 +689,7 @@
     <string name="settings_backup_description">Сохранить данные в файл или добавить из файла</string>
     <string name="backup_title">Экспорт и импорт</string>
     <string name="backup_export_section">Экспорт в файл</string>
-    <string name="backup_export_description">Все колоды с заметками, матчапами, AI-планами и анализами колод — в одном файле, место для которого выбираете вы.</string>
+    <string name="backup_export_description">Все колоды с заметками, матчапами, AI-планами и анализами колод, а также локальная мета форматов — в одном файле, место для которого выбираете вы.</string>
     <string name="backup_export_excluded">API-ключи, настройки приложения и найденные комбинации в файл не входят. Файл не зашифрован: ваши заметки записаны в нём открытым текстом.</string>
     <string name="backup_export">Экспортировать в файл</string>
     <string name="backup_import_section">Импорт из файла</string>
@@ -747,4 +730,34 @@
         <item quantity="many">%1$d анализов колод</item>
         <item quantity="other">%1$d анализа колоды</item>
     </plurals>
+
+    <!-- Local metagame -->
+    <string name="metagame_title">Локальная мета</string>
+    <string name="metagame_hint">Что играют там, где играете вы. Один текст на формат: его можно учитывать в запросах к ИИ, и он под рукой при добавлении матчапа.</string>
+    <string name="metagame_empty">Не заполнена</string>
+    <string name="metagame_updated">Обновлена %1$s</string>
+    <string name="metagame_other_format">Другой формат</string>
+    <string name="metagame_editor_title">Мета: %1$s</string>
+    <string name="metagame_field">Локальная мета</string>
+    <string name="metagame_field_hint">Какие колоды вам встречаются и как часто — своими словами</string>
+    <string name="metagame_paste">Вставить из буфера</string>
+    <string name="metagame_clipboard_empty">В буфере обмена нет текста</string>
+    <string name="metagame_will_be_removed">Если сохранить пустой текст, мета этого формата удалится.</string>
+    <string name="metagame_discard_message">Изменения меты будут потеряны.</string>
+    <string name="ai_use_local_meta">Учитывать сохранённую локальную мету формата</string>
+    <string name="ai_send_data_meta">Также отправится сохранённая локальная мета формата.</string>
+    <string name="matchup_editor_show_meta">Показать локальную мету</string>
+    <string name="matchup_editor_hide_meta">Скрыть локальную мету</string>
+    <string name="backup_metagames">локальная мета форматов: %1$d</string>
+    <string name="backup_imported_skipped_metagames">Локальная мета не добавлена для форматов, где уже есть своя: %1$d.</string>
+    <string name="coach_alternative_sideboard">Альтернативный сайдборд</string>
+    <string name="coach_alternative_local">Под вашу локальную мету</string>
+    <string name="coach_alternative_open">Под открытую мету</string>
+    <string name="coach_alternative_hint">Идея ИИ для той же основной колоды. Ваша колода не меняется.</string>
+    <string name="coach_alternative_count">Карт прошло проверку: %1$d, помещается не больше %2$d</string>
+    <string name="coach_alternative_copies">Копий: %1$d</string>
+    <string name="coach_alternative_current">сейчас в сайдборде: %1$d</string>
+    <string name="coach_alternative_new">сейчас в сайдборде нет</string>
+    <string name="coach_part_alternative_sideboard">Альтернативный сайдборд</string>
+    <string name="coach_issue_sideboard_too_large">в нём карт: %1$d, а помещается не больше %2$d</string>
 </resources>

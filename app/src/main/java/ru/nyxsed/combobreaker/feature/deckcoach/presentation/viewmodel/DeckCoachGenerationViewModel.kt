@@ -19,6 +19,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
+import ru.nyxsed.combobreaker.core.model.textOf
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
@@ -68,6 +70,7 @@ data class StoredAnswerInfo(
     val citations: List<ResearchSource> = emptyList(),
     val searchPerformed: Boolean = false,
     val usedUserNotes: Boolean = false,
+    val usedLocalMeta: Boolean = false,
 )
 
 /** The work of one visit, kept across restarts: in the manual mode the user leaves the app. */
@@ -97,6 +100,8 @@ enum class CoachQuestion {
 data class CoachGenerationUiState(
     val deck: UiState<DeckSnapshot> = UiState.Loading,
     val userNotes: String? = null,
+    /** The saved local metagame of the deck's format, if the player has written one. */
+    val localMeta: String? = null,
     val session: CoachSession = CoachSession(),
     val prompt: Prompt? = null,
     /** The checked answer of the preview step. */
@@ -136,6 +141,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
     private val generate: GenerateAiAnswerUseCase,
     observeApiTarget: ObserveApiTargetUseCase,
     private val clock: Clock,
+    metagameRepository: MetagameRepository,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -158,18 +164,29 @@ class DeckCoachGenerationViewModel @Inject constructor(
     // Unreadable settings leave only the manual mode, which needs none of them.
     private val apiTarget = observeApiTarget().catch { emit(ApiTarget()) }
 
-    private val inputs = combine(deck, notes, apiTarget, ::Triple)
+    // Without the metagame the analysis is still possible.
+    private val metagames = retryTrigger.restartable {
+        metagameRepository.observeMetagames().catch { emit(emptyList()) }
+    }
+
+    /** What the player has written and may send along. */
+    private val playerTexts = combine(notes, metagames, ::Pair)
+
+    private val inputs = combine(deck, playerTexts, apiTarget, ::Triple)
 
     val uiState: StateFlow<CoachGenerationUiState> =
-        combine(inputs, session, screen, lookups) { (deck, notes, target), session, screen, lookups ->
+        combine(inputs, session, screen, lookups) { (deck, texts, target), session, screen, lookups ->
             val snapshot = (deck as? UiState.Success)?.data
+            val (notes, metagames) = texts
+            val meta = snapshot?.let { metagames.textOf(it.format) }
             screen.copy(
                 deck = deck,
                 userNotes = notes,
+                localMeta = meta,
                 session = session,
                 apiTarget = target,
                 prompt = if (snapshot != null && session.step == CoachStep.EXCHANGE) {
-                    promptBuilder.analyzeDeck(snapshot, session.parameters, notes)
+                    promptBuilder.analyzeDeck(snapshot, session.parameters, notes, meta)
                 } else {
                     null
                 },
@@ -220,6 +237,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
                 receivedAtMillis = clock.millis(),
                 // The copied prompt carries the notes if the form says so.
                 usedUserNotes = parameters.includeUserNotes && !uiState.value.userNotes.isNullOrBlank(),
+                usedLocalMeta = sendsLocalMeta(parameters, uiState.value.localMeta),
             ),
         )
         when (val result = evaluate(response.toAnswer(), snapshot, parameters)) {
@@ -244,7 +262,8 @@ class DeckCoachGenerationViewModel @Inject constructor(
         if (generationJob?.isActive == true) return
         val parameters = session.value.parameters
         val notes = uiState.value.userNotes
-        val prompt = promptBuilder.analyzeDeck(snapshot, parameters, notes)
+        val meta = uiState.value.localMeta
+        val prompt = promptBuilder.analyzeDeck(snapshot, parameters, notes, meta)
         screen.update { it.copy(isGenerating = true, failure = null) }
         generationJob = viewModelScope.launch {
             val result = generate(
@@ -268,6 +287,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
                             citations = answer.response.citations,
                             searchPerformed = answer.response.searchPerformed,
                             usedUserNotes = parameters.includeUserNotes && !notes.isNullOrBlank(),
+                            usedLocalMeta = sendsLocalMeta(parameters, meta),
                         ),
                     )
                     when (val checked = evaluate(response.toAnswer(), snapshot, parameters)) {
@@ -393,7 +413,12 @@ class DeckCoachGenerationViewModel @Inject constructor(
         citations = answer.citations,
         searchPerformed = answer.searchPerformed,
         usedUserNotes = answer.usedUserNotes,
+        usedLocalMeta = answer.usedLocalMeta,
     )
+
+    /** Whether a request with these parameters says what the local metagame is. */
+    private fun sendsLocalMeta(parameters: DeckAnalysisParameters, formatMeta: String?): Boolean =
+        parameters.includeLocalMeta && !formatMeta.isNullOrBlank() || parameters.localMetaNotes.isNotBlank()
 
     private fun update(change: (CoachSession) -> CoachSession) {
         session.update(change)

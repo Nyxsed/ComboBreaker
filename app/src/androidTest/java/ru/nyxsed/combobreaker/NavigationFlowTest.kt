@@ -2,7 +2,6 @@ package ru.nyxsed.combobreaker
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -17,14 +16,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.app.AppTestTags
-import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
@@ -39,10 +37,8 @@ import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.SideboardAction
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckTestTags
 import ru.nyxsed.combobreaker.core.ui.DeckFaceTestTags
 import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderTestTags
-import ru.nyxsed.combobreaker.feature.combos.CombosTabTestTags
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetailsTestTags
 import ru.nyxsed.combobreaker.feature.combos.list.CombosTestTags
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetailsTestTags
@@ -50,13 +46,13 @@ import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 import ru.nyxsed.combobreaker.feature.matchups.editor.MatchupEditorTestTags
+import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTab
 import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTestTags
 import ru.nyxsed.combobreaker.feature.playmode.plan.PlayPlanTestTags
-import javax.inject.Inject
 
 /**
- * Moving around the app, on local data with pictures unavailable: a second tap on a tab, the
- * links of the card finder and of combo details.
+ * Moving around the app, on local data with pictures unavailable: leaving the matchup editor,
+ * play mode, the links of the card finder and of combo details.
  */
 @HiltAndroidTest
 class NavigationFlowTest {
@@ -139,12 +135,6 @@ class NavigationFlowTest {
         click(tag)
     }
 
-    private fun tapTab(destination: TopLevelDestination) = click(AppTestTags.tab(destination))
-
-    private fun assertTabSelected(destination: TopLevelDestination) {
-        composeRule.onNodeWithTag(AppTestTags.tab(destination)).assertIsSelected()
-    }
-
     private fun openMainDeckMatchupEditor() {
         click(DeckLibraryTestTags.deckItem(mainDeck))
         click(DeckDetailsTestTags.tab(DeckDetailsTab.MATCHUPS))
@@ -162,64 +152,19 @@ class NavigationFlowTest {
     }
 
     @Test
-    fun decksHaveFacesInTheLibraryAndTheActiveDeckBlockIsTheSameOnThreeTabs() {
+    fun decksHaveFacesInTheLibrary() {
         waitForTag(DeckLibraryTestTags.deckItem(mainDeck))
         // The commander deck has a face; so has the other one (its only card).
         assertEquals(2, composeRule.onAllNodesWithTag(DeckFaceTestTags.face(1), useUnmergedTree = true)
             .fetchSemanticsNodes().size)
-
-        listOf(TopLevelDestination.PLAY_MODE, TopLevelDestination.CARD_FINDER, TopLevelDestination.COMBOS)
-            .forEach { tab ->
-                tapTab(tab)
-                waitForTag(ActiveDeckTestTags.BLOCK)
-                assert(exists(DeckFaceTestTags.face(1)))
-                composeRule.onNodeWithText("Main deck").assertIsDisplayed()
-            }
-
-        // Switching on one tab is seen by the others.
-        click(CombosTabTestTags.SWITCH_DECK)
-        click(CombosTabTestTags.deck(otherDeck))
-        tapTab(TopLevelDestination.PLAY_MODE)
-        waitForTag(ActiveDeckTestTags.BLOCK)
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasText("Other deck")).fetchSemanticsNodes().isNotEmpty()
-        }
     }
 
     @Test
-    fun secondTapOnATabReturnsToItsRoot() {
-        // Decks: library -> deck -> matchup editor.
-        openMainDeckMatchupEditor()
-        tapTab(TopLevelDestination.DECKS)
-        assertDeckLibrary()
-
-        // Play: choice -> plan.
-        tapTab(TopLevelDestination.PLAY_MODE)
-        click(PlayModeTestTags.matchup(matchupId))
-        waitForTag(PlayPlanTestTags.TOTALS)
-
-        // Another tab and back keeps the nested screen.
-        tapTab(TopLevelDestination.SETTINGS)
-        tapTab(TopLevelDestination.PLAY_MODE)
-        waitForTag(PlayPlanTestTags.TOTALS)
-
-        tapTab(TopLevelDestination.PLAY_MODE)
-        waitForTag(PlayModeTestTags.matchup(matchupId))
-        assert(!exists(PlayPlanTestTags.TOTALS))
-        assertTabSelected(TopLevelDestination.PLAY_MODE)
-        assertEquals(mainDeck, runBlocking { decks.observeActiveDeck().first()?.id })
-
-        // Tapping the tab at its root changes nothing.
-        tapTab(TopLevelDestination.PLAY_MODE)
-        waitForTag(PlayModeTestTags.matchup(matchupId))
-    }
-
-    @Test
-    fun secondTapAsksBeforeDroppingUnsavedChanges() {
+    fun backAsksBeforeDroppingUnsavedChanges() {
         openMainDeckMatchupEditor()
         scrollAndClick(MatchupEditorTestTags.LIST, MatchupEditorTestTags.increment(SideboardAction.IN, "Test Side"))
 
-        tapTab(TopLevelDestination.DECKS)
+        pressBack()
         composeRule.onNodeWithText(string(R.string.matchup_editor_discard_title)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.matchup_editor_keep_editing)).performClick()
         composeRule.onNodeWithTag(
@@ -227,82 +172,70 @@ class NavigationFlowTest {
             useUnmergedTree = true,
         ).assertTextEquals("2")
 
-        tapTab(TopLevelDestination.DECKS)
+        pressBack()
         composeRule.onNodeWithText(string(R.string.matchup_editor_discard_confirm)).performClick()
-        assertDeckLibrary()
+        waitForTag(DeckDetailsTestTags.MENU)
         val saved = runBlocking { matchups.observeDeckMatchups(mainDeck).first() }
         assertEquals(1, saved.single().changes.single().quantity)
     }
 
+    @Test
+    fun playModeIsOpenedFromTheDeckPageAndBackReturnsThere() {
+        click(DeckLibraryTestTags.deckItem(mainDeck))
+        click(DeckDetailsTestTags.PLAY)
+        click(PlayModeTestTags.matchup(matchupId))
+        waitForTag(PlayPlanTestTags.TOTALS)
+
+        pressBack()
+        waitForTag(PlayModeTestTags.matchup(matchupId))
+        pressBack()
+        waitForTag(DeckDetailsTestTags.PLAY)
+        pressBack()
+        assertDeckLibrary()
+    }
+
     private fun openFinder() {
-        tapTab(TopLevelDestination.CARD_FINDER)
+        click(DeckLibraryTestTags.deckItem(mainDeck))
+        click(DeckDetailsTestTags.tab(DeckDetailsTab.FINDER))
         waitForTag(CardFinderTestTags.card("Test Oracle"))
     }
 
     @Test
-    fun finderCardNameOpensCardDetailsInsideTheFinderTab() {
+    fun finderCardNameOpensCardDetails() {
         openFinder()
         click(CardFinderTestTags.cardName("Test Oracle"))
 
         waitForTag(CardDetailsTestTags.IMAGE)
         composeRule.onNodeWithText("Test Oracle").assertIsDisplayed()
-        assertTabSelected(TopLevelDestination.CARD_FINDER)
 
         pressBack()
-        waitForTag(CardFinderTestTags.card("Test Oracle"))
-
-        // A second tap on the tab does the same.
-        click(CardFinderTestTags.cardName("Test Oracle"))
-        waitForTag(CardDetailsTestTags.IMAGE)
-        tapTab(TopLevelDestination.CARD_FINDER)
         waitForTag(CardFinderTestTags.card("Test Oracle"))
     }
 
     @Test
-    fun finderDeckNameOpensTheDeckInTheDecksTab_andBackReturnsToTheFinder() {
+    fun finderDeckNameOpensThatDeck_andBackReturnsToTheFinder() {
         openFinder()
         click(CardFinderTestTags.deckName("Test Oracle", otherDeck))
 
-        waitForTag(DeckDetailsTestTags.MENU)
+        waitForTag(DeckDetailsTestTags.HERO)
         composeRule.onNodeWithText("Other deck").assertIsDisplayed()
-        assertTabSelected(TopLevelDestination.DECKS)
 
         // System back.
         pressBack()
         waitForTag(CardFinderTestTags.card("Test Oracle"))
-        assertTabSelected(TopLevelDestination.CARD_FINDER)
 
         // The arrow of the screen does the same.
         click(CardFinderTestTags.deckName("Test Oracle", otherDeck))
-        waitForTag(DeckDetailsTestTags.MENU)
+        waitForTag(DeckDetailsTestTags.HERO)
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         waitForTag(CardFinderTestTags.card("Test Oracle"))
-        assertTabSelected(TopLevelDestination.CARD_FINDER)
-
-        // The Decks tab did not keep the page that was closed.
-        tapTab(TopLevelDestination.DECKS)
-        assertDeckLibrary()
     }
 
     @Test
-    fun afterTheUserChoosesATab_backNoLongerJumpsToTheFinder() {
-        openFinder()
-        click(CardFinderTestTags.deckName("Test Oracle", otherDeck))
-        waitForTag(DeckDetailsTestTags.MENU)
-
-        tapTab(TopLevelDestination.DECKS)
-        assertDeckLibrary()
-        click(DeckLibraryTestTags.deckItem(otherDeck))
-        waitForTag(DeckDetailsTestTags.MENU)
-        pressBack()
-
-        assertDeckLibrary()
-        assertTabSelected(TopLevelDestination.DECKS)
-    }
-
-    @Test
-    fun combosTabShowsCompleteCombosAndTheirCardsOpenCardDetails() {
-        tapTab(TopLevelDestination.COMBOS)
+    fun playModeShowsCompleteCombosAndTheirCardsOpenCardDetails() {
+        click(DeckLibraryTestTags.deckItem(mainDeck))
+        click(DeckDetailsTestTags.PLAY)
+        click(PlayModeTestTags.tab(PlayModeTab.COMBOS))
         waitForTag(CombosTestTags.combo("full"))
         assert(!exists(CombosTestTags.combo("short")))
         assert(!exists(CombosTestTags.category(ComboCategory.ALMOST_INCLUDED)))
@@ -318,9 +251,11 @@ class NavigationFlowTest {
         composeRule.onNodeWithText(string(R.string.card_details_quantity, string(R.string.board_main), 1))
             .performScrollTo()
             .assertIsDisplayed()
-        assertTabSelected(TopLevelDestination.COMBOS)
 
-        tapTab(TopLevelDestination.COMBOS)
+        pressBack()
+        waitForTag(ComboDetailsTestTags.CONTENT)
+        pressBack()
+        // The chosen tab of play mode is kept.
         waitForTag(CombosTestTags.combo("full"))
     }
 
@@ -339,7 +274,6 @@ class NavigationFlowTest {
         waitForTag(CardDetailsTestTags.IMAGE)
         composeRule.onNodeWithText("Absent Card").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.card_details_not_in_deck)).performScrollTo().assertIsDisplayed()
-        assertTabSelected(TopLevelDestination.DECKS)
     }
 
     @Test

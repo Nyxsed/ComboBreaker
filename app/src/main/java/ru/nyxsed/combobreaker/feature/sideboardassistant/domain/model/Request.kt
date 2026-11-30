@@ -123,6 +123,8 @@ data class RequestParameters(
     /** What a candidate chosen from discovery says about the opponent. */
     val opponentDescription: String = "",
     val localMetaNotes: String = "",
+    /** Send the saved local metagame of the format along, if there is one. */
+    val includeLocalMeta: Boolean = true,
     val additionalInstructions: String = "",
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,
     /** Language the model is asked to write its texts in, e.g. `Russian`. */

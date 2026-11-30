@@ -31,6 +31,8 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeCard
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardMention
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSuggestion
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSwap
@@ -51,6 +53,7 @@ object CoachReportTestTags {
     const val MULLIGAN = "coach_mulligan"
     const val AI_NOTES = "coach_ai_notes"
     const val GENERATION = "coach_generation"
+    const val ALTERNATIVE_SIDEBOARD = "coach_alternative_sideboard"
     fun goodHand(index: Int) = "coach_good_hand_$index"
     fun badHand(index: Int) = "coach_bad_hand_$index"
     fun suggestion(name: String) = "coach_suggestion_$name"
@@ -188,6 +191,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
             item(key = "coach_swap_$index") { SwapPanel(swap, cards) }
         }
     }
+    report.alternativeSideboard?.let { alternativeSideboard(it, report.generation.usedLocalMeta, cards) }
     if (report.notes.isNotEmpty()) {
         item(key = "coach_ai_notes") {
             Column(Modifier.testTag(CoachReportTestTags.AI_NOTES)) {
@@ -208,6 +212,47 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
         }
     }
     item(key = "coach_generation") { GenerationInfo(report) }
+}
+
+/** @param isForLocalMeta the request carried the local metagame; otherwise an open one was meant. */
+private fun LazyListScope.alternativeSideboard(
+    sideboard: AlternativeSideboard,
+    isForLocalMeta: Boolean,
+    cards: CoachCards,
+) {
+    item(key = "coach_alternative_header") {
+        Column(Modifier.testTag(CoachReportTestTags.ALTERNATIVE_SIDEBOARD)) {
+            SectionHeader(stringResource(R.string.coach_alternative_sideboard))
+            StatusBadge(
+                stringResource(
+                    if (isForLocalMeta) R.string.coach_alternative_local else R.string.coach_alternative_open,
+                ),
+                style = BadgeStyle.NEUTRAL,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+            )
+            Hint(stringResource(R.string.coach_alternative_hint))
+            Hint(stringResource(R.string.coach_alternative_count, sideboard.cardCount, sideboard.size))
+            if (sideboard.overview.isNotBlank()) Body(sideboard.overview)
+        }
+    }
+    sideboard.cards.forEachIndexed { index, entry ->
+        item(key = "coach_alternative_$index") { AlternativePanel(entry, cards) }
+    }
+}
+
+@Composable
+private fun AlternativePanel(entry: AlternativeCard, cards: CoachCards) {
+    Panel {
+        val copies = stringResource(R.string.coach_alternative_copies, entry.quantity)
+        val now = if (entry.copiesInSideboard == 0) {
+            stringResource(R.string.coach_alternative_new)
+        } else {
+            stringResource(R.string.coach_alternative_current, entry.copiesInSideboard)
+        }
+        StatusBadge("$copies · $now", style = BadgeStyle.NEUTRAL, modifier = Modifier.inPanel())
+        SuggestedCardRow(entry.card, cards)
+        ManaText(entry.reason, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.inPanel())
+    }
 }
 
 private fun LazyListScope.suggestions(

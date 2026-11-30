@@ -1,7 +1,6 @@
 package ru.nyxsed.combobreaker
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,9 +12,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso.closeSoftKeyboard
-import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -23,8 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.app.AppTestTags
-import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
+import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
@@ -36,15 +34,12 @@ import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckTestTags
 import ru.nyxsed.combobreaker.feature.combos.list.CombosTestTags
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
-import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
-import javax.inject.Inject
 
 /**
  * The deck page, the card page, the block of the active deck, combo cards and adding a deck from
@@ -163,23 +158,6 @@ class DeckScreensFlowTest {
         composeRule.onNodeWithText("A story of the test.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("1 / 3").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(CardDetailsTestTags.SCRYFALL).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun theActiveDeckBlockOpensTheDeckAndBackReturnsToTheTab() {
-        listOf(TopLevelDestination.PLAY_MODE, TopLevelDestination.CARD_FINDER, TopLevelDestination.COMBOS)
-            .forEach { destination ->
-                click(AppTestTags.tab(destination))
-                waitForTag(ActiveDeckTestTags.BLOCK)
-                composeRule.onNodeWithTag(ActiveDeckTestTags.BLOCK).performClick()
-
-                waitForTag(DeckDetailsTestTags.HERO)
-                composeRule.onNodeWithTag(AppTestTags.tab(TopLevelDestination.DECKS)).assertIsSelected()
-                pressBack()
-
-                waitForTag(ActiveDeckTestTags.BLOCK)
-                composeRule.onNodeWithTag(AppTestTags.tab(destination)).assertIsSelected()
-            }
     }
 
     @Test

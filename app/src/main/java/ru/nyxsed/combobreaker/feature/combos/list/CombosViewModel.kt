@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -35,7 +35,6 @@ import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
-import javax.inject.Inject
 
 data class CombosData(
     val deck: Deck,
@@ -70,15 +69,14 @@ data class SearchStatus(
 )
 
 data class CombosUiState(
-    /** `Empty`: there is no deck to show (the Combos tab without an active deck). */
     val content: UiState<CombosData> = UiState.Loading,
     val search: SearchStatus = SearchStatus(),
     val selectedCategory: ComboCategory = ComboCategory.INCLUDED,
     val providerName: String = "",
     val providerUrl: String = "",
     /**
-     * The "Combos" tab: only combos the deck has in full, searchable by card. The deck page
-     * shows every category.
+     * Play mode: only combos the deck has in full, searchable by card. The deck page shows
+     * every category.
      */
     val onlyComplete: Boolean = false,
     /** Text of the search by card name. */
@@ -95,8 +93,7 @@ data class CombosUiState(
 }
 
 /**
- * Combos of a deck: of the deck page it is on (`deckId` navigation argument) or, without one,
- * of the active deck.
+ * Combos of the deck of the screen it is on: the deck page or play mode.
  *
  * A search is sent automatically only when a Commander deck has no cached result, once per deck
  * while this ViewModel lives. Everything else (outdated cache, other formats, retry) is manual.
@@ -110,7 +107,8 @@ class CombosViewModel @Inject constructor(
     private val provider: ComboProvider,
 ) : ViewModel() {
 
-    private val fixedDeckId: Long? = savedStateHandle.get<Long>(DECK_ID_ARGUMENT)
+    private val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
+    private val onlyComplete: Boolean = savedStateHandle[COMPLETE_ONLY_ARGUMENT] ?: false
 
     private val retryTrigger = RetryTrigger()
     private val searches = MutableStateFlow<Map<Long, SearchStatus>>(emptyMap())
@@ -120,16 +118,8 @@ class CombosViewModel @Inject constructor(
     /** The search text belongs to one deck: another deck starts without it. */
     private val cardQuery = MutableStateFlow(CardQuery())
 
-    private val content: Flow<UiState<CombosData>> = retryTrigger.restartable {
-        observeData().asUiState().map { state ->
-            when (state) {
-                is UiState.Success -> state.data?.let { UiState.Success(it) } ?: UiState.Empty
-                is UiState.Error -> state
-                UiState.Loading -> UiState.Loading
-                UiState.Empty -> UiState.Empty
-            }
-        }
-    }.onEach { state -> if (state is UiState.Success) searchIfNeverSearched(state.data) }
+    private val content: Flow<UiState<CombosData>> = retryTrigger.restartable { observeData().asUiState() }
+        .onEach { state -> if (state is UiState.Success) searchIfNeverSearched(state.data) }
 
     val uiState: StateFlow<CombosUiState> =
         combine(content, searches, selectedCategory, cardQuery) { content, searches, category, query ->
@@ -140,7 +130,7 @@ class CombosViewModel @Inject constructor(
                 selectedCategory = category,
                 providerName = provider.providerName,
                 providerUrl = provider.websiteUrl,
-                onlyComplete = fixedDeckId == null,
+                onlyComplete = onlyComplete,
                 cardQuery = if (query.deckId == deckId) query.text else "",
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CombosUiState())
@@ -182,25 +172,19 @@ class CombosViewModel @Inject constructor(
     private fun setStatus(deckId: Long, status: SearchStatus) = searches.update { it + (deckId to status) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeData(): Flow<CombosData?> {
-        val deck: Flow<Deck?> = if (fixedDeckId == null) {
-            deckRepository.observeActiveDeck()
-        } else {
-            deckRepository.observeDeck(fixedDeckId).map { it ?: throw AppException(AppError.NotFound) }
-        }
-        return deck.distinctUntilChanged().flatMapLatest { current ->
-            if (current == null) {
-                flowOf(null)
-            } else {
-                observeDeckCombos(current.id).map { CombosData(current, it) }
-            }
-        }
-    }
+    private fun observeData(): Flow<CombosData> =
+        deckRepository.observeDeck(deckId)
+            .map { it ?: throw AppException(AppError.NotFound) }
+            .distinctUntilChanged()
+            .flatMapLatest { deck -> observeDeckCombos(deck.id).map { CombosData(deck, it) } }
 
     private data class CardQuery(val deckId: Long? = null, val text: String = "")
 
     private companion object {
         /** Argument name of `DeckDetailsRoute`. */
         const val DECK_ID_ARGUMENT = "deckId"
+
+        /** `PlayModeRoute.completeCombosOnly`; the deck page has no such argument. */
+        const val COMPLETE_ONLY_ARGUMENT = "completeCombosOnly"
     }
 }

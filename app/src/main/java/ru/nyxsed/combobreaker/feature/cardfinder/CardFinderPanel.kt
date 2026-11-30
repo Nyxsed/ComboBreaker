@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.feature.cardfinder
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,18 +12,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSwitch
-import ru.nyxsed.combobreaker.core.model.DeckFormat
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -32,16 +28,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,8 +46,8 @@ import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.CardThumbnailWidth
 import ru.nyxsed.combobreaker.core.designsystem.component.ContentCard
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
-import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSwitch
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.cardfinder.CardLocation
@@ -62,12 +57,9 @@ import ru.nyxsed.combobreaker.core.domain.cardfinder.DeckOccurrence
 import ru.nyxsed.combobreaker.core.domain.usecase.CardFinderResult
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckCard
-import ru.nyxsed.combobreaker.core.ui.DeckChoiceList
 import ru.nyxsed.combobreaker.core.ui.DeckFaceImage
-import ru.nyxsed.combobreaker.core.ui.GoToDecksButton
-import ru.nyxsed.combobreaker.core.ui.SwitchDeckDialog
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
@@ -75,9 +67,8 @@ import ru.nyxsed.combobreaker.core.ui.messageRes
 
 object CardFinderTestTags {
     const val LIST = "card_finder_list"
-    const val SWITCH_DECK = "card_finder_switch_deck"
     const val SAME_FORMAT = "card_finder_same_format"
-    fun deck(deckId: Long) = "card_finder_deck_$deckId"
+    const val BASIC_LANDS = "card_finder_basic_lands"
     fun card(cardName: String) = "card_finder_card_$cardName"
     fun occurrence(cardName: String, deckId: Long) = "card_finder_occurrence_${cardName}_$deckId"
     fun cardName(cardName: String) = "card_finder_card_name_$cardName"
@@ -89,45 +80,53 @@ object CardFinderTestTags {
 }
 
 data class CardFinderActions(
-    val onDeckSelected: (Long) -> Unit = {},
-    val onSwitchDeckRequest: () -> Unit = {},
-    val onSwitchDeckDismiss: () -> Unit = {},
-    val onOpenDecks: () -> Unit = {},
     val onOpenCard: (deckId: Long, cardId: Long) -> Unit = { _, _ -> },
     val onOpenDeck: (deckId: Long) -> Unit = {},
     val onViewModeSelected: (CardFinderViewMode) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onSameFormatOnlyChange: (Boolean) -> Unit = {},
+    val onIncludeBasicLandsChange: (Boolean) -> Unit = {},
 )
 
+/**
+ * Scroll positions of the two views. The screen that hosts the panel keeps them, so that a list
+ * is where the user left it after a look at another tab or screen.
+ */
 @Composable
-fun CardFinderScreen(
-    onOpenDecks: () -> Unit,
+fun rememberCardFinderListStates(): Map<CardFinderViewMode, LazyListState> =
+    CardFinderViewMode.entries.associateWith { mode -> key(mode) { rememberLazyListState() } }
+
+/** The tab of the deck page with the cards of the deck found in other saved decks. */
+@Composable
+fun CardFinderPanel(
+    listStates: Map<CardFinderViewMode, LazyListState>,
     onOpenCard: (deckId: Long, cardId: Long) -> Unit,
     onOpenDeck: (deckId: Long) -> Unit,
     viewModel: CardFinderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    CardFinderScreenContent(
+    CardFinderPanelContent(
         state = state,
         actions = CardFinderActions(
-            onDeckSelected = viewModel::onDeckSelected,
-            onSwitchDeckRequest = viewModel::onSwitchDeckRequest,
-            onSwitchDeckDismiss = viewModel::onSwitchDeckDismiss,
-            onOpenDecks = onOpenDecks,
             onOpenCard = onOpenCard,
             onOpenDeck = onOpenDeck,
             onViewModeSelected = viewModel::onViewModeSelected,
             onActionErrorShown = viewModel::onActionErrorShown,
             onRetry = viewModel::onRetry,
             onSameFormatOnlyChange = viewModel::onSameFormatOnlyChange,
+            onIncludeBasicLandsChange = viewModel::onIncludeBasicLandsChange,
         ),
+        listStates = listStates,
     )
 }
 
 @Composable
-fun CardFinderScreenContent(state: CardFinderUiState, actions: CardFinderActions) {
+fun CardFinderPanelContent(
+    state: CardFinderUiState,
+    actions: CardFinderActions,
+    listStates: Map<CardFinderViewMode, LazyListState> = rememberCardFinderListStates(),
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage = state.actionError?.let { stringResource(it.messageRes()) }
     LaunchedEffect(errorMessage) {
@@ -136,101 +135,36 @@ fun CardFinderScreenContent(state: CardFinderUiState, actions: CardFinderActions
             actions.onActionErrorShown()
         }
     }
-    val content = (state.content as? UiState.Success)?.data
-    // Kept above the loading state: after a longer visit to another screen the data is read
-    // again, and the list must still be where the user left it.
-    val listStates = CardFinderViewMode.entries.associateWith { mode -> key(mode) { rememberLazyListState() } }
-    val activeDeckId = (content?.result as? CardFinderResult.ForDeck)?.deckId
-    var shownDeckId by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(activeDeckId) {
-        if (activeDeckId != null && activeDeckId != shownDeckId) {
-            // Another active deck starts at the top.
-            if (shownDeckId != null) listStates.values.forEach { it.scrollToItem(0) }
-            shownDeckId = activeDeckId
-        }
-    }
-
-    ScreenScaffold(
-        title = stringResource(R.string.card_finder_title),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        val modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
+    Box(Modifier.fillMaxSize()) {
         UiStateContent(
             state = state.content,
-            modifier = modifier,
+            modifier = Modifier.fillMaxSize(),
             onRetry = actions.onRetry,
-            empty = {
-                EmptyState(
-                    title = stringResource(R.string.play_mode_no_decks_title),
-                    message = stringResource(R.string.card_finder_no_decks_message),
-                    icon = Icons.AutoMirrored.Filled.List,
-                    action = { GoToDecksButton(actions.onOpenDecks) },
-                    modifier = modifier,
-                )
-            },
         ) { data ->
-            when (val result = data.result) {
-                // Shown as the Empty state.
-                CardFinderResult.NoDecks -> Unit
-                CardFinderResult.NoActiveDeck -> DeckChoiceList(
-                    decks = data.decks,
-                    onDeckSelected = actions.onDeckSelected,
-                    deckTestTag = CardFinderTestTags::deck,
-                    modifier = modifier,
-                )
-                is CardFinderResult.ForDeck -> Results(
-                    result = result,
-                    data = data,
-                    viewMode = state.viewMode,
-                    listState = listStates.getValue(state.viewMode),
-                    actions = actions,
-                    modifier = modifier,
-                )
-            }
+            Results(data, state.viewMode, listStates.getValue(state.viewMode), actions)
         }
-    }
-
-    if (state.isSwitchingDeck && content != null) {
-        SwitchDeckDialog(
-            decks = content.decks,
-            activeDeckId = (content.result as? CardFinderResult.ForDeck)?.deckId,
-            onDeckSelected = actions.onDeckSelected,
-            onDismiss = actions.onSwitchDeckDismiss,
-            deckTestTag = CardFinderTestTags::deck,
-        )
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
 private fun Results(
-    result: CardFinderResult.ForDeck,
     data: CardFinderContent,
     viewMode: CardFinderViewMode,
     listState: LazyListState,
     actions: CardFinderActions,
-    modifier: Modifier,
 ) {
+    val result = data.result
     val items = data.items
     val decksById = data.decks.associateBy { it.deck.id }
     LazyColumn(
         state = listState,
-        modifier = modifier.testTag(CardFinderTestTags.LIST),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(CardFinderTestTags.LIST),
         contentPadding = PaddingValues(horizontal = Spacing.m, vertical = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        decksById[result.deckId]?.let { activeDeck ->
-            item(key = "deck") {
-                ActiveDeckCard(
-                    activeDeck,
-                    actions.onSwitchDeckRequest,
-                    CardFinderTestTags.SWITCH_DECK,
-                    actions.onOpenDeck,
-                    compact = true,
-                )
-            }
-        }
         item(key = "disclaimer") {
             Text(
                 stringResource(R.string.card_finder_disclaimer),
@@ -238,11 +172,11 @@ private fun Results(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        item(key = "same_format") { SameFormatSwitch(result, actions.onSameFormatOnlyChange) }
+        item(key = "filters") { FilterSwitches(result, actions) }
         val emptyMessage = when {
             !result.hasOtherDecks -> R.string.card_finder_no_other_decks
             result.otherDeckCount == 0 -> R.string.card_finder_no_decks_of_format
-            !result.hasCards -> R.string.card_finder_active_deck_empty
+            !result.hasCards -> R.string.card_finder_deck_empty
             items.isEmpty() -> R.string.card_finder_no_matches
             else -> null
         }
@@ -252,11 +186,6 @@ private fun Results(
                     title = "",
                     message = stringResource(emptyMessage),
                     icon = Icons.Filled.Search,
-                    action = if (!result.hasOtherDecks) {
-                        { GoToDecksButton(actions.onOpenDecks) }
-                    } else {
-                        null
-                    },
                     modifier = Modifier.padding(vertical = Spacing.l),
                 )
             }
@@ -277,23 +206,40 @@ private fun Results(
 }
 
 @Composable
-private fun SameFormatSwitch(result: CardFinderResult.ForDeck, onChange: (Boolean) -> Unit) {
-    // The whole line is the switch, so it is easy to hit and read as one element.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = result.sameFormatOnly, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = 40.dp)
-            .testTag(CardFinderTestTags.SAME_FORMAT),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-    ) {
-        Text(
-            stringResource(R.string.card_finder_same_format, stringResource(result.format.labelRes())),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
+private fun FilterSwitches(result: CardFinderResult, actions: CardFinderActions) {
+    // Both filters share one line to keep the header low.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        FilterSwitch(
+            label = stringResource(R.string.card_finder_same_format),
+            checked = result.sameFormatOnly,
+            onChange = actions.onSameFormatOnlyChange,
+            modifier = Modifier
+                .weight(1f)
+                .testTag(CardFinderTestTags.SAME_FORMAT),
         )
-        ThemedSwitch(checked = result.sameFormatOnly, onCheckedChange = null)
+        FilterSwitch(
+            label = stringResource(R.string.card_finder_basic_lands),
+            checked = result.includeBasicLands,
+            onChange = actions.onIncludeBasicLandsChange,
+            modifier = Modifier
+                .weight(1f)
+                .testTag(CardFinderTestTags.BASIC_LANDS),
+        )
+    }
+}
+
+@Composable
+private fun FilterSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
+    // The label and the switch are one element, so it is easy to hit and read.
+    Row(
+        modifier = modifier
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        ThemedSwitch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -315,9 +261,9 @@ private fun ViewModeSwitch(selected: CardFinderViewMode, onSelected: (CardFinder
     )
 }
 
-/** A block per card: first the cards of the active deck's main part, then those of its sideboard. */
+/** A block per card: first the cards of the deck's main part, then those of its sideboard. */
 private fun LazyListScope.cardBlocks(
-    activeDeckId: Long,
+    deckId: Long,
     items: List<CardFinderItem>,
     decksById: Map<Long, DeckSummary>,
     actions: CardFinderActions,
@@ -328,7 +274,7 @@ private fun LazyListScope.cardBlocks(
             MatchCard(
                 item = item,
                 decksById = decksById,
-                onOpenCard = { actions.onOpenCard(activeDeckId, item.match.cardId) },
+                onOpenCard = { actions.onOpenCard(deckId, item.match.cardId) },
                 onOpenDeck = actions.onOpenDeck,
             )
         }
@@ -337,7 +283,7 @@ private fun LazyListScope.cardBlocks(
 
 /** Each other deck followed by all the found cards it lists, in the same order of sections. */
 private fun LazyListScope.deckBlocks(
-    activeDeckId: Long,
+    deckId: Long,
     data: CardFinderContent,
     decksById: Map<Long, DeckSummary>,
     actions: CardFinderActions,
@@ -356,7 +302,7 @@ private fun LazyListScope.deckBlocks(
                         .fillMaxWidth()
                         .clickable(
                             onClickLabel = stringResource(R.string.card_finder_open_card),
-                            onClick = { actions.onOpenCard(activeDeckId, card.match.cardId) },
+                            onClick = { actions.onOpenCard(deckId, card.match.cardId) },
                         )
                         .testTag(CardFinderTestTags.deckGroupCard(group.deckId, card.match.name)),
                 ) {
@@ -380,11 +326,11 @@ private fun LazyListScope.deckBlocks(
     }
 }
 
-/** Which section of the active deck the following cards are in. */
+/** Which section of the deck the following cards are in. */
 @Composable
 private fun ActiveSectionTitle(board: DeckBoard, testTag: String? = null) {
     Text(
-        stringResource(R.string.card_finder_in_active_deck, stringResource(board.labelRes())),
+        stringResource(R.string.card_finder_in_this_deck, stringResource(board.labelRes())),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
@@ -511,7 +457,7 @@ private fun MatchCard(
                             .testTag(CardFinderTestTags.cardName(match.name)),
                     )
                     Text(
-                        stringResource(R.string.card_finder_in_active_deck, locationsText(match.activeLocations)),
+                        stringResource(R.string.card_finder_in_this_deck, locationsText(match.activeLocations)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -571,12 +517,13 @@ private fun CardFinderPreview() {
         activeLocations = listOf(CardLocation(DeckBoard.MAIN, 2, emptyList())),
         otherDecks = listOf(DeckOccurrence(2, "Deck B", listOf(CardLocation(DeckBoard.MAIN, 1, emptyList())))),
     )
-    val result = CardFinderResult.ForDeck(
+    val result = CardFinderResult(
         1, "Deck A", otherDeckCount = 2, sameFormatOnly = false, format = DeckFormat.PAUPER,
+        includeBasicLands = true,
         hasOtherDecks = true, hasCards = true, matches = listOf(match),
     )
     ComboBreakerTheme {
-        CardFinderScreenContent(
+        CardFinderPanelContent(
             CardFinderUiState(
                 UiState.Success(CardFinderContent(result, listOf(CardFinderItem(match, emptyList())), emptyList())),
             ),

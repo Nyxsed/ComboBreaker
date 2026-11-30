@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.screens.DeckCoachScreen
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.AssistantAiSettingsRoute
 
-/** A new general analysis of one deck; belongs to the "Decks" tab. */
+/** A new general analysis of one deck. */
 @Serializable
 data class DeckCoachRoute(val deckId: Long)
 

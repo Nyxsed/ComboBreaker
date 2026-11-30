@@ -9,19 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,159 +29,135 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTab
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTabRow
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckFormat
-import ru.nyxsed.combobreaker.core.model.DeckSummary
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckCard
 import ru.nyxsed.combobreaker.core.ui.BigChoice
-import ru.nyxsed.combobreaker.core.ui.DeckChoiceList
-import ru.nyxsed.combobreaker.core.ui.GoToDecksButton
-import ru.nyxsed.combobreaker.core.ui.SwitchDeckDialog
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
-import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.playOrderCounts
-import java.time.Instant
 
 object PlayModeTestTags {
-    const val SWITCH_DECK = "play_switch_deck"
-    fun deck(deckId: Long) = "play_deck_$deckId"
+    fun tab(tab: PlayModeTab) = "play_tab_$tab"
     fun matchup(matchupId: Long) = "play_matchup_$matchupId"
 }
 
+enum class PlayModeTab { OPPONENTS, COMBOS }
+
 data class PlayModeActions(
-    val onDeckSelected: (Long) -> Unit = {},
-    val onSwitchDeckRequest: () -> Unit = {},
-    val onSwitchDeckDismiss: () -> Unit = {},
+    val onNavigateBack: () -> Unit = {},
     val onMatchupSelected: (deckId: Long, matchupId: Long) -> Unit = { _, _ -> },
-    val onOpenDecks: () -> Unit = {},
-    val onOpenDeck: (deckId: Long) -> Unit = {},
-    val onActionErrorShown: () -> Unit = {},
     val onRetry: () -> Unit = {},
 )
 
 @Composable
 fun PlayModeScreen(
+    onNavigateBack: () -> Unit,
     onMatchupSelected: (deckId: Long, matchupId: Long) -> Unit,
-    onOpenDecks: () -> Unit,
-    onOpenDeck: (deckId: Long) -> Unit,
+    combosTab: @Composable () -> Unit,
     viewModel: PlayModeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     PlayModeContent(
         state = state,
         actions = PlayModeActions(
-            onDeckSelected = viewModel::onDeckSelected,
-            onSwitchDeckRequest = viewModel::onSwitchDeckRequest,
-            onSwitchDeckDismiss = viewModel::onSwitchDeckDismiss,
+            onNavigateBack = onNavigateBack,
             onMatchupSelected = onMatchupSelected,
-            onOpenDecks = onOpenDecks,
-            onOpenDeck = onOpenDeck,
-            onActionErrorShown = viewModel::onActionErrorShown,
             onRetry = viewModel::onRetry,
         ),
+        combosTab = combosTab,
     )
 }
 
 @Composable
-fun PlayModeContent(state: PlayModeUiState, actions: PlayModeActions) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val errorMessage = state.actionError?.let { stringResource(it.messageRes()) }
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
-            snackbarHostState.showSnackbar(errorMessage)
-            actions.onActionErrorShown()
-        }
-    }
-    val home = (state.content as? UiState.Success)?.data
+fun PlayModeContent(
+    state: UiState<PlayHome>,
+    actions: PlayModeActions,
+    combosTab: @Composable () -> Unit = {},
+) {
+    var selectedTab by rememberSaveable { mutableStateOf(PlayModeTab.OPPONENTS) }
+    // Kept above the tabs: the list must be where the user left it after a look at the combos.
+    val opponentsListState = rememberLazyListState()
+    val home = (state as? UiState.Success)?.data
 
     ScreenScaffold(
-        title = stringResource(R.string.play_mode_title),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        title = home?.deck?.name ?: stringResource(R.string.play_mode_title),
+        onNavigateBack = actions.onNavigateBack,
     ) { padding ->
-        val modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-        UiStateContent(
-            state = state.content,
-            modifier = modifier,
-            onRetry = actions.onRetry,
-            empty = {
-                EmptyState(
-                    title = stringResource(R.string.play_mode_no_decks_title),
-                    message = stringResource(R.string.play_mode_no_decks_message),
-                    icon = Icons.AutoMirrored.Filled.List,
-                    action = { GoToDecksButton(actions.onOpenDecks) },
-                    modifier = modifier,
-                )
-            },
-        ) { content ->
-            when (content) {
-                is PlayHome.ChooseDeck -> DeckChoiceList(
-                    decks = content.decks,
-                    onDeckSelected = actions.onDeckSelected,
-                    deckTestTag = PlayModeTestTags::deck,
-                    modifier = modifier,
-                )
-                is PlayHome.ChooseMatchup -> ChooseMatchup(content, actions, modifier)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            ThemedTabRow(selectedIndex = selectedTab.ordinal) {
+                PlayModeTab.entries.forEach { tab ->
+                    ThemedTab(
+                        selected = tab == selectedTab,
+                        onClick = { selectedTab = tab },
+                        text = stringResource(
+                            when (tab) {
+                                PlayModeTab.OPPONENTS -> R.string.play_mode_tab_opponents
+                                PlayModeTab.COMBOS -> R.string.deck_details_tab_combos
+                            },
+                        ),
+                        modifier = Modifier.testTag(PlayModeTestTags.tab(tab)),
+                    )
+                }
+            }
+            when (selectedTab) {
+                PlayModeTab.OPPONENTS -> UiStateContent(
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = actions.onRetry,
+                ) { content -> ChooseMatchup(content, opponentsListState, actions) }
+                PlayModeTab.COMBOS -> combosTab()
             }
         }
-    }
-
-    if (state.isSwitchingDeck && home != null) {
-        SwitchDeckDialog(
-            decks = home.decks,
-            activeDeckId = (home as? PlayHome.ChooseMatchup)?.activeDeck?.id,
-            onDeckSelected = actions.onDeckSelected,
-            onDismiss = actions.onSwitchDeckDismiss,
-            deckTestTag = PlayModeTestTags::deck,
-        )
     }
 }
 
 @Composable
-private fun ChooseMatchup(content: PlayHome.ChooseMatchup, actions: PlayModeActions, modifier: Modifier) {
-    Column(modifier) {
-        content.decks.firstOrNull { it.deck.id == content.activeDeck.id }?.let { activeDeck ->
-            ActiveDeckCard(
-                deck = activeDeck,
-                onSwitchDeck = actions.onSwitchDeckRequest,
-                switchTestTag = PlayModeTestTags.SWITCH_DECK,
-                onOpenDeck = actions.onOpenDeck,
-                modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
+private fun ChooseMatchup(content: PlayHome, listState: LazyListState, actions: PlayModeActions) {
+    if (content.matchups.isEmpty()) {
+        EmptyState(
+            title = stringResource(R.string.play_mode_no_matchups_title),
+            message = stringResource(R.string.play_mode_no_matchups_message),
+        )
+        return
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        item(key = "hint") {
+            Text(
+                stringResource(R.string.play_mode_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (content.matchups.isEmpty()) {
-            EmptyState(
-                title = stringResource(R.string.play_mode_no_matchups_title),
-                message = stringResource(R.string.play_mode_no_matchups_message),
-                action = { GoToDecksButton(actions.onOpenDecks) },
+        item(key = "title") { Text(stringResource(R.string.play_mode_choose_opponent)) }
+        items(content.matchups, key = { it.id }) { matchup ->
+            BigChoice(
+                title = matchup.plan.matchup.opponentName,
+                subtitle = playOrderCounts(matchup.validation),
+                warning = if (matchup.needsReview) {
+                    { ReviewWarning() }
+                } else {
+                    null
+                },
+                onClick = { actions.onMatchupSelected(content.deck.id, matchup.id) },
+                modifier = Modifier.testTag(PlayModeTestTags.matchup(matchup.id)),
             )
-            return@Column
-        }
-        LazyColumn(
-            contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = Spacing.m),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        ) {
-            item(key = "title") { Text(stringResource(R.string.play_mode_choose_opponent)) }
-            items(content.matchups, key = { it.id }) { matchup ->
-                BigChoice(
-                    title = matchup.plan.matchup.opponentName,
-                    subtitle = playOrderCounts(matchup.validation),
-                    warning = if (matchup.needsReview) {
-                        { ReviewWarning() }
-                    } else {
-                        null
-                    },
-                    onClick = { actions.onMatchupSelected(content.activeDeck.id, matchup.id) },
-                    modifier = Modifier.testTag(PlayModeTestTags.matchup(matchup.id)),
-                )
-            }
         }
     }
 }
@@ -207,11 +183,8 @@ private fun ReviewWarning() {
 @Composable
 private fun PlayModePreview() {
     val now = Instant.now()
-    val deck = Deck(1, "Elves", DeckFormat.PAUPER, isActive = true, createdAt = now, updatedAt = now)
+    val deck = Deck(1, "Elves", DeckFormat.PAUPER, createdAt = now, updatedAt = now)
     ComboBreakerTheme {
-        PlayModeContent(
-            PlayModeUiState(UiState.Success(PlayHome.ChooseDeck(listOf(DeckSummary(deck, 60, 15, emptyList()))))),
-            PlayModeActions(),
-        )
+        PlayModeContent(UiState.Success(PlayHome(deck, emptyList())), PlayModeActions())
     }
 }

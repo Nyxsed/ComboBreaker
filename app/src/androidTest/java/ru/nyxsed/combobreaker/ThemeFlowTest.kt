@@ -2,7 +2,6 @@ package ru.nyxsed.combobreaker
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,14 +12,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.app.AppTestTags
-import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
@@ -34,18 +32,19 @@ import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.MtgColor
 import ru.nyxsed.combobreaker.core.model.ThemeMode
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckTestTags
 import ru.nyxsed.combobreaker.core.ui.DeckBadgeTestTags
+import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderTestTags
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
+import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTab
+import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTestTags
 import ru.nyxsed.combobreaker.feature.settings.AppearanceTestTags
 import ru.nyxsed.combobreaker.feature.settings.SettingsTestTags
 import ru.nyxsed.combobreaker.feature.settings.ThemePreviewTestTags
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AiSettingsTestTags
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AssistantTestTags
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
-import javax.inject.Inject
 
 /**
  * The themes on a device: choosing one with its preview, keeping the navigation, and the main
@@ -117,20 +116,11 @@ class ThemeFlowTest {
         composeRule.onNodeWithTag(tag).assertIsDisplayed()
     }
 
-    private fun openTab(destination: TopLevelDestination) {
-        click(AppTestTags.tab(destination))
-        composeRule.onNodeWithTag(AppTestTags.tab(destination)).assertIsSelected()
-    }
-
     private fun applied() = runBlocking { appearance.settings.first() }
 
     @Test
-    fun aThemeIsPreviewedThenAppliedAndTheNavigationStays() {
-        // A deck page is open in the first tab.
-        click(DeckLibraryTestTags.deckItem(deckId))
-        click(DeckDetailsTestTags.tab(DeckDetailsTab.MATCHUPS))
-
-        openTab(TopLevelDestination.SETTINGS)
+    fun aThemeIsPreviewedThenAppliedAndTheScreenStays() {
+        click(DeckLibraryTestTags.SETTINGS)
         click(SettingsTestTags.APPEARANCE)
         waitForTag(AppearanceTestTags.APPLY)
         composeRule.onNodeWithTag(AppearanceTestTags.APPLY).assertIsNotEnabled()
@@ -145,10 +135,6 @@ class ThemeFlowTest {
         composeRule.waitUntil(5_000) { applied().theme == AppTheme.CYBERPUNK }
         // Still on the same screen: the theme did not rebuild the navigation.
         shows(AppearanceTestTags.APPLY)
-
-        openTab(TopLevelDestination.DECKS)
-        shows(DeckDetailsTestTags.tab(DeckDetailsTab.MATCHUPS))
-        composeRule.onNodeWithTag(DeckDetailsTestTags.tab(DeckDetailsTab.MATCHUPS)).assertIsSelected()
     }
 
     @Test
@@ -166,13 +152,12 @@ class ThemeFlowTest {
     }
 
     private fun walkThroughTheScreens() {
-        openTab(TopLevelDestination.DECKS)
         shows(DeckLibraryTestTags.deckItem(deckId))
         // Inside a clickable card the symbols are merged into it.
         composeRule.onNodeWithTag(DeckBadgeTestTags.COLOR_IDENTITY, useUnmergedTree = true).assertIsDisplayed()
         click(DeckLibraryTestTags.deckItem(deckId))
         shows(DeckDetailsTestTags.HERO)
-        shows(DeckDetailsTestTags.STATS)
+        shows(DeckDetailsTestTags.PLAY)
         click(DeckDetailsTestTags.tab(DeckDetailsTab.MATCHUPS))
         click(DeckDetailsTestTags.GENERATE_PLANS)
         click(AssistantTestTags.mode(SideboardAssistantMode.DIRECT_MATCHUP))
@@ -181,17 +166,18 @@ class ThemeFlowTest {
         pressBack()
         click(DeckDetailsTestTags.tab(DeckDetailsTab.COMBOS))
         composeRule.waitForIdle()
+        click(DeckDetailsTestTags.tab(DeckDetailsTab.FINDER))
+        shows(CardFinderTestTags.LIST)
         click(DeckDetailsTestTags.tab(DeckDetailsTab.CARDS))
         shows(DeckDetailsTestTags.CARD_LIST)
+        click(DeckDetailsTestTags.PLAY)
+        click(PlayModeTestTags.tab(PlayModeTab.COMBOS))
+        composeRule.waitForIdle()
+        click(PlayModeTestTags.tab(PlayModeTab.OPPONENTS))
+        pressBack()
         pressBack()
 
-        listOf(TopLevelDestination.PLAY_MODE, TopLevelDestination.CARD_FINDER, TopLevelDestination.COMBOS)
-            .forEach { destination ->
-                openTab(destination)
-                shows(ActiveDeckTestTags.BLOCK)
-            }
-
-        openTab(TopLevelDestination.SETTINGS)
+        click(DeckLibraryTestTags.SETTINGS)
         shows(SettingsTestTags.APPEARANCE)
         composeRule.onNodeWithTag(SettingsTestTags.AI_SETTINGS).performScrollTo().performClick()
         shows(AiSettingsTestTags.ALLOW)
@@ -200,5 +186,7 @@ class ThemeFlowTest {
         shows(AppearanceTestTags.APPLY)
         pressBack()
         waitForTag(SettingsTestTags.APPEARANCE)
+        pressBack()
+        waitForTag(DeckLibraryTestTags.deckItem(deckId))
     }
 }

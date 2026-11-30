@@ -38,6 +38,11 @@ enum class CardTypeCategory(private val typeName: String?) {
             return entries.firstOrNull { it.typeName in types } ?: OTHER
         }
 
+        /** Whether the card is a basic land, Snow-Covered ones included. */
+        fun isBasicLand(card: Card): Boolean =
+            CardNames.normalize(card.name) in BASIC_LAND_NAMES ||
+                (card.typeLine?.startsWith("Basic ") == true && isLand(card))
+
         /** Whether the card is a land (also an artifact land or a land creature). */
         fun isLand(card: Card): Boolean {
             val types = cardTypes(card.typeLine)

@@ -142,7 +142,10 @@ class DeckCoachFlowTest {
                "reason":"Discard.","tradeoffs":""},
               {"type":"add","card":{"cardRef":null,"name":"Invented Card"},"quantity":1,
                "reason":"No such card.","tradeoffs":""}],
-            "swaps":[],"notes":["Count damage."],"assumptions":[],"warnings":[],"sources":[]}"""
+            "swaps":[],
+            "alternativeSideboard":{"overview":"For the field.","cards":[
+              {"card":{"cardRef":null,"name":"${TestCardCatalogModule.KNOWN_CARD}"},"quantity":3,"reason":"Discard."}]},
+            "notes":["Count damage."],"assumptions":[],"warnings":[],"sources":[]}"""
     }
 
     @Test
@@ -180,6 +183,7 @@ class DeckCoachFlowTest {
         val report = saved().single().report
         assertEquals(snapshot.fingerprint, report.deckFingerprint)
         assertEquals(ExternalCheck.VERIFIED, report.sideboardSuggestions.single().card!!.external!!.check)
+        assertEquals(ExternalCheck.VERIFIED, report.alternativeSideboard!!.cards.single().card.external!!.check)
         waitForTag(CoachReportTestTags.SUMMARY)
         scrollList(CoachTabTestTags.LIST, CoachReportTestTags.goodHand(0))
         composeRule.onNodeWithTag(CoachReportTestTags.goodHand(0)).assertIsDisplayed()

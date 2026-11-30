@@ -43,6 +43,7 @@ import ru.nyxsed.combobreaker.testutil.FakeAiSettingsRepository
 import ru.nyxsed.combobreaker.testutil.FakeApiKeyStore
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
+import ru.nyxsed.combobreaker.testutil.FakeMetagameRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
@@ -58,6 +59,7 @@ class ManualAssistantViewModelTest {
     private val ai = FakeAiMatchupRepository()
     private val comments = FakeMatchupCommentRepository()
     private val pending = PendingAiDraftStore()
+    private val metagames = FakeMetagameRepository()
     private val savedState = SavedStateHandle(mapOf("deckId" to 1L))
 
     @Before
@@ -85,6 +87,7 @@ class ManualAssistantViewModelTest {
             ObserveApiTargetUseCase(FakeAiSettingsRepository(), FakeApiKeyStore()),
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, comments, ai, TestData.CLOCK),
+            metagames,
         )
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         return viewModel
@@ -116,6 +119,21 @@ class ManualAssistantViewModelTest {
         assertEquals(PlanStatus.READY, viewModel.state.openPlan!!.status)
         assertTrue(matchups.created.isEmpty())
         assertTrue(viewModel.state.hasUnsavedResults)
+    }
+
+    @Test
+    fun `the prompt carries the metagame of the deck's format until it is switched off`() = runTest {
+        metagames.saveMetagame(AssistantFixtures.deck.format, "Many Elves")
+        val viewModel = viewModel()
+        viewModel.startDirect()
+        assertEquals("Many Elves", viewModel.state.localMeta)
+        assertTrue("Many Elves" in viewModel.state.prompt!!.text)
+
+        viewModel.onBack()
+        viewModel.onFormChange { it.copy(includeLocalMeta = false) }
+        viewModel.onFormSubmit()
+
+        assertFalse("Many Elves" in viewModel.state.prompt!!.text)
     }
 
     @Test

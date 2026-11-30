@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -43,11 +46,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Instant
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ArtBackdrop
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryFloatingButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.SparklesIcon
@@ -73,20 +78,22 @@ import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
+import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderPanel
+import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderViewMode
+import ru.nyxsed.combobreaker.feature.cardfinder.rememberCardFinderListStates
 import ru.nyxsed.combobreaker.feature.combos.list.CombosPanel
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.screens.CoachPanel
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupControlGap
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupControlHeight
 import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListActions
 import ru.nyxsed.combobreaker.feature.matchups.list.matchupList
-import java.time.Instant
 
 object DeckDetailsTestTags {
     const val MAKE_ACTIVE = "deck_details_make_active"
     const val MENU = "deck_details_menu"
     const val CARD_LIST = "deck_details_cards"
     const val HERO = "deck_details_hero"
-    const val STATS = "deck_details_stats"
+    const val PLAY = "deck_details_play"
     const val GENERATE_PLANS = "deck_details_generate_plans"
     const val NOTES_FIELD = "deck_details_notes_field"
     fun tab(tab: DeckDetailsTab) = "deck_details_tab_$tab"
@@ -112,6 +119,7 @@ data class DeckDetailsActions(
     val onDeleteMatchupDismiss: () -> Unit = {},
     val onCardClick: (Long) -> Unit = {},
     val onGeneratePlans: () -> Unit = {},
+    val onPlay: () -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
 )
 
@@ -124,6 +132,8 @@ fun DeckDetailsScreen(
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
+    onOpenPlayMode: (deckId: Long) -> Unit,
+    onOpenDeck: (deckId: Long) -> Unit,
     viewModel: DeckDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -161,6 +171,7 @@ fun DeckDetailsScreen(
             onDeleteMatchupDismiss = viewModel::onDeleteMatchupDismiss,
             onCardClick = { cardId -> onOpenCard(deckId, cardId) },
             onGeneratePlans = { onOpenAssistant(deckId) },
+            onPlay = { onOpenPlayMode(deckId) },
             onActionErrorShown = viewModel::onActionErrorShown,
         ),
         // Created only when the tab is opened, so combos are searched only then.
@@ -173,6 +184,9 @@ fun DeckDetailsScreen(
                 onOpenCard = { cardId -> onOpenCard(deckId, cardId) },
             )
         },
+        finderTab = { listStates ->
+            CardFinderPanel(listStates, onOpenCard = onOpenCard, onOpenDeck = onOpenDeck)
+        },
     )
 }
 
@@ -182,6 +196,7 @@ fun DeckDetailsContent(
     actions: DeckDetailsActions,
     combosTab: @Composable () -> Unit = {},
     coachTab: @Composable (userNotes: String?) -> Unit = {},
+    finderTab: @Composable (listStates: Map<CardFinderViewMode, LazyListState>) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage = state.actionError?.let { stringResource(it.messageRes()) }
@@ -195,6 +210,7 @@ fun DeckDetailsContent(
     // Separate list states: each tab keeps its own scroll position.
     val cardsListState = rememberLazyListState()
     val matchupsListState = rememberLazyListState()
+    val finderListStates = rememberCardFinderListStates()
     // While the large title of the deck is on screen, the bar does not repeat it.
     val isDeckTitleVisible by remember {
         derivedStateOf { cardsListState.firstVisibleItemIndex == 0 }
@@ -213,9 +229,15 @@ fun DeckDetailsContent(
         onNavigateBack = actions.onNavigateBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         actions = { if (details != null) TopBarActions(details.deck, actions) },
-        bottomBar = {
-            if (details != null && state.tab == DeckDetailsTab.CARDS && details.boards.isNotEmpty()) {
-                DeckStatsBar(remember(details.boards) { details.stats() })
+        floatingActionButton = {
+            // On the card list only: on the other tabs it would cover their own controls.
+            if (details != null && state.tab == DeckDetailsTab.CARDS) {
+                PrimaryFloatingButton(
+                    onClick = actions.onPlay,
+                    text = stringResource(R.string.play_mode_title),
+                    icon = Icons.Filled.PlayArrow,
+                    modifier = Modifier.testTag(DeckDetailsTestTags.PLAY),
+                )
             }
         },
     ) { padding ->
@@ -252,6 +274,8 @@ fun DeckDetailsContent(
                                 .fillMaxSize()
                                 .testTag(DeckDetailsTestTags.CARD_LIST),
                             state = cardsListState,
+                            // The last card can be scrolled out from under the button.
+                            contentPadding = PaddingValues(bottom = 88.dp),
                         ) {
                             deckHeader(content, onHeroHeight = { heroHeight = it })
                             cardSections(content.boards, actions)
@@ -268,6 +292,7 @@ fun DeckDetailsContent(
                         }
                         DeckDetailsTab.COMBOS -> combosTab()
                         DeckDetailsTab.COACH -> coachTab(content.deck.notes)
+                        DeckDetailsTab.FINDER -> finderTab(finderListStates)
                     }
                 }
             }
@@ -335,6 +360,7 @@ private fun DeckTabs(
                     DeckDetailsTab.MATCHUPS -> stringResource(R.string.deck_details_tab_matchups)
                     DeckDetailsTab.COMBOS -> stringResource(R.string.deck_details_tab_combos)
                     DeckDetailsTab.COACH -> stringResource(R.string.deck_details_tab_coach)
+                    DeckDetailsTab.FINDER -> stringResource(R.string.deck_details_tab_finder)
                 },
                 modifier = Modifier.testTag(DeckDetailsTestTags.tab(tab)),
             )

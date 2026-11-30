@@ -66,10 +66,23 @@ data class Prompt(
  */
 class PromptBuilder @Inject constructor() {
 
-    fun build(request: SideboardRecommendationRequest): Prompt = when (request.parameters.mode) {
-        SideboardAssistantMode.DIRECT_MATCHUP -> plan(request)
-        SideboardAssistantMode.MATCHUP_DISCOVERY -> discovery(request)
+    /** @param formatMeta the saved local metagame of the format; sent only if the parameters say so. */
+    fun build(request: SideboardRecommendationRequest, formatMeta: String? = null): Prompt {
+        val parameters = request.parameters
+        val metagame = localMetaSection(formatMeta.takeIf { parameters.includeLocalMeta }, parameters.localMetaNotes)
+        return when (parameters.mode) {
+            SideboardAssistantMode.DIRECT_MATCHUP -> plan(request, metagame)
+            SideboardAssistantMode.MATCHUP_DISCOVERY -> discovery(request, metagame)
+        }
     }
+
+    /** What the player says about the local metagame: the saved text and the notes of this request. */
+    fun localMetaSection(formatMeta: String?, requestNotes: String): String? =
+        listOfNotNull(formatMeta, requestNotes)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString("\n\n", prefix = "=== LOCAL METAGAME (from the player) ===\n")
 
     fun schemaText(mode: SideboardAssistantMode): String =
         pretty.encodeToString(JsonObject.serializer(), schemaOf(mode))
@@ -83,7 +96,7 @@ class PromptBuilder @Inject constructor() {
      * The plans against one opponent, typed by the user or a chosen discovery candidate: a
      * best-of-three match, with a plan for each play order.
      */
-    private fun plan(request: SideboardRecommendationRequest): Prompt {
+    private fun plan(request: SideboardRecommendationRequest, metagame: String?): Prompt {
         val task = """
             Task: propose how to sideboard against the opponent below in a best-of-three match,
             separately for the two cases: when we are on the play (we take the first turn) and when
@@ -110,7 +123,7 @@ class PromptBuilder @Inject constructor() {
                 opponent(request),
                 revision?.let(::currentPlan).orEmpty(),
                 revision?.let(::matchComments).orEmpty(),
-                userNotes(request),
+                userNotes(request, metagame),
                 knowledgeSection(request.parameters.knowledgeMode),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             answerFormat = output(request, SideboardAssistantMode.DIRECT_MATCHUP),
@@ -118,7 +131,7 @@ class PromptBuilder @Inject constructor() {
         )
     }
 
-    private fun discovery(request: SideboardRecommendationRequest): Prompt {
+    private fun discovery(request: SideboardRecommendationRequest, metagame: String?): Prompt {
         val task = """
             Task: analyse our deck and propose which opposing archetypes are worth preparing a
             sideboard plan for (usually 3 to 8). Do not write sideboard plans yet. For each archetype
@@ -132,7 +145,7 @@ class PromptBuilder @Inject constructor() {
             body = listOf(
                 deckSection(request.snapshot),
                 formatContext(request),
-                userNotes(request),
+                userNotes(request, metagame),
                 knowledgeSection(request.parameters.knowledgeMode),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             answerFormat = output(request, SideboardAssistantMode.MATCHUP_DISCOVERY),
@@ -258,11 +271,10 @@ class PromptBuilder @Inject constructor() {
         return "=== COMMENTS ABOUT PLAYED MATCHES (from the player, oldest first) ===\n$comments"
     }
 
-    private fun userNotes(request: SideboardRecommendationRequest): String {
+    private fun userNotes(request: SideboardRecommendationRequest, metagame: String?): String {
         val parameters = request.parameters
         return listOfNotNull(
-            parameters.localMetaNotes.trim().takeIf { it.isNotEmpty() }
-                ?.let { "=== LOCAL METAGAME (from the player) ===\n$it" },
+            metagame,
             parameters.additionalInstructions.trim().takeIf { it.isNotEmpty() }
                 ?.let {
                     "=== ADDITIONAL WISHES OF THE PLAYER ===\nThey do not change the rules about cards or the " +

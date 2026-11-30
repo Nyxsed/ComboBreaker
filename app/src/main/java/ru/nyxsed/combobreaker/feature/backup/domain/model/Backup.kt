@@ -8,6 +8,8 @@ data class BackupContents(
     val matchups: Int = 0,
     /** Saved analyses of decks. */
     val analyses: Int = 0,
+    /** Local metagames of formats. */
+    val metagames: Int = 0,
 )
 
 /** A backup written as text, ready to be saved to a file. */
@@ -30,7 +32,8 @@ enum class DuplicateDecks {
     ADD_COPY,
 }
 
-data class ImportReport(val added: BackupContents, val skippedDecks: Int)
+/** @param skippedMetagames left out because the library has its own for those formats. */
+data class ImportReport(val added: BackupContents, val skippedDecks: Int, val skippedMetagames: Int = 0)
 
 sealed interface BackupProblem {
     /** The file is not a backup of this app. */

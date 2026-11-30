@@ -17,8 +17,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,11 +28,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.core.model.PlayOrder
-import ru.nyxsed.combobreaker.app.AppTestTags
-import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.di.TestLlmProvider
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
@@ -50,7 +50,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMMo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AiSettingsTestTags
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AssistantTestTags
-import javax.inject.Inject
 
 /**
  * The AI Sideboard Assistant on a device: the manual mode and the API mode up to a saved
@@ -246,7 +245,9 @@ class SideboardAssistantFlowTest {
     @Test
     fun apiMode_isSetUpInTheSettingsAndSendsOnlyAfterTheConfirmation() {
         importDeck()
-        click(AppTestTags.tab(TopLevelDestination.SETTINGS))
+        // The settings are opened from the main screen.
+        pressBack()
+        click(DeckLibraryTestTags.SETTINGS)
         waitForTag(SettingsTestTags.AI_SETTINGS)
         composeRule.onNodeWithTag(SettingsTestTags.AI_SETTINGS).performScrollTo().performClick()
         click(AiSettingsTestTags.ALLOW)
@@ -272,7 +273,11 @@ class SideboardAssistantFlowTest {
         click(AiSettingsTestTags.model("test-model"))
         composeRule.waitForIdle()
 
-        click(AppTestTags.tab(TopLevelDestination.DECKS))
+        // Back to the library: from the AI settings to the settings, then to the main screen.
+        pressBack()
+        waitForTag(SettingsTestTags.AI_SETTINGS)
+        pressBack()
+        click(DeckLibraryTestTags.deckItem(deckId()))
         openAssistant()
         llm.answer = plan(snapshot())
         startDirect(AIInteractionMode.API)

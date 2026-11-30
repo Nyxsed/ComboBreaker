@@ -26,6 +26,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -33,6 +34,7 @@ import ru.nyxsed.combobreaker.core.model.MatchupComment
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.core.model.textOf
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
@@ -52,6 +54,7 @@ class MatchupEditorViewModel @Inject constructor(
     private val aiMatchups: AiMatchupRepository,
     private val pendingAiDrafts: PendingAiDraftStore,
     private val commentRepository: MatchupCommentRepository,
+    metagameRepository: MetagameRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<MatchupEditorRoute>()
@@ -149,9 +152,19 @@ class MatchupEditorViewModel @Inject constructor(
         }
     }
 
+    // Only a new matchup gets the suggestion; without it everything else works.
+    private val metagames = retryTrigger.restartable {
+        if (matchupId == null) {
+            metagameRepository.observeMetagames().catch { emit(emptyList()) }
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
     val uiState: StateFlow<MatchupEditorUiState> =
-        combine(content, controls, comments) { content, controls, comments ->
-            controls.copy(content = content, comments = comments)
+        combine(content, controls, comments, metagames) { content, controls, comments, metagames ->
+            val format = (content as? UiState.Success)?.data?.draft?.format
+            controls.copy(content = content, comments = comments, localMeta = format?.let(metagames::textOf))
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MatchupEditorUiState())
 
@@ -223,6 +236,8 @@ class MatchupEditorViewModel @Inject constructor(
             }
         }
     }
+
+    fun onToggleLocalMeta() = controls.update { it.copy(isLocalMetaShown = !it.isLocalMetaShown) }
 
     fun onToggleComments() = controls.update { it.copy(areCommentsShown = !it.areCommentsShown) }
 

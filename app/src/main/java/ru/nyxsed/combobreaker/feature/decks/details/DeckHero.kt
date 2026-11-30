@@ -1,6 +1,5 @@
 package ru.nyxsed.combobreaker.feature.decks.details
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -26,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
-import ru.nyxsed.combobreaker.core.designsystem.effect.themeGlow
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.deck.DeckColorIdentity
@@ -110,57 +107,6 @@ internal fun DeckHero(
                 }
             }
         }
-    }
-}
-
-/** The main figures of the deck, at the bottom of its card list. */
-@Composable
-internal fun DeckStatsBar(stats: DeckStats, modifier: Modifier = Modifier) {
-    val tokens = MaterialTheme.tokens
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(tokens.colors.surfaceElevated)
-            .padding(horizontal = Spacing.s, vertical = 6.dp)
-            .testTag(DeckDetailsTestTags.STATS),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        Figure(R.string.deck_stat_deck, stats.deckCards.toString(), isKey = true)
-        Figure(R.string.deck_stat_sideboard, stats.sideboardCards.toString())
-        stats.lands?.let { Figure(R.string.deck_stat_lands, it.toString()) }
-        stats.creatures?.let { Figure(R.string.deck_stat_creatures, it.toString()) }
-        stats.averageManaValue?.let {
-            val locale = LocalConfiguration.current.locales[0]
-            Figure(R.string.deck_stat_mana_value, String.format(locale, "%.1f", it))
-        }
-    }
-}
-
-@Composable
-private fun Figure(label: Int, value: String, isKey: Boolean = false) {
-    val tokens = MaterialTheme.tokens
-    Column(
-        // The caption and the number are read as one.
-        modifier = Modifier.semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (isKey) tokens.colors.primary else tokens.colors.textPrimary,
-            modifier = if (isKey) {
-                Modifier
-                    .themeGlow(tokens.shapes.badge, radius = 3.dp, strength = 0.8f)
-                    .padding(horizontal = 6.dp)
-            } else {
-                Modifier
-            },
-        )
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.labelSmall,
-            color = tokens.colors.textSecondary,
-        )
     }
 }
 

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -24,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
-import ru.nyxsed.combobreaker.app.navigation.TopLevelDestination
 import ru.nyxsed.combobreaker.core.designsystem.component.BadgeStyle
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
@@ -34,10 +32,8 @@ import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
-import ru.nyxsed.combobreaker.core.designsystem.component.ThemedBottomNavigation
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedCheckbox
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedFilterChip
-import ru.nyxsed.combobreaker.core.designsystem.component.ThemedNavigationItem
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedRadioButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSwitch
@@ -51,7 +47,6 @@ import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.DeckSummary
 import ru.nyxsed.combobreaker.core.model.MtgColor
-import ru.nyxsed.combobreaker.core.ui.ActiveDeckCard
 import ru.nyxsed.combobreaker.core.ui.ColorIdentityIndicator
 import ru.nyxsed.combobreaker.core.ui.DeckTile
 import ru.nyxsed.combobreaker.core.ui.FormatBadge
@@ -122,12 +117,6 @@ internal fun ThemePreview(modifier: Modifier = Modifier) {
             ) {
                 DeckTile(ThemeSample.activeDeck, onClick = {})
                 DeckTile(ThemeSample.libraryDeck, onClick = {})
-                ActiveDeckCard(
-                    ThemeSample.activeDeck,
-                    onSwitchDeck = {},
-                    switchTestTag = "theme_preview_switch",
-                    onOpenDeck = {},
-                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -193,17 +182,6 @@ internal fun ThemePreview(modifier: Modifier = Modifier) {
                 stringResource(R.string.appearance_sample_advice),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(horizontal = Spacing.m),
-            )
-            ThemedBottomNavigation(
-                items = TopLevelDestination.entries.mapIndexed { index, destination ->
-                    ThemedNavigationItem(
-                        label = stringResource(destination.labelRes),
-                        icon = destination.icon,
-                        selected = index == 0,
-                        onClick = {},
-                    )
-                },
-                insets = WindowInsets(0),
             )
         }
     }

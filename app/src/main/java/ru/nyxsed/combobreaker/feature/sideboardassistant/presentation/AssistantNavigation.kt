@@ -13,7 +13,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.Si
 data object AssistantAiSettingsRoute
 
 /**
- * The AI Sideboard Assistant of one deck; belongs to the "Decks" tab. With [matchupId] it makes a
+ * The AI Sideboard Assistant of one deck. With [matchupId] it makes a
  * new plan for that saved matchup.
  */
 @Serializable

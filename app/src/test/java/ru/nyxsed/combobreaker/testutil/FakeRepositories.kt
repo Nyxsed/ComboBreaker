@@ -181,6 +181,14 @@ class FakeCardFinderSettingsRepository : CardFinderSettingsRepository {
         sameFormatOnly.value = enabled
         return AppResult.Success(Unit)
     }
+
+    override val includeBasicLands = MutableStateFlow(true)
+
+    override suspend fun setIncludeBasicLands(enabled: Boolean): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        includeBasicLands.value = enabled
+        return AppResult.Success(Unit)
+    }
 }
 
 class FakeAppThemeRepository : AppThemeRepository {

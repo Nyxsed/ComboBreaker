@@ -411,6 +411,31 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate12To13_addsMetagamesAndKeepsDecks() {
+        helper.createDatabase(testDbName, 12).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, is_active, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'PAUPER', 0, 'TEXT', 10, 20)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 13, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT name FROM decks WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Burn", it.getString(0))
+        }
+        db.execSQL("INSERT INTO format_metagames (format, text, updated_at) VALUES ('PAUPER', 'Many Elves', 30)")
+        // A metagame belongs to the format, not to the decks of it.
+        db.execSQL("DELETE FROM decks WHERE id = 1")
+        db.query("SELECT text FROM format_metagames WHERE format = 'PAUPER'").use {
+            it.moveToFirst()
+            assertEquals("Many Elves", it.getString(0))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

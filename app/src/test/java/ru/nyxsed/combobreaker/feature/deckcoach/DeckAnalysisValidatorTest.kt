@@ -12,6 +12,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.json
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.named
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.ref
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.refs
+import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.sideboardCard
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.suggestion
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.swap
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.validate
@@ -100,6 +101,16 @@ class DeckAnalysisValidatorTest {
         assertEquals(4, key.card.copies)
         // Four in the main deck and one in the sideboard.
         assertEquals(5, key.copies)
+    }
+
+    @Test
+    fun `references written into the texts become card names`() {
+        val report = validate(
+            json(keyCards = """{"cardRef":"MB_002","role":"r","importance":"With MB_001","usage":"u"}"""),
+        ).report!!
+
+        assertEquals("With Lava Spike", report.keyCards.single().importance)
+        assertEquals("MB_002", report.keyCards.single().card.ref)
     }
 
     @Test
@@ -250,6 +261,63 @@ class DeckAnalysisValidatorTest {
 
         assertTrue(CoachWarning.SmallMainDeck(3) in validation.warnings)
         assertTrue(validation.warnings.none { it is CoachWarning.FewGoodHands })
+    }
+
+    private fun alternative(vararg cards: Pair<String, Int>) =
+        json(alternative = cards.joinToString(",") { sideboardCard(it.first, it.second) })
+
+    @Test
+    fun `an alternative sideboard keeps the limits with the unchanged main deck`() {
+        // The main deck has four Lava Spikes and four Lightning Bolts; Mountain has no limit.
+        val validation = validate(
+            alternative(
+                ref("SB_002") to 4,
+                named("Duress") to 3,
+                ref("MB_003") to 2,
+                ref("MB_001") to 1,
+                ref("SB_001") to 1,
+                ref("SB_002") to 1,
+                ref("SB_099") to 1,
+            ),
+        )
+
+        val sideboard = validation.report!!.alternativeSideboard!!
+        assertEquals(
+            listOf("Pyroblast" to 4, "Duress" to 3, "Mountain" to 2),
+            sideboard.cards.map { it.card.name to it.quantity },
+        )
+        assertEquals(listOf(3, 0, 0), sideboard.cards.map { it.copiesInSideboard })
+        assertEquals(9, sideboard.cardCount)
+        assertEquals(15, sideboard.size)
+        assertEquals(
+            listOf(
+                CoachIssue.OverCopyLimit("Lava Spike", 4),
+                CoachIssue.OverCopyLimit("Lightning Bolt", 4),
+                CoachIssue.DuplicateCard,
+                CoachIssue.UnknownCard("SB_099"),
+            ),
+            validation.rejected.map { it.issue },
+        )
+        assertTrue(validation.rejected.all { it.part == CoachPart.ALTERNATIVE_SIDEBOARD })
+    }
+
+    @Test
+    fun `a too large alternative sideboard is left out as a whole`() {
+        val validation = validate(alternative(ref("MB_003") to 13, ref("SB_002") to 3))
+
+        assertNull(validation.report!!.alternativeSideboard)
+        assertEquals(listOf(CoachIssue.SideboardTooLarge(16, 15)), validation.rejected.map { it.issue })
+        assertTrue(validation.isValid)
+    }
+
+    @Test
+    fun `an alternative sideboard is sized by the format and none is made for singleton ones`() {
+        assertEquals(15, CopyLimits.alternativeSideboardSize(DeckFormat.MODERN, 0))
+        assertNull(CopyLimits.alternativeSideboardSize(DeckFormat.COMMANDER, 10))
+        assertNull(CopyLimits.alternativeSideboardSize(DeckFormat.DUEL_COMMANDER, 10))
+        // The rules of other formats are unknown: the sideboard of the deck sets the size.
+        assertEquals(7, CopyLimits.alternativeSideboardSize(DeckFormat.HISTORIC, 7))
+        assertNull(CopyLimits.alternativeSideboardSize(DeckFormat.HISTORIC, 0))
     }
 
     @Test

@@ -5,15 +5,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
@@ -29,7 +30,9 @@ import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderTestTags
 import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderViewMode
-import javax.inject.Inject
+import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
+import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
+import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 
 /** The card finder on local data (in-memory database): results always follow the active deck. */
 @HiltAndroidTest
@@ -87,11 +90,17 @@ class CardFinderFlowTest {
         composeRule.onNodeWithTag(CardFinderTestTags.LIST).performScrollToNode(hasTestTag(tag))
     }
 
+    private fun openFinder(deckId: Long) {
+        waitForTag(DeckLibraryTestTags.deckItem(deckId))
+        composeRule.onNodeWithTag(DeckLibraryTestTags.deckItem(deckId), useUnmergedTree = true).performClick()
+        waitForTag(DeckDetailsTestTags.tab(DeckDetailsTab.FINDER))
+        composeRule.onNodeWithTag(DeckDetailsTestTags.tab(DeckDetailsTab.FINDER)).performClick()
+        waitForTag(CardFinderTestTags.LIST)
+    }
+
     private fun switchTo(deckId: Long) {
-        // The deck block is at the top of the list.
-        scrollToTag(CardFinderTestTags.SWITCH_DECK)
-        composeRule.onNodeWithTag(CardFinderTestTags.SWITCH_DECK).performClick()
-        composeRule.onNodeWithTag(CardFinderTestTags.deck(deckId)).performClick()
+        pressBack()
+        openFinder(deckId)
     }
 
     private fun assertOccurrence(card: String, deckId: Long, deckName: String, quantity: Int, board: DeckBoard) {
@@ -107,19 +116,15 @@ class CardFinderFlowTest {
     }
 
     @Test
-    fun resultsFollowTheActiveDeckAndTheSavedDecks() {
-        composeRule.onNode(hasText(string(R.string.nav_card_finder)) and isSelectable()).performClick()
-
-        // No active deck yet.
-        waitForTag(CardFinderTestTags.deck(deckA))
-        composeRule.onNodeWithTag(CardFinderTestTags.deck(deckA)).performClick()
+    fun resultsAreOfTheOpenedDeckAndFollowTheSavedDecks() {
+        openFinder(deckA)
 
         // Deck A: only Card X is shared; the maybeboard of Deck C does not count.
         assertOccurrence("Card X", deckB, "Deck B", 1, DeckBoard.SIDEBOARD)
         composeRule.onNodeWithText(string(R.string.card_finder_disclaimer)).assertIsDisplayed()
         assert(!exists(CardFinderTestTags.occurrence("Card X", deckC)))
         assert(!exists(CardFinderTestTags.card("Card B")))
-        // Two other decks share Card C, but the active deck does not have it.
+        // Two other decks share Card C, but this deck does not have it.
         assert(!exists(CardFinderTestTags.card("Card C")))
 
         switchTo(deckC)

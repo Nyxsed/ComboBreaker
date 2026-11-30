@@ -16,6 +16,7 @@ import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MtgColor
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.json
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.named
+import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.sideboardCard
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.suggestion
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.validate
 import ru.nyxsed.combobreaker.feature.deckcoach.data.repository.ScryfallCardCatalog
@@ -89,6 +90,30 @@ class ExternalCardsTest {
             ),
             result.rejected.map { it.issue },
         )
+    }
+
+    @Test
+    fun `outside cards of the alternative sideboard are checked like any other`() {
+        val validation = validate(
+            json(
+                alternative = listOf(sideboardCard(named("Duress"), 2), sideboardCard(named("Banned"), 1))
+                    .joinToString(","),
+            ),
+        )
+        assertEquals(listOf("Duress", "Banned"), ExternalCardRules.names(validation.report!!))
+
+        val result = ExternalCardRules.apply(
+            validation,
+            CoachFixtures.snapshot,
+            mapOf(
+                ExternalCardRules.key("Duress") to found("Duress"),
+                ExternalCardRules.key("Banned") to found("Banned", CardLegality.ILLEGAL),
+            ),
+        )
+
+        val card = result.report!!.alternativeSideboard!!.cards.single().card.external!!
+        assertEquals("Duress" to ExternalCheck.VERIFIED, card.name to card.check)
+        assertEquals(listOf(CoachIssue.NotLegal("Banned")), result.rejected.map { it.issue })
     }
 
     @Test

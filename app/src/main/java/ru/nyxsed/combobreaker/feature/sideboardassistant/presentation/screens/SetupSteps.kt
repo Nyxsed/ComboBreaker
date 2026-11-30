@@ -36,6 +36,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardR
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.FieldLabel
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.LocalMetaChoice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Notice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.planWarningText
@@ -91,6 +92,8 @@ internal fun FormStep(
     modifier: Modifier,
     canSubmit: Boolean = true,
     submitLabel: String = stringResource(R.string.ai_continue),
+    /** A local metagame of the format is saved, so it can be sent along. */
+    hasLocalMeta: Boolean = false,
     generationOptions: @Composable () -> Unit = {},
 ) {
     val isDirect = form.mode == SideboardAssistantMode.DIRECT_MATCHUP
@@ -118,6 +121,12 @@ internal fun FormStep(
                 label = stringResource(R.string.ai_opponent_decklist),
                 tag = AssistantTestTags.OPPONENT_LIST,
                 hint = stringResource(R.string.ai_opponent_decklist_hint),
+            )
+        }
+        if (hasLocalMeta) {
+            LocalMetaChoice(
+                checked = form.includeLocalMeta,
+                onCheckedChange = { value -> onFormChange { it.copy(includeLocalMeta = value) } },
             )
         }
         FormTextField(

@@ -24,6 +24,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
@@ -33,12 +34,10 @@ import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSegmentedControl
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
-import ru.nyxsed.combobreaker.core.ui.InterceptTabReselect
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupContents
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupPreview
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupProblem
 import ru.nyxsed.combobreaker.feature.backup.domain.model.DuplicateDecks
-import java.time.LocalDate
 
 object BackupTestTags {
     const val EXPORT = "backup_export"
@@ -57,7 +56,6 @@ fun BackupScreen(onNavigateBack: () -> Unit, viewModel: BackupViewModel = hiltVi
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Leaving would stop a running export or import.
     BackHandler(enabled = state.isBusy) {}
-    InterceptTabReselect(enabled = state.isBusy) {}
 
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME_TYPE)) { uri ->
         if (uri != null) viewModel.onExportTargetChosen(uri.toString())
@@ -145,7 +143,16 @@ private fun Outcome(outcome: BackupOutcome) {
         is BackupOutcome.Imported -> {
             val added = stringResource(R.string.backup_imported, contentsText(outcome.report.added))
             val skipped = outcome.report.skippedDecks
-            if (skipped == 0) added else added + "\n" + stringResource(R.string.backup_imported_skipped, skipped)
+            val skippedMetagames = outcome.report.skippedMetagames
+            listOfNotNull(
+                added,
+                if (skipped == 0) null else stringResource(R.string.backup_imported_skipped, skipped),
+                if (skippedMetagames == 0) {
+                    null
+                } else {
+                    stringResource(R.string.backup_imported_skipped_metagames, skippedMetagames)
+                },
+            ).joinToString("\n")
         }
         is BackupOutcome.Failed -> problemText(outcome.problem)
     }
@@ -163,6 +170,7 @@ private fun contentsText(contents: BackupContents): String = listOf(
     pluralStringResource(R.plurals.backup_decks, contents.decks, contents.decks),
     pluralStringResource(R.plurals.backup_matchups, contents.matchups, contents.matchups),
     pluralStringResource(R.plurals.backup_analyses, contents.analyses, contents.analyses),
+    stringResource(R.string.backup_metagames, contents.metagames),
 ).joinToString(", ")
 
 @Composable

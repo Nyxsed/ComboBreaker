@@ -37,6 +37,8 @@ data class DeckAnalysisAnswer(
     val searchPerformed: Boolean = false,
     /** Whether the player's notes were part of the request. */
     val usedUserNotes: Boolean = false,
+    /** Whether the request said what the local metagame is. */
+    val usedLocalMeta: Boolean = false,
 )
 
 sealed interface DeckAnalysisEvaluation {
@@ -76,6 +78,7 @@ class EvaluateDeckAnalysisUseCase @Inject constructor(
             knowledgeMode = parameters.knowledgeMode,
             usedWebResearch = !isManual && answer.searchPerformed,
             usedUserNotes = answer.usedUserNotes,
+            usedLocalMeta = answer.usedLocalMeta,
         )
         return DeckAnalysisEvaluation.Checked(validator.validate(dto, snapshot, generation, sources, origin))
     }

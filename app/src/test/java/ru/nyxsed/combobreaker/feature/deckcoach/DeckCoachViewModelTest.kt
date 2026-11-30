@@ -67,6 +67,7 @@ import ru.nyxsed.combobreaker.testutil.FakeCardCatalog
 import ru.nyxsed.combobreaker.testutil.FakeDeckCoachRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeLlmProvider
+import ru.nyxsed.combobreaker.testutil.FakeMetagameRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
@@ -89,6 +90,7 @@ class DeckCoachViewModelTest {
         "Duress", "oracle", "Sorcery", emptySet(), mapOf(DeckFormat.PAUPER to CardLegality.LEGAL), "https://example.org/duress",
     )
     private val catalog = FakeCardCatalog(duress)
+    private val metagames = FakeMetagameRepository()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val deck = AssistantFixtures.deck.copy(notes = "My own notes")
 
@@ -122,6 +124,7 @@ class DeckCoachViewModelTest {
             GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList())),
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
+            metagames,
         )
         viewModel.uiState.launchIn(scope)
         return viewModel
@@ -160,6 +163,30 @@ class DeckCoachViewModelTest {
 
     private fun geminiBody(text: String) =
         """{"candidates":[{"content":{"parts":[{"text":${JsonPrimitive(text)}}]},"finishReason":"STOP"}],"modelVersion":"m-1-001"}"""
+
+    @Test
+    fun `the prompt carries the metagame of the deck's format until it is switched off`() = runBlocking {
+        metagames.saveMetagame(deck.format, "Many Elves")
+        val viewModel = viewModel()
+        viewModel.onFormSubmit()
+
+        val sent = viewModel.await { it.prompt != null }
+        assertEquals("Many Elves", sent.localMeta)
+        assertTrue(sent.prompt!!.content.contains("Many Elves"))
+
+        viewModel.onParametersChange { it.copy(includeLocalMeta = false) }
+        viewModel.await { state -> state.prompt?.content?.contains("Many Elves") == false }
+
+        // The report remembers what its request carried, for the label of the alternative sideboard.
+        viewModel.onImport(CoachFixtures.json())
+        assertFalse(viewModel.await { it.validation != null }.validation!!.report!!.generation.usedLocalMeta)
+        viewModel.onDiscardRequest()
+        viewModel.onQuestionConfirm()
+        viewModel.onParametersChange { it.copy(includeLocalMeta = true) }
+        viewModel.await { it.session.parameters.includeLocalMeta && it.validation == null }
+        importManually(viewModel, CoachFixtures.json())
+        assertTrue(viewModel.await { it.validation != null }.validation!!.report!!.generation.usedLocalMeta)
+    }
 
     @Test
     fun `a pasted answer is previewed and saved only after confirmation`() = runBlocking {

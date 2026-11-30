@@ -32,6 +32,7 @@ import ru.nyxsed.combobreaker.testutil.FakeAiMatchupRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
+import ru.nyxsed.combobreaker.testutil.FakeMetagameRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
@@ -46,6 +47,7 @@ class MatchupEditorViewModelTest {
     private val decks = FakeDeckRepository()
     private val matchups = FakeMatchupRepository()
     private val comments = FakeMatchupCommentRepository()
+    private val metagames = FakeMetagameRepository(DeckFormat.PAUPER to "Many Elves")
 
     @Before
     fun setUp() {
@@ -64,7 +66,7 @@ class MatchupEditorViewModelTest {
     ): MatchupEditorViewModel {
         val viewModel = MatchupEditorViewModel(
             handle, decks, matchups, SaveMatchupUseCase(decks, matchups), FakeAiMatchupRepository(), PendingAiDraftStore(),
-            comments,
+            comments, metagames,
         )
         // Keeps the WhileSubscribed state flow active, like the screen does.
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
@@ -105,6 +107,25 @@ class MatchupEditorViewModelTest {
         assertEquals(null, viewModel.uiState.value.commentEdit)
         assertFalse(viewModel.content.isDirty)
         assertTrue(matchups.updated.isEmpty())
+    }
+
+    @Test
+    fun `a new matchup suggests the metagame of its format and takes nothing from it`() = runTest {
+        val viewModel = createViewModel()
+
+        assertEquals("Many Elves", viewModel.uiState.value.localMeta)
+        assertEquals("", viewModel.content.draft.opponentName)
+        assertFalse(viewModel.content.isDirty)
+
+        viewModel.onFormatChange(DeckFormat.MODERN)
+        assertEquals(null, viewModel.uiState.value.localMeta)
+    }
+
+    @Test
+    fun `a saved matchup has no metagame suggestion`() = runTest {
+        matchups.plans.value = listOf(TestData.plan(7, deckId = 1))
+
+        assertEquals(null, createViewModel(matchupId = 7).uiState.value.localMeta)
     }
 
     @Test

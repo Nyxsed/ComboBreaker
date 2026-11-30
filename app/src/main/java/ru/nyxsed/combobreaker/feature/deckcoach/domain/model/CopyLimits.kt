@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.feature.deckcoach.domain.model
 
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRules
 
 /** How many copies of one card a deck of a format may hold. */
 object CopyLimits {
@@ -24,6 +25,19 @@ object CopyLimits {
         .toSet()
 
     fun isSingleton(format: DeckFormat): Boolean = format in SINGLETON
+
+    /**
+     * How many cards an alternative sideboard of a deck may hold, or `null` if none is asked for.
+     * Where the app does not know the rules of a format, the current sideboard sets the size.
+     */
+    fun alternativeSideboardSize(format: DeckFormat, currentSideboard: Int): Int? = when {
+        isSingleton(format) -> null
+        else -> when (val rules = SideboardRules.of(format)) {
+            is SideboardRules.Constructed -> rules.maximumSideboard
+            SideboardRules.Commander -> null
+            SideboardRules.Unknown -> currentSideboard.takeIf { it > 0 }
+        }
+    }
 
     /**
      * @return the most copies of the card, or `null` if there is no limit the app can rely on:

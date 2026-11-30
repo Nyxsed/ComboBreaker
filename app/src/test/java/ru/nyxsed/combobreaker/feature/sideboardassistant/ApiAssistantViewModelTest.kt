@@ -64,6 +64,7 @@ import ru.nyxsed.combobreaker.testutil.FakeApiKeyStore
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeLlmProvider
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
+import ru.nyxsed.combobreaker.testutil.FakeMetagameRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
@@ -127,6 +128,7 @@ class ApiAssistantViewModelTest {
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, FakeMatchupCommentRepository(), ai, TestData.CLOCK),
+            FakeMetagameRepository(),
         )
         viewModel.uiState.launchIn(scope)
         return viewModel

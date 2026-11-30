@@ -36,6 +36,7 @@ data class DeckAnalysisDto(
     val mainboardSuggestions: List<SuggestionDto>,
     val sideboardSuggestions: List<SuggestionDto>,
     val swaps: List<SwapDto>,
+    val alternativeSideboard: AlternativeSideboardDto,
     val notes: List<String>,
     val assumptions: List<String>,
     val warnings: List<String>,
@@ -101,6 +102,12 @@ data class SwapDto(
     val benefit: String,
     val drawbacks: String,
 )
+
+@Serializable
+data class AlternativeSideboardDto(val overview: String, val cards: List<AlternativeCardDto>)
+
+@Serializable
+data class AlternativeCardDto(val card: CardPointerDto, val quantity: Int, val reason: String)
 
 object DeckAnalysisSchema {
 
@@ -188,7 +195,7 @@ object DeckAnalysisSchema {
         required = listOf(
             "schemaVersion", "deckFingerprint", "format", "summary", "archetype", "gamePlan", "winConditions",
             "keyCards", "openingHands", "goodHands", "badHands", "mulligan", "mainboardSuggestions",
-            "sideboardSuggestions", "swaps", "notes", "assumptions", "warnings", "sources",
+            "sideboardSuggestions", "swaps", "alternativeSideboard", "notes", "assumptions", "warnings", "sources",
         ),
     ) {
         putJsonObject("schemaVersion") {
@@ -297,6 +304,26 @@ object DeckAnalysisSchema {
                     put("drawbacks", string(required = true))
                 },
             ),
+        )
+        put(
+            "alternativeSideboard",
+            obj(
+                required = listOf("overview", "cards"),
+                description = "A whole sideboard instead of the current one; empty if none is asked for",
+            ) {
+                put("overview", string("Which decks it prepares for and what changes against the current one"))
+                put(
+                    "cards",
+                    array(
+                        obj(required = listOf("card", "quantity", "reason")) {
+                            put("card", pointer("A card of our sideboard or main deck, or one from outside"))
+                            put("quantity", positive("Copies in the proposed sideboard"))
+                            put("reason", string("What the card is there for", required = true))
+                        },
+                        "Every card of the proposed sideboard, each listed once",
+                    ),
+                )
+            },
         )
         put("notes", strings("Further advice; may be empty"))
         put("assumptions", strings("What was assumed"))

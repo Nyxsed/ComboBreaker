@@ -7,7 +7,6 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,9 +15,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -28,18 +27,19 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SideboardEntry
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
-import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
+import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
 import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTestTags
 import ru.nyxsed.combobreaker.feature.playmode.plan.PlayPlanTestTags
-import javax.inject.Inject
 
 /**
  * The whole play mode scenario on local data only (in-memory database, pictures unavailable):
@@ -113,8 +113,12 @@ class PlayModeFlowTest {
         composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun openPlayTab() = composeRule.onNode(hasText(string(R.string.nav_play_mode)) and isSelectable())
-        .performClick()
+    private fun openPlayMode(deckId: Long) {
+        waitForTag(DeckLibraryTestTags.deckItem(deckId))
+        composeRule.onNodeWithTag(DeckLibraryTestTags.deckItem(deckId)).performClick()
+        waitForTag(DeckDetailsTestTags.PLAY)
+        composeRule.onNodeWithTag(DeckDetailsTestTags.PLAY).performClick()
+    }
 
     private fun assertCardRow(action: SideboardAction, name: String, quantity: Int) {
         val tag = PlayPlanTestTags.card(action, name)
@@ -126,15 +130,10 @@ class PlayModeFlowTest {
     }
 
     @Test
-    fun chooseDeckThenMatchupAndReadThePlan() {
-        openPlayTab()
+    fun openPlayModeOfADeckThenChooseTheMatchupAndReadThePlan() {
+        // No deck is active: play mode is of the deck it was opened from.
+        openPlayMode(elvesId)
 
-        // 2. No active deck yet: the app asks to choose one.
-        waitForTag(PlayModeTestTags.deck(elvesId))
-        composeRule.onNodeWithText(string(R.string.deck_picker_title)).assertIsDisplayed()
-        composeRule.onNodeWithTag(PlayModeTestTags.deck(elvesId)).performClick()
-
-        // 3. Choose the matchup of the active deck.
         waitForTag(PlayModeTestTags.matchup(matchupId))
         composeRule.onNodeWithTag(PlayModeTestTags.matchup(matchupId)).performClick()
 
@@ -164,16 +163,10 @@ class PlayModeFlowTest {
     }
 
     @Test
-    fun switchActiveDeck() {
+    fun aDeckWithoutMatchupsShowsNoneOfAnotherDeck() {
         runBlocking { decks.setActiveDeck(elvesId) }
-        openPlayTab()
+        openPlayMode(burnId)
 
-        // 1. The active deck is used automatically.
-        waitForTag(PlayModeTestTags.matchup(matchupId))
-        composeRule.onNodeWithTag(PlayModeTestTags.SWITCH_DECK).performClick()
-        composeRule.onNodeWithTag(PlayModeTestTags.deck(burnId)).performClick()
-
-        // The other deck has no matchups of its own.
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText(string(R.string.play_mode_no_matchups_title))
                 .fetchSemanticsNodes().isNotEmpty()

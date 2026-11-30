@@ -21,6 +21,7 @@ enum class CoachPart {
     MAIN_SUGGESTION,
     SIDE_SUGGESTION,
     SWAP,
+    ALTERNATIVE_SIDEBOARD,
 }
 
 /** Why one item was left out of the analysis. */
@@ -42,6 +43,9 @@ sealed interface CoachIssue {
     data object MissingQuantity : CoachIssue
     data class TooManyCopies(val name: String, val requested: Int, val available: Int) : CoachIssue
     data class OverCopyLimit(val name: String, val limit: Int) : CoachIssue
+
+    /** An alternative sideboard with more cards than allowed: which to drop is not for the app to say. */
+    data class SideboardTooLarge(val cards: Int, val limit: Int) : CoachIssue
     data object EmptyText : CoachIssue
     data class SameCard(val name: String) : CoachIssue
     data class CardNotFound(val name: String) : CoachIssue

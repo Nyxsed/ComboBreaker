@@ -9,4 +9,9 @@ interface CardFinderSettingsRepository {
     val sameFormatOnly: Flow<Boolean>
 
     suspend fun setSameFormatOnly(enabled: Boolean): AppResult<Unit>
+
+    /** Search basic lands too. On until the user turns it off. */
+    val includeBasicLands: Flow<Boolean>
+
+    suspend fun setIncludeBasicLands(enabled: Boolean): AppResult<Unit>
 }

@@ -7,6 +7,7 @@ import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
+import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
@@ -39,6 +40,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM deck_coach_reports ORDER BY deck_id, id")
     suspend fun coachReports(): List<DeckCoachReportEntity>
+
+    @Query("SELECT * FROM format_metagames ORDER BY format")
+    suspend fun metagames(): List<FormatMetagameEntity>
+
+    @Insert
+    suspend fun insertMetagames(metagames: List<FormatMetagameEntity>)
 
     @Query("SELECT * FROM cards ORDER BY id")
     suspend fun cards(): List<CardEntity>

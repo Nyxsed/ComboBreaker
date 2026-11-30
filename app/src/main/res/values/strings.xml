@@ -37,11 +37,6 @@
     <string name="error_invalid_sideboard_plan">The sideboard plan doesn\'t match the deck. Fix the highlighted cards.</string>
 
     <!-- Navigation -->
-    <string name="nav_decks">Decks</string>
-    <string name="nav_play_mode">Play</string>
-    <string name="nav_card_finder">Finder</string>
-    <string name="nav_combos">Combos</string>
-    <string name="nav_settings">Settings</string>
 
     <!-- Deck formats (official format names are not translated) -->
     <string name="format_standard" translatable="false">Standard</string>
@@ -149,7 +144,6 @@
 
     <!-- feature/decks: details -->
     <string name="deck_details_title">Deck</string>
-    <string name="deck_details_format_and_source" translatable="false">%1$s · %2$s</string>
     <string name="deck_details_author">Author: %1$s</string>
     <string name="deck_details_open_source">Open in source</string>
     <string name="deck_details_section_with_count" translatable="false">%1$s · %2$d</string>
@@ -213,12 +207,8 @@
 
     <!-- feature/playmode -->
     <string name="play_mode_title">Play mode</string>
-    <string name="play_mode_no_decks_title">No decks yet</string>
-    <string name="play_mode_no_decks_message">Import a deck and prepare matchups for it. Your plans will appear here.</string>
-    <string name="action_go_to_decks">Go to decks</string>
-    <string name="deck_picker_title">Choose your active deck</string>
-    <string name="deck_picker_active">Active deck</string>
-    <string name="deck_picker_switch">Switch</string>
+    <string name="play_mode_hint">Ready plans against this deck’s opponents: what to bring in and take out on the play or on the draw, plus game advice. You can leave a comment after a match.</string>
+    <string name="play_mode_tab_opponents">Opponents</string>
     <string name="play_mode_choose_opponent">Who are you playing against?</string>
     <string name="play_order_counts">%1$s: IN %2$d · OUT %3$d</string>
     <string name="play_mode_no_matchups_title">This deck has no matchups</string>
@@ -258,24 +248,22 @@
     <string name="card_image_description">Image of %1$s</string>
 
     <!-- feature/cardfinder -->
-    <string name="card_finder_title">Card finder</string>
-    <string name="card_finder_disclaimer">Cards of your active deck found in other saved deck lists. A deck list doesn\'t mean the card is physically in that deck or free to use.</string>
-    <string name="card_finder_no_decks_message">Import at least two decks to see which of them list the same cards.</string>
+    <string name="card_finder_disclaimer">Cards of this deck found in other saved deck lists. A deck list doesn\'t mean the card is physically in that deck or free to use.</string>
     <string name="card_finder_no_other_decks">There are no other saved decks to search. Add another deck.</string>
-    <string name="card_finder_active_deck_empty">The active deck has no cards in the main deck, sideboard, commander or companion sections.</string>
+    <string name="card_finder_deck_empty">This deck has no cards in the main deck, sideboard, commander or companion sections.</string>
     <string name="card_finder_no_matches">None of this deck\'s cards are listed in your other decks.</string>
     <string name="card_finder_summary">Cards found: %1$d · other decks searched: %2$d</string>
     <string name="card_finder_view_by_card">By card</string>
     <string name="card_finder_view_by_deck">By deck</string>
     <string name="card_finder_cards_in_deck">Cards found: %1$d</string>
-    <string name="card_finder_same_format">Only decks of the same format (%1$s)</string>
+    <string name="card_finder_same_format">Same format</string>
+    <string name="card_finder_basic_lands">Basic lands</string>
     <string name="card_finder_no_decks_of_format">There are no other decks of this format. Turn the format filter off to search all decks.</string>
     <string name="card_finder_section_suffix" translatable="false">(%1$s)</string>
-    <string name="card_finder_in_active_deck">In the active deck: %1$s</string>
+    <string name="card_finder_in_this_deck">In this deck: %1$s</string>
     <string name="card_finder_location" translatable="false">%1$d (%2$s)</string>
 
     <!-- feature/combos -->
-    <string name="combos_title">Combos</string>
     <string name="combos_coverage">Shows only combos known to %1$s, a database built for Commander. It doesn\'t cover every possible Magic combo.</string>
     <string name="combos_not_commander_format">This deck isn\'t a Commander deck. %1$s is built for Commander (EDH), so combos of other formats may be missing and the categories assume Commander rules.</string>
     <string name="combos_no_commander">The deck has no commander section, so combos that need a particular commander are listed separately.</string>
@@ -290,8 +278,6 @@
     <string name="combos_none_title">No combos found</string>
     <string name="combos_none_message">%1$s knows no combos that this deck has or is one piece short of.</string>
     <string name="combos_category_empty">No combos in this category.</string>
-    <string name="combos_no_deck_title">No active deck</string>
-    <string name="combos_no_deck_message">Add a deck to see its combos here.</string>
 
     <string name="combo_category_included">In your deck</string>
     <string name="combo_category_included_explanation">The deck has everything these combos need.</string>
@@ -596,11 +582,6 @@
     <string name="notice_error">Error</string>
     <string name="notice_info">Note</string>
     <string name="deck_tile_counts">%1$s · sideboard %2$d</string>
-    <string name="deck_stat_deck">Deck</string>
-    <string name="deck_stat_sideboard">Sideboard</string>
-    <string name="deck_stat_lands">Lands</string>
-    <string name="deck_stat_creatures">Creatures</string>
-    <string name="deck_stat_mana_value">Avg. MV</string>
     <string name="settings_theme_entry">Theme</string>
     <string name="settings_current_theme">%1$s, light or dark</string>
     <string name="theme_system_short">System</string>
@@ -623,6 +604,7 @@
 
     <!-- Deck Coach -->
     <string name="deck_details_tab_coach">Coach</string>
+    <string name="deck_details_tab_finder">Finder</string>
     <string name="coach_title">Deck Coach</string>
     <string name="coach_analysis_title">Deck analysis</string>
     <string name="coach_generate">Generate Deck Analysis</string>
@@ -746,7 +728,7 @@
     <string name="settings_backup_description">Save your data to a file or add it from one</string>
     <string name="backup_title">Export and import</string>
     <string name="backup_export_section">Export to a file</string>
-    <string name="backup_export_description">All decks with their notes, matchups, AI plans and deck analyses, in one file that you choose where to keep.</string>
+    <string name="backup_export_description">All decks with their notes, matchups, AI plans and deck analyses, and the local metagames of formats, in one file that you choose where to keep.</string>
     <string name="backup_export_excluded">API keys, app settings and found combos are not included. The file is not encrypted: it has your notes as plain text.</string>
     <string name="backup_export">Export to file</string>
     <string name="backup_import_section">Import from a file</string>
@@ -781,4 +763,34 @@
         <item quantity="one">%1$d deck analysis</item>
         <item quantity="other">%1$d deck analyses</item>
     </plurals>
+
+    <!-- Local metagame -->
+    <string name="metagame_title">Local metagame</string>
+    <string name="metagame_hint">What is played where you play. One text per format: AI requests can take it into account, and it is at hand when you add a matchup.</string>
+    <string name="metagame_empty">Not filled in</string>
+    <string name="metagame_updated">Updated %1$s</string>
+    <string name="metagame_other_format">Another format</string>
+    <string name="metagame_editor_title">Metagame: %1$s</string>
+    <string name="metagame_field">Local metagame</string>
+    <string name="metagame_field_hint">Which decks you meet and how often, in your own words</string>
+    <string name="metagame_paste">Paste from clipboard</string>
+    <string name="metagame_clipboard_empty">The clipboard has no text</string>
+    <string name="metagame_will_be_removed">Saving an empty text removes the metagame of this format.</string>
+    <string name="metagame_discard_message">Your changes to the metagame will be lost.</string>
+    <string name="ai_use_local_meta">Take the saved local metagame of the format into account</string>
+    <string name="ai_send_data_meta">The saved local metagame of the format is sent too.</string>
+    <string name="matchup_editor_show_meta">Show the local metagame</string>
+    <string name="matchup_editor_hide_meta">Hide the local metagame</string>
+    <string name="backup_metagames">local metagames: %1$d</string>
+    <string name="backup_imported_skipped_metagames">Local metagames left out because those formats already have one: %1$d.</string>
+    <string name="coach_alternative_sideboard">Alternative sideboard</string>
+    <string name="coach_alternative_local">For your local metagame</string>
+    <string name="coach_alternative_open">For an open metagame</string>
+    <string name="coach_alternative_hint">An idea of the AI for the same main deck. Your deck is not changed.</string>
+    <string name="coach_alternative_count">Cards that passed the checks: %1$d of at most %2$d</string>
+    <string name="coach_alternative_copies">Copies: %1$d</string>
+    <string name="coach_alternative_current">in your sideboard now: %1$d</string>
+    <string name="coach_alternative_new">not in your sideboard now</string>
+    <string name="coach_part_alternative_sideboard">Alternative sideboard</string>
+    <string name="coach_issue_sideboard_too_large">cards in it: %1$d, at most allowed: %2$d</string>
 </resources>

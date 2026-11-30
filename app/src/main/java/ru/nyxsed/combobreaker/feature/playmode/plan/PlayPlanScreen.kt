@@ -83,10 +83,6 @@ fun PlayPlanScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val commentDraft by viewModel.commentDraft.collectAsStateWithLifecycle()
     val commentForm by viewModel.commentForm.collectAsStateWithLifecycle()
-    val isOutdated = (state as? UiState.Success)?.data?.isDeckActive == false
-    LaunchedEffect(isOutdated) {
-        if (isOutdated) onBackToMatchups()
-    }
     PlayPlanScreenContent(
         state = state,
         onBackToMatchups = onBackToMatchups,
@@ -366,7 +362,7 @@ private fun PlayPlanPreview() {
         ),
     )
     ComboBreakerTheme {
-        val content = PlayPlanContent("Elves", plan, PlayOrder.ON_THE_PLAY, isDeckActive = true)
+        val content = PlayPlanContent("Elves", plan, PlayOrder.ON_THE_PLAY)
         PlayPlanScreenContent(UiState.Success(content), {}, {})
     }
 }

@@ -11,6 +11,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
+import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
@@ -133,7 +134,8 @@ class RoomBackupRepository @Inject constructor(
         // Only the cards the file speaks of, including those that old analyses mention.
         val used = decks.flatMapTo(mutableSetOf()) { it.mentionedCards() }
         val cards = dao.cards().filter { it.id in used }.map { it.toBackup() }
-        return BackupFile(createdAt = clock.millis(), cards = cards, decks = decks)
+        val metagames = dao.metagames().map { BackupMetagame(it.format, it.text, it.updatedAt) }
+        return BackupFile(createdAt = clock.millis(), cards = cards, decks = decks, metagames = metagames)
     }
 
     private fun BackupDeck.mentionedCards(): List<Long> =
@@ -210,13 +212,19 @@ class RoomBackupRepository @Inject constructor(
                 )
             }
         }
+        // The library's own metagame of a format wins over the file's.
+        val known = library.metagames.mapTo(mutableSetOf()) { it.format }
+        val metagames = file.metagames.filterNot { it.format in known }
+        dao.insertMetagames(metagames.map { FormatMetagameEntity(it.format, it.text, it.updatedAt) })
         return ImportReport(
             added = BackupContents(
                 decks = decks.size,
                 matchups = decks.sumOf { it.matchups.size },
                 analyses = decks.sumOf { it.analyses.size },
+                metagames = metagames.size,
             ),
             skippedDecks = skipped.size,
+            skippedMetagames = file.metagames.size - metagames.size,
         )
     }
 

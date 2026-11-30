@@ -52,8 +52,9 @@ class CombosViewModelTest {
     private fun entry(id: String, category: ComboCategory) =
         ComboProviderEntry(category, Combo(id = id, cards = emptyList(), url = ""))
 
-    private fun TestScope.createViewModel(deckId: Long? = 1): CombosViewModel {
-        val handle = SavedStateHandle(if (deckId == null) emptyMap() else mapOf("deckId" to deckId))
+    private fun TestScope.createViewModel(deckId: Long = 1, playMode: Boolean = false): CombosViewModel {
+        val arguments = mapOf<String, Any>("deckId" to deckId)
+        val handle = SavedStateHandle(if (playMode) arguments + ("completeCombosOnly" to true) else arguments)
         val viewModel = CombosViewModel(
             handle,
             decks,
@@ -171,18 +172,6 @@ class CombosViewModelTest {
         assertTrue(viewModel.data.combos.saved != null)
     }
 
-    @Test
-    fun `combos tab follows the active deck`() = runTest {
-        setDeck(isActive = false)
-        val viewModel = createViewModel(deckId = null)
-
-        assertEquals(UiState.Empty, viewModel.uiState.value.content)
-
-        decks.setActiveDeck(1)
-
-        assertEquals(1L, viewModel.data.deck.id)
-    }
-
     private fun named(id: String, category: ComboCategory, vararg cards: String) =
         ComboProviderEntry(category, Combo(id = id, cards = cards.map { ComboCard(it) }, url = ""))
 
@@ -201,15 +190,15 @@ class CombosViewModelTest {
     private fun CombosViewModel.visibleIds() = uiState.value.visibleCompleteMatches.map { it.combo.id }
 
     @Test
-    fun `combos tab shows complete combos only, the deck page keeps every category`() = runTest {
+    fun `play mode shows complete combos only, the deck page keeps every category`() = runTest {
         setDeck(isActive = true)
         seedMixedResult()
 
-        val tab = createViewModel(deckId = null)
-        assertTrue(tab.uiState.value.onlyComplete)
-        assertEquals(listOf("oracle", "bond"), tab.visibleIds())
+        val playMode = createViewModel(playMode = true)
+        assertTrue(playMode.uiState.value.onlyComplete)
+        assertEquals(listOf("oracle", "bond"), playMode.visibleIds())
 
-        val deckPage = createViewModel(deckId = 1)
+        val deckPage = createViewModel()
         assertFalse(deckPage.uiState.value.onlyComplete)
         assertEquals(ComboCategory.entries.toList(), deckPage.data.categories)
         assertEquals(1, deckPage.data.matches(ComboCategory.ALMOST_INCLUDED).size)
@@ -220,7 +209,7 @@ class CombosViewModelTest {
     fun `search by card filters loaded complete combos without new requests`() = runTest {
         setDeck(isActive = true)
         seedMixedResult()
-        val viewModel = createViewModel(deckId = null)
+        val viewModel = createViewModel(playMode = true)
 
         viewModel.onCardQueryChange("thas")
         // Potential combos with the card do not appear.
@@ -234,19 +223,6 @@ class CombosViewModelTest {
         assertEquals(listOf("oracle", "bond"), viewModel.visibleIds())
 
         assertEquals(1, provider.queries.size)
-    }
-
-    @Test
-    fun `another active deck starts with an empty search`() = runTest {
-        setDeck(isActive = true)
-        decks.decks.value = decks.decks.value + (2L to TestData.deck(2, "Second", DeckFormat.MODERN))
-        val viewModel = createViewModel(deckId = null)
-        viewModel.onCardQueryChange("oracle")
-
-        decks.setActiveDeck(2)
-
-        assertEquals(2L, viewModel.data.deck.id)
-        assertEquals("", viewModel.uiState.value.cardQuery)
     }
 
     @Test

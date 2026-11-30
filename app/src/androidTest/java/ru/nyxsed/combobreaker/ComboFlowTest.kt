@@ -3,8 +3,6 @@ package ru.nyxsed.combobreaker
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +13,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso.pressBack
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -30,13 +29,13 @@ import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.di.TestComboProvider
-import ru.nyxsed.combobreaker.feature.combos.CombosTabTestTags
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetailsTestTags
 import ru.nyxsed.combobreaker.feature.combos.list.CombosTestTags
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTestTags
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryTestTags
-import javax.inject.Inject
+import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTab
+import ru.nyxsed.combobreaker.feature.playmode.home.PlayModeTestTags
 
 /**
  * Combos from the deck page: search, categories kept apart, details, cache.
@@ -152,12 +151,12 @@ class ComboFlowTest {
     }
 
     @Test
-    fun bottomCombosTabShowsTheActiveDeck() {
-        composeRule.onNode(hasText(string(R.string.nav_combos)) and isSelectable()).performClick()
-
-        // No active deck yet: one is chosen right here, like on the other tabs.
-        waitForTag(CombosTabTestTags.deck(deckId))
-        composeRule.onNodeWithTag(CombosTabTestTags.deck(deckId)).performClick()
+    fun playModeShowsTheCombosOfItsDeck() {
+        composeRule.onNodeWithTag(DeckLibraryTestTags.deckItem(deckId)).performClick()
+        waitForTag(DeckDetailsTestTags.PLAY)
+        composeRule.onNodeWithTag(DeckDetailsTestTags.PLAY).performClick()
+        waitForTag(PlayModeTestTags.tab(PlayModeTab.COMBOS))
+        composeRule.onNodeWithTag(PlayModeTestTags.tab(PlayModeTab.COMBOS)).performClick()
 
         waitForTag(CombosTestTags.combo("full"))
         composeRule.onNodeWithText("Commander Test").assertIsDisplayed()

@@ -11,12 +11,11 @@ import org.junit.Rule
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
-import ru.nyxsed.combobreaker.core.domain.usecase.CardFinderResult
 import ru.nyxsed.combobreaker.core.domain.usecase.FindCardsInOtherDecksUseCase
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
-import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.testutil.FakeCardFinderSettingsRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
@@ -34,8 +33,11 @@ class CardFinderViewModelTest {
 
     private val settings = FakeCardFinderSettingsRepository()
 
-    private fun createViewModel(savedState: SavedStateHandle = SavedStateHandle()) = CardFinderViewModel(
-        savedState,
+    private fun createViewModel(
+        deckId: Long = 1,
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ) = CardFinderViewModel(
+        savedState.apply { set("deckId", deckId) },
         decks,
         FindCardsInOtherDecksUseCase(decks, settings, mainDispatcherRule.dispatcher),
         images,
@@ -43,7 +45,7 @@ class CardFinderViewModelTest {
     )
 
     @Test
-    fun `with the format filter only decks of the active deck's format are searched`() = runTest {
+    fun `with the format filter only decks of the deck's own format are searched`() = runTest {
         seed(activeId = 1)
         decks.decks.value = decks.decks.value +
             (2L to TestData.deck(2, "Deck B", format = DeckFormat.MODERN)) +
@@ -64,6 +66,28 @@ class CardFinderViewModelTest {
 
             viewModel.onSameFormatOnlyChange(false)
             assertEquals(listOf("Card X -> Deck B x1"), awaitState { it.forDeck()?.sameFormatOnly == false }.rows())
+        }
+    }
+
+    @Test
+    fun `without basic lands they are not searched, Snow-Covered ones included`() = runTest {
+        seed(activeId = 1)
+        val lands = listOf("Forest", "Snow-Covered Island").mapIndexed { index, name ->
+            TestData.deckCard(20L + index, name, 5, DeckBoard.MAIN)
+        }
+        decks.cards.update { it + (1L to it.getValue(1L) + lands) + (2L to it.getValue(2L) + lands) }
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(
+                listOf("Card X -> Deck B x1", "Forest -> Deck B x5", "Snow-Covered Island -> Deck B x5"),
+                awaitDeck(1).rows(),
+            )
+
+            viewModel.onIncludeBasicLandsChange(false)
+            val filtered = awaitState { it.forDeck()?.includeBasicLands == false }
+            assertEquals(listOf("Card X -> Deck B x1"), filtered.rows())
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -94,7 +118,7 @@ class CardFinderViewModelTest {
 
     private fun CardFinderUiState.data() = (content as? UiState.Success)?.data
 
-    private fun CardFinderUiState.forDeck() = data()?.result as? CardFinderResult.ForDeck
+    private fun CardFinderUiState.forDeck() = data()?.result
 
     private suspend fun ReceiveTurbine<CardFinderUiState>.awaitDeck(deckId: Long) =
         awaitState { it.forDeck()?.deckId == deckId }
@@ -105,39 +129,24 @@ class CardFinderViewModelTest {
     }
 
     @Test
-    fun `an empty library is the empty state`() = runTest {
-        createViewModel().uiState.test {
-            awaitState { it.content == UiState.Empty }
+    fun `a missing deck is NotFound`() = runTest {
+        createViewModel(deckId = 42).uiState.test {
+            awaitState { it.content == UiState.Error(AppError.NotFound) }
         }
     }
 
     @Test
-    fun `without an active deck the user chooses one and switching recalculates`() = runTest {
-        seed()
-        val viewModel = createViewModel()
+    fun `the deck of the page is searched, whichever deck is active`() = runTest {
+        seed(activeId = 3)
 
-        viewModel.uiState.test {
-            val choose = awaitState { it.data()?.result == CardFinderResult.NoActiveDeck }
-            assertEquals(3, choose.data()!!.decks.size)
-            assertTrue(choose.data()!!.items.isEmpty())
-
-            viewModel.onDeckSelected(1)
-            val first = awaitDeck(1)
-            assertEquals(listOf("Card X -> Deck B x1"), first.rows())
-            assertEquals(listOf("image:Card X"), first.data()!!.items.single().imageUrls)
-            assertEquals(2, first.forDeck()!!.otherDeckCount)
-
-            viewModel.onSwitchDeckRequest()
-            awaitState { it.isSwitchingDeck }
-            viewModel.onDeckSelected(2)
-            val second = awaitState { it.forDeck()?.deckId == 2L && !it.isSwitchingDeck }
-            assertEquals(listOf("Card X -> Deck A x2"), second.rows())
-
-            viewModel.onDeckSelected(3)
-            assertTrue(awaitDeck(3).rows().isEmpty())
+        createViewModel(deckId = 2).uiState.test {
+            val state = awaitDeck(2)
+            assertEquals(listOf("Card X -> Deck A x2"), state.rows())
+            assertEquals(listOf("image:Card X"), state.data()!!.items.single().imageUrls)
+            assertEquals(2, state.forDeck()!!.otherDeckCount)
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(listOf(1L, 2L, 3L), decks.activated)
+        assertTrue(decks.activated.isEmpty())
     }
 
     @Test
@@ -147,7 +156,7 @@ class CardFinderViewModelTest {
         createViewModel().uiState.test {
             assertEquals(listOf("Card X -> Deck B x1"), awaitDeck(1).rows())
 
-            // Another deck gets a card of the active one.
+            // Another deck gets a card of this one.
             decks.cards.update { it + (3L to listOf(TestData.deckCard(11, "Card B", 3, DeckBoard.SIDEBOARD))) }
             assertEquals(
                 listOf("Card B -> Deck C x3", "Card X -> Deck B x1"),
@@ -158,7 +167,7 @@ class CardFinderViewModelTest {
             decks.decks.update { it - 3L }
             assertEquals(listOf("Card X -> Deck B x1"), awaitState { it.rows().size == 1 }.rows())
 
-            // The active deck loses the card.
+            // This deck loses the card.
             decks.cards.update { it + (1L to emptyList()) }
             val empty = awaitState { it.rows().isEmpty() }
             assertEquals(false, empty.forDeck()!!.hasCards)
@@ -170,7 +179,7 @@ class CardFinderViewModelTest {
     fun `the view can be switched and is remembered`() = runTest {
         seed(activeId = 1)
         val savedState = SavedStateHandle()
-        val viewModel = createViewModel(savedState)
+        val viewModel = createViewModel(savedState = savedState)
 
         viewModel.uiState.test {
             assertEquals(CardFinderViewMode.BY_CARD, awaitDeck(1).viewMode)
@@ -184,7 +193,7 @@ class CardFinderViewModelTest {
         }
 
         // Like after the app was closed by the system and opened again.
-        createViewModel(savedState).uiState.test {
+        createViewModel(savedState = savedState).uiState.test {
             assertEquals(CardFinderViewMode.BY_DECK, awaitDeck(1).viewMode)
             cancelAndIgnoreRemainingEvents()
         }
@@ -207,13 +216,13 @@ class CardFinderViewModelTest {
     }
 
     @Test
-    fun `a failure to activate a deck is reported once`() = runTest {
+    fun `a filter that cannot be saved is reported once`() = runTest {
         seed()
-        decks.writeFailure = AppError.Storage
+        settings.writeFailure = AppError.Storage
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
-            viewModel.onDeckSelected(1)
+            viewModel.onSameFormatOnlyChange(true)
             awaitState { it.actionError == AppError.Storage }
 
             viewModel.onActionErrorShown()

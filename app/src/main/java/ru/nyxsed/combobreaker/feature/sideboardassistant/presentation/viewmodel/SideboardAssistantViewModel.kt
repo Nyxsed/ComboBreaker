@@ -21,6 +21,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
+import ru.nyxsed.combobreaker.core.model.textOf
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -47,6 +49,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMEr
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiAnswer
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.CardRefNames
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DraftToMatchup
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
@@ -167,6 +170,8 @@ data class AssistantUiState(
     val plans: List<PlanView> = emptyList(),
     /** The prompt of the current exchange step. */
     val prompt: Prompt? = null,
+    /** The saved local metagame of the deck's format, if the player has written one. */
+    val localMeta: String? = null,
     val importProblem: ImportProblem? = null,
     val question: AssistantQuestion? = null,
     val duplicateName: DuplicateName? = null,
@@ -205,6 +210,7 @@ class SideboardAssistantViewModel @Inject constructor(
     observeApiTarget: ObserveApiTargetUseCase,
     private val clock: Clock,
     private val loadRevision: LoadMatchupRevisionUseCase,
+    metagameRepository: MetagameRepository,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -243,8 +249,18 @@ class SideboardAssistantViewModel @Inject constructor(
 
     private val work = combine(session, generations, ::Pair)
 
+    // Without the metagame a request is still possible.
+    private val metagames = retryTrigger.restartable {
+        metagameRepository.observeMetagames().catch { emit(emptyList()) }
+    }
+
+    /** The deck with the metagame of its format. */
+    private val deckData = combine(deck, metagames) { deck, metagames ->
+        deck to (deck as? UiState.Success)?.data?.let { metagames.textOf(it.format) }
+    }
+
     val uiState: StateFlow<AssistantUiState> =
-        combine(deck, work, aiInfo, screen, apiTarget) { deck, (session, generations), info, screen, target ->
+        combine(deckData, work, aiInfo, screen, apiTarget) { (deck, meta), (session, generations), info, screen, target ->
             val snapshot = (deck as? UiState.Success)?.data
             screen.copy(
                 deck = deck,
@@ -254,7 +270,8 @@ class SideboardAssistantViewModel @Inject constructor(
                 } else {
                     session.plans.map { view(it, snapshot, info, generations) }
                 },
-                prompt = snapshot?.let { prompt(session, it) },
+                prompt = snapshot?.let { prompt(session, it, meta) },
+                localMeta = meta,
                 apiTarget = target,
                 generations = generations,
             )
@@ -340,12 +357,14 @@ class SideboardAssistantViewModel @Inject constructor(
     /** @return why the answer was not accepted, or `null` when the candidates are shown. */
     private fun importDiscovery(response: StoredResponse, snapshot: DeckSnapshot): ImportProblem? {
         val parameters = session.value.discoveryParameters ?: return null
-        val parsed = when (val result = parser.parseDiscovery(response.text)) {
+        val answer = when (val result = parser.parseDiscovery(response.text)) {
             is ParseResult.Failure -> return ImportProblem.Unreadable(result.error)
             is ParseResult.Success -> result.value
         }
-        val errors = validator.validate(parsed, DeckSnapshotFactory.request(snapshot, parameters))
+        val request = DeckSnapshotFactory.request(snapshot, parameters)
+        val errors = validator.validate(answer, request)
         if (errors.isNotEmpty()) return ImportProblem.Rejected(errors)
+        val parsed = CardRefNames(request).apply(answer)
         // Per candidate sources can only be those an external AI states; an API's citations
         // belong to the whole search and are shown as such.
         val isManual = response.interaction == AIInteractionMode.MANUAL
@@ -436,7 +455,7 @@ class SideboardAssistantViewModel @Inject constructor(
     private fun send(id: Int, snapshot: DeckSnapshot) {
         if (id in generations.value.running) return
         val parameters = parametersOf(id) ?: return
-        val prompt = promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters))
+        val prompt = promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), uiState.value.localMeta)
         generations.update { Generations(it.running + id, it.failures - id) }
         jobs[id] = viewModelScope.launch {
             // Each request ends on its own: a failure does not stop the others.
@@ -765,9 +784,12 @@ class SideboardAssistantViewModel @Inject constructor(
         } else {
             SourcePolicy.api(response.citations, dateOf(response.generatedAtMillis))
         }
-        val draft = parsed.copy(
+        val request = DeckSnapshotFactory.request(snapshot, item.parameters)
+        // After the deck changed, the references of an older answer may mean other cards.
+        val texts = if (parsed.deckFingerprint == snapshot.fingerprint) CardRefNames(request).apply(parsed) else parsed
+        val draft = texts.copy(
             // A new plan keeps the name of its matchup, however the answer spells the opponent.
-            matchupName = if (item.parameters.revision != null) item.parameters.opponentName else parsed.matchupName,
+            matchupName = if (item.parameters.revision != null) item.parameters.opponentName else texts.matchupName,
             sources = sources,
             sourceOrigin = origin,
             generation = GenerationInfo(
@@ -786,7 +808,7 @@ class SideboardAssistantViewModel @Inject constructor(
                 usedWebResearch = !isManual && response.searchPerformed,
             ),
         )
-        val validation = validator.validate(draft, DeckSnapshotFactory.request(snapshot, item.parameters))
+        val validation = validator.validate(draft, request)
         val savedId = info.values.firstOrNull { it.generation.generatedAtMillis == response.generatedAtMillis &&
             it.generation.deckFingerprint == draft.deckFingerprint &&
             it.opponentDescription == item.parameters.opponentDescription }?.matchupId
@@ -801,13 +823,13 @@ class SideboardAssistantViewModel @Inject constructor(
         return PlanView(item, status, draft, validation, ignored, savedId, isSearchMissing = isSearchMissing)
     }
 
-    private fun prompt(session: AssistantSession, snapshot: DeckSnapshot): Prompt? {
+    private fun prompt(session: AssistantSession, snapshot: DeckSnapshot, formatMeta: String?): Prompt? {
         val parameters = when (session.step) {
             AssistantStep.DISCOVERY_EXCHANGE -> session.discoveryParameters
             AssistantStep.PLAN_EXCHANGE -> session.openPlan?.parameters
             else -> null
         } ?: return null
-        return promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters))
+        return promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), formatMeta)
     }
 
     private fun snapshot(): DeckSnapshot? = (uiState.value.deck as? UiState.Success)?.data

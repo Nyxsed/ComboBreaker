@@ -19,18 +19,27 @@ class PreferencesCardFinderSettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : CardFinderSettingsRepository {
 
-    override val sameFormatOnly: Flow<Boolean> = dataStore.data
-        // An unreadable file gives the default instead of failing the search.
+    // An unreadable file gives the default instead of failing the search.
+    private val preferences = dataStore.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-        .map { it[SAME_FORMAT_ONLY] ?: false }
+
+    override val sameFormatOnly: Flow<Boolean> = preferences.map { it[SAME_FORMAT_ONLY] ?: false }
+
+    override val includeBasicLands: Flow<Boolean> = preferences.map { it[INCLUDE_BASIC_LANDS] ?: true }
 
     override suspend fun setSameFormatOnly(enabled: Boolean): AppResult<Unit> = localCall {
         dataStore.edit { it[SAME_FORMAT_ONLY] = enabled }
         Unit
     }
 
+    override suspend fun setIncludeBasicLands(enabled: Boolean): AppResult<Unit> = localCall {
+        dataStore.edit { it[INCLUDE_BASIC_LANDS] = enabled }
+        Unit
+    }
+
     private companion object {
         /** Persisted on the device: do not rename it. */
         val SAME_FORMAT_ONLY = booleanPreferencesKey("card_finder_same_format_only")
+        val INCLUDE_BASIC_LANDS = booleanPreferencesKey("card_finder_include_basic_lands")
     }
 }

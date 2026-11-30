@@ -95,6 +95,23 @@ class DeckSnapshotAndPromptTest {
     }
 
     @Test
+    fun `the saved metagame is sent with both scenarios unless it is switched off`() {
+        SideboardAssistantMode.entries.forEach { mode ->
+            val parameters = RequestParameters(mode = mode, opponentName = "Elves", localMetaNotes = "Tonight: flyers")
+
+            val sent = prompts.build(AssistantFixtures.request(parameters), "Many Elves").content
+            val kept = prompts.build(
+                AssistantFixtures.request(parameters.copy(includeLocalMeta = false)),
+                "Many Elves",
+            ).content
+
+            assertTrue(sent.contains("=== LOCAL METAGAME (from the player) ===\nMany Elves\n\nTonight: flyers"))
+            assertFalse(kept.contains("Many Elves"))
+            assertTrue(kept.contains("=== LOCAL METAGAME (from the player) ===\nTonight: flyers"))
+        }
+    }
+
+    @Test
     fun `a direct matchup prompt has the deck, the parameters, the rules and the schema`() {
         val prompt = prompts.build(
             AssistantFixtures.request(

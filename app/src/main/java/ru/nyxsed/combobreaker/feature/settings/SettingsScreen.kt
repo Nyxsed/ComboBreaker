@@ -33,6 +33,7 @@ object SettingsTestTags {
 
 @Composable
 fun SettingsScreen(
+    onNavigateBack: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -41,6 +42,7 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsContent(
         theme = (state.settings as? UiState.Success)?.data?.theme,
+        onNavigateBack = onNavigateBack,
         onOpenAppearance = onOpenAppearance,
         onOpenAiSettings = onOpenAiSettings,
         onOpenBackup = onOpenBackup,
@@ -51,11 +53,15 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     theme: AppTheme?,
+    onNavigateBack: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenBackup: () -> Unit,
 ) {
-    ScreenScaffold(title = stringResource(R.string.settings_title)) { padding ->
+    ScreenScaffold(
+        title = stringResource(R.string.settings_title),
+        onNavigateBack = onNavigateBack,
+    ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -108,6 +114,6 @@ private fun Entry(title: String, description: String?, onClick: () -> Unit, tag:
 @Composable
 private fun SettingsPreview() {
     ComboBreakerTheme {
-        SettingsContent(AppTheme.MOXFIELD, onOpenAppearance = {}, onOpenAiSettings = {}, onOpenBackup = {})
+        SettingsContent(AppTheme.MOXFIELD, onNavigateBack = {}, onOpenAppearance = {}, onOpenAiSettings = {}, onOpenBackup = {})
     }
 }

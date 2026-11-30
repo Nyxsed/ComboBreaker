@@ -24,5 +24,12 @@ object TestCardFinderSettingsModule {
             sameFormatOnly.value = enabled
             return AppResult.Success(Unit)
         }
+
+        override val includeBasicLands = MutableStateFlow(true)
+
+        override suspend fun setIncludeBasicLands(enabled: Boolean): AppResult<Unit> {
+            includeBasicLands.value = enabled
+            return AppResult.Success(Unit)
+        }
     }
 }

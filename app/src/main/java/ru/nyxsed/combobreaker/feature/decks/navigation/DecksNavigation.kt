@@ -1,6 +1,5 @@
 package ru.nyxsed.combobreaker.feature.decks.navigation
 
-import androidx.activity.compose.BackHandler
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -11,7 +10,7 @@ import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsScreen
 import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckScreen
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryScreen
 
-/** Nested graph of the "Decks" tab: library, deck details and screens opened from them. */
+/** The graph of the app: the library, which is the main screen, and everything opened from it. */
 @Serializable
 data object DecksGraph
 
@@ -61,8 +60,7 @@ fun NavController.onImportFinished(deckId: Long, isUpdate: Boolean) {
 }
 
 /**
- * @param nestedDestinations destinations of other features that belong to the "Decks" tab
- *   (e.g. the matchup editor), so the tab stays selected and keeps its back stack.
+ * @param nestedDestinations destinations of other features (e.g. the matchup editor).
  */
 fun NavGraphBuilder.decksGraph(
     navController: NavController,
@@ -70,8 +68,10 @@ fun NavGraphBuilder.decksGraph(
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
+    onOpenPlayMode: (deckId: Long) -> Unit,
+    onOpenMetagame: () -> Unit,
+    onOpenSettings: () -> Unit,
     nestedDestinations: NavGraphBuilder.() -> Unit,
-    returnAction: (entryId: String) -> (() -> Unit)? = { null },
 ) {
     navigation<DecksGraph>(startDestination = DeckLibraryRoute) {
         composable<DeckLibraryRoute> {
@@ -79,18 +79,19 @@ fun NavGraphBuilder.decksGraph(
                 onDeckClick = navController::navigateToDeckDetails,
                 onAddDeck = { link -> navController.navigateToImport(null, link) },
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
+                onOpenMetagame = onOpenMetagame,
+                onOpenSettings = onOpenSettings,
             )
         }
-        composable<DeckDetailsRoute> { entry ->
-            // A deck page opened from another tab leads back there.
-            val returnToTab = returnAction(entry.id)
-            BackHandler(enabled = returnToTab != null) { returnToTab?.invoke() }
+        composable<DeckDetailsRoute> {
             DeckDetailsScreen(
-                onNavigateBack = { returnToTab?.invoke() ?: navController.popBackStack() },
+                onNavigateBack = { navController.popBackStack() },
                 onOpenMatchup = onOpenMatchup,
                 onOpenCombo = onOpenCombo,
                 onOpenAssistant = onOpenAssistant,
                 onOpenCoach = onOpenCoach,
+                onOpenPlayMode = onOpenPlayMode,
+                onOpenDeck = navController::navigateToDeckDetails,
                 onOpenCard = navController::navigateToCardDetails,
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
             )

@@ -54,8 +54,8 @@ fun DeckTile(
             DeckFaceImage(
                 faces = summary.faceCards,
                 deckName = deck.name,
-                width = 64.dp,
-                modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                width = 52.dp,
+                modifier = Modifier.padding(start = Spacing.s, top = Spacing.s, bottom = Spacing.s),
             )
             Column(
                 modifier = Modifier

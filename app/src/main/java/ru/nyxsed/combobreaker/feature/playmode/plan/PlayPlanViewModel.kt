@@ -31,8 +31,6 @@ data class PlayPlanContent(
     val plan: PlayPlan,
     /** Which of the two plans is shown. */
     val order: PlayOrder,
-    /** Play mode always follows the active deck; if it changes, this plan must be left. */
-    val isDeckActive: Boolean,
 )
 
 /** Adding a comment about the match. The typed text is kept separately, so it survives restarts. */
@@ -73,7 +71,7 @@ class PlayPlanViewModel @Inject constructor(
                 order,
             ) { deck, plan, order ->
                 if (deck == null || plan == null) throw AppException(AppError.NotFound)
-                PlayPlanContent(deckName = deck.name, plan = plan, order = order, isDeckActive = deck.isActive)
+                PlayPlanContent(deckName = deck.name, plan = plan, order = order)
             }.asUiState()
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 

@@ -67,6 +67,37 @@ class DeckCoachPromptAndParserTest {
         assertFalse(kept.schemaMessage.contains(notes))
     }
 
+    @Test
+    fun `the saved metagame of the format is sent only when asked to`() {
+        val sent = builder.analyzeDeck(CoachFixtures.snapshot, DeckAnalysisParameters(), null, "Many Elves")
+        val kept = builder.analyzeDeck(
+            CoachFixtures.snapshot,
+            DeckAnalysisParameters(includeLocalMeta = false),
+            null,
+            "Many Elves",
+        )
+
+        assertTrue(sent.content.contains("=== LOCAL METAGAME (from the player) ===\nMany Elves"))
+        assertFalse(kept.content.contains("LOCAL METAGAME"))
+    }
+
+    @Test
+    fun `the alternative sideboard is asked for against the sent metagame or an open one`() {
+        fun instructions(parameters: DeckAnalysisParameters, meta: String?) =
+            builder.analyzeDeck(CoachFixtures.snapshot, parameters, null, meta).instructions
+
+        val saved = instructions(DeckAnalysisParameters(), "Many Elves")
+        val typed = instructions(DeckAnalysisParameters(localMetaNotes = "Many flyers"), null)
+        val switchedOff = instructions(DeckAnalysisParameters(includeLocalMeta = false), "Many Elves")
+
+        listOf(saved, typed).forEach {
+            assertTrue("whole sideboard of 15 cards" in it)
+            assertTrue("metagame the player describes" in it)
+            assertFalse("open metagame" in it)
+        }
+        assertTrue("open metagame" in switchedOff)
+    }
+
     /** The schema and the DTOs are written separately: this keeps them in step. */
     @Test
     fun `the schema describes exactly the fields of the DTOs and uses only supported keywords`() {

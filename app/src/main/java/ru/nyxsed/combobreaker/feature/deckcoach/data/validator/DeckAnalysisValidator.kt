@@ -1,11 +1,15 @@
 package ru.nyxsed.combobreaker.feature.deckcoach.data.validator
 
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
+import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.AlternativeCardDto
+import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.AlternativeSideboardDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.CardPointerDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DECK_ANALYSIS_SCHEMA_VERSION
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DeckAnalysisDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.SuggestionDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.SwapDto
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeCard
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.Archetype
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.BadHand
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardMention
@@ -30,11 +34,14 @@ import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestedCard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestionKind
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.WinCondition
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotCard
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.contractCode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.CardRefNames
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
 import javax.inject.Inject
 
 /**
@@ -57,6 +64,12 @@ class DeckAnalysisValidator @Inject constructor() {
         if (errors.isNotEmpty()) return CoachValidation(report = null, errors = errors)
 
         val rejected = mutableListOf<RejectedItem>()
+        // The errors above guarantee that the answer is about this very snapshot.
+        val names = CardRefNames(DeckSnapshotFactory.request(snapshot, RequestParameters()))
+
+        fun String.text() = names.apply(trim())
+
+        fun List<String>.texts() = names.apply(clean())
 
         /** Runs [build]; a rejected item is recorded and left out. */
         fun <T> item(part: CoachPart, label: String, build: () -> T): T? = try {
@@ -80,9 +93,9 @@ class DeckAnalysisValidator @Inject constructor() {
                 keyCards += KeyCard(
                     card = mention(card),
                     copies = snapshot.cards.filter { it.cardId == card.cardId }.sumOf { it.quantity },
-                    role = dto.role.trim(),
-                    importance = dto.importance.trim(),
-                    usage = dto.usage.trim(),
+                    role = dto.role.text(),
+                    importance = dto.importance.text(),
+                    usage = dto.usage.text(),
                 )
             }
         }
@@ -90,18 +103,23 @@ class DeckAnalysisValidator @Inject constructor() {
         val goodHands = answer.goodHands.mapIndexedNotNull { index, dto ->
             item(CoachPart.GOOD_HAND, "#${index + 1}") {
                 if (dto.explanation.isBlank()) reject(CoachIssue.EmptyText)
-                GoodHand(hand(dto.cardRefs, snapshot), dto.explanation.trim(), dto.firstTurns.trim(), dto.keepReason.trim())
+                GoodHand(
+                    hand(dto.cardRefs, snapshot),
+                    dto.explanation.text(),
+                    dto.firstTurns.text(),
+                    dto.keepReason.text(),
+                )
             }
         }
         val badHands = answer.badHands.mapIndexedNotNull { index, dto ->
             item(CoachPart.BAD_HAND, "#${index + 1}") {
                 if (dto.problem.isBlank()) reject(CoachIssue.EmptyText)
-                BadHand(hand(dto.cardRefs, snapshot), dto.problem.trim(), dto.keepIf.trim())
+                BadHand(hand(dto.cardRefs, snapshot), dto.problem.text(), dto.keepIf.text())
             }
         }
 
         fun suggestions(part: CoachPart, isMain: Boolean, list: List<SuggestionDto>) = list.mapNotNull { dto ->
-            item(part, "${dto.type}: ${label(snapshot, dto.card)}") { suggestion(dto, isMain, snapshot) }
+            item(part, "${dto.type}: ${label(snapshot, dto.card)}") { suggestion(dto, isMain, snapshot).withNames(names) }
         }
 
         val report = DeckCoachReport(
@@ -109,37 +127,38 @@ class DeckAnalysisValidator @Inject constructor() {
             deckName = snapshot.deckName,
             format = snapshot.format,
             deckFingerprint = snapshot.fingerprint,
-            summary = answer.summary.trim(),
-            archetype = Archetype(answer.archetype.name.trim(), answer.archetype.isCertain),
-            gamePlan = answer.gamePlan.overview.trim(),
-            stages = answer.gamePlan.stages.map { PlanStage(it.title.trim(), it.text.trim()) },
+            summary = answer.summary.text(),
+            archetype = Archetype(answer.archetype.name.text(), answer.archetype.isCertain),
+            gamePlan = answer.gamePlan.overview.text(),
+            stages = answer.gamePlan.stages.map { PlanStage(it.title.text(), it.text.text()) },
             winConditions = answer.winConditions.map {
                 WinCondition(
-                    it.title.trim(),
-                    it.description.trim(),
-                    mentions(CoachPart.WIN_CONDITION, it.title, it.cardRefs),
+                    it.title.text(),
+                    it.description.text(),
+                    mentions(CoachPart.WIN_CONDITION, it.title.text(), it.cardRefs),
                 )
             },
             keyCards = keyCards,
-            handGuidelines = HandGuidelines(answer.openingHands.landCount.trim(), answer.openingHands.principles.clean()),
+            handGuidelines = HandGuidelines(answer.openingHands.landCount.text(), answer.openingHands.principles.texts()),
             goodHands = goodHands,
             badHands = badHands,
             mulligan = MulliganStrategy(
-                keep = answer.mulligan.keep.clean(),
-                mulligan = answer.mulligan.mulligan.clean(),
+                keep = answer.mulligan.keep.texts(),
+                mulligan = answer.mulligan.mulligan.texts(),
                 valuableCards = mentions(CoachPart.VALUABLE_CARD, "", answer.mulligan.valuableCardRefs),
-                riskyKeeps = answer.mulligan.riskyKeeps.clean(),
+                riskyKeeps = answer.mulligan.riskyKeeps.texts(),
             ),
             mainboardSuggestions = suggestions(CoachPart.MAIN_SUGGESTION, true, answer.mainboardSuggestions),
             sideboardSuggestions = suggestions(CoachPart.SIDE_SUGGESTION, false, answer.sideboardSuggestions),
+            alternativeSideboard = alternativeSideboard(answer.alternativeSideboard, snapshot, names, rejected),
             swaps = answer.swaps.mapNotNull { dto ->
                 item(CoachPart.SWAP, "${label(snapshot, dto.remove)} → ${label(snapshot, dto.add)}") {
-                    swap(dto, snapshot)
+                    swap(dto, snapshot).withNames(names)
                 }
             },
-            notes = answer.notes.clean(),
-            assumptions = answer.assumptions.clean(),
-            warnings = answer.warnings.clean(),
+            notes = answer.notes.texts(),
+            assumptions = answer.assumptions.texts(),
+            warnings = answer.warnings.texts(),
             sources = sources,
             sourceOrigin = sourceOrigin,
             generation = generation,
@@ -290,6 +309,67 @@ class DeckAnalysisValidator @Inject constructor() {
         return CardSwap(remove, add, dto.quantity, dto.reason.trim(), dto.benefit.trim(), dto.drawbacks.trim())
     }
 
+    /**
+     * The proposed sideboard of the cards that passed. Anything the model sends for a format
+     * without one is ignored: it was not asked for.
+     */
+    private fun alternativeSideboard(
+        dto: AlternativeSideboardDto,
+        snapshot: DeckSnapshot,
+        names: CardRefNames,
+        rejected: MutableList<RejectedItem>,
+    ): AlternativeSideboard? {
+        val current = snapshot.cardsOf(SnapshotSection.SIDEBOARD).sumOf { it.quantity }
+        val size = CopyLimits.alternativeSideboardSize(snapshot.format, current) ?: return null
+        val cards = mutableListOf<AlternativeCard>()
+        dto.cards.forEach { entry ->
+            try {
+                cards += alternativeCard(entry, cards, snapshot).let { it.copy(reason = names.apply(it.reason)) }
+            } catch (e: Rejection) {
+                rejected += RejectedItem(CoachPart.ALTERNATIVE_SIDEBOARD, label(snapshot, entry.card), e.issue)
+            }
+        }
+        val count = cards.sumOf { it.quantity }
+        if (count > size) {
+            rejected += RejectedItem(
+                CoachPart.ALTERNATIVE_SIDEBOARD,
+                "",
+                CoachIssue.SideboardTooLarge(count, size),
+            )
+            return null
+        }
+        if (cards.isEmpty()) return null
+        return AlternativeSideboard(names.apply(dto.overview.trim()), cards, size)
+    }
+
+    private fun alternativeCard(
+        dto: AlternativeCardDto,
+        accepted: List<AlternativeCard>,
+        snapshot: DeckSnapshot,
+    ): AlternativeCard {
+        if (dto.reason.isBlank()) reject(CoachIssue.EmptyText)
+        if (dto.quantity < 1) reject(CoachIssue.MissingQuantity)
+        val card = resolve(dto.card, snapshot)
+        val inDeck = card.inDeck
+        if (inDeck != null && inDeck.section !in MOVABLE) reject(CoachIssue.WrongSection(card.name))
+        val isListed = accepted.any {
+            if (inDeck != null) it.card.inDeck?.cardId == inDeck.cardId else isSameName(it.card.name, card.name)
+        }
+        if (isListed) reject(CoachIssue.DuplicateCard)
+        val entries = snapshot.cards.filter { inDeck != null && it.cardId == inDeck.cardId }
+        // The main deck stays as it is; only the current sideboard is replaced.
+        val outside = entries.filter { it.section != SnapshotSection.SIDEBOARD }.sumOf { it.quantity }
+        val known = entries.firstOrNull()
+        val limit = CopyLimits.of(snapshot.format, card.name, known?.typeLine, known?.oracleText)
+        if (limit != null && outside + dto.quantity > limit) reject(CoachIssue.OverCopyLimit(card.name, limit))
+        return AlternativeCard(
+            card = card,
+            quantity = dto.quantity,
+            reason = dto.reason.trim(),
+            copiesInSideboard = entries.filter { it.section == SnapshotSection.SIDEBOARD }.sumOf { it.quantity },
+        )
+    }
+
     private fun warnings(report: DeckCoachReport, snapshot: DeckSnapshot): List<CoachWarning> = buildList {
         val sentences = report.summary.split(SENTENCE_END).count { it.isNotBlank() }
         if (sentences !in 2..4) add(CoachWarning.SummaryLength(sentences))
@@ -311,6 +391,12 @@ class DeckAnalysisValidator @Inject constructor() {
 
     private fun label(snapshot: DeckSnapshot, pointer: CardPointerDto?): String =
         pointer?.cardRef?.takeIf { it.isNotBlank() }?.let { label(snapshot, it) } ?: pointer?.name.orEmpty()
+
+    private fun CardSuggestion.withNames(names: CardRefNames) =
+        copy(reason = names.apply(reason), tradeoffs = names.apply(tradeoffs))
+
+    private fun CardSwap.withNames(names: CardRefNames) =
+        copy(reason = names.apply(reason), benefit = names.apply(benefit), drawbacks = names.apply(drawbacks))
 
     private fun List<String>.clean() = map { it.trim() }.filter { it.isNotEmpty() }
 
