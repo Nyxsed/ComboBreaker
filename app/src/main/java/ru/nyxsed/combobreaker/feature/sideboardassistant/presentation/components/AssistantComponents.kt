@@ -91,10 +91,9 @@ fun <T> Choice(
     ThemedSegmentedControl(options, selected, label, onSelected, modifier, testTag = testTag)
 }
 
-/** A labelled row of a form. */
 const val LOCAL_META_CHOICE_TAG = "ai_use_local_meta"
 
-/** Whether a request carries the saved local metagame of the deck's format. */
+/** Whether the opponents are chosen by the saved local metagame; unchecked, the metagame is open. */
 @Composable
 fun LocalMetaChoice(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(

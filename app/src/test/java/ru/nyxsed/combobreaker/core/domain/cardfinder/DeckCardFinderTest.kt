@@ -108,8 +108,8 @@ class DeckCardFinderTest {
     }
 
     @Test
-    fun `maybeboard, tokens and other extra sections are not counted on either side`() {
-        val uncounted = listOf(DeckBoard.MAYBEBOARD, DeckBoard.TOKENS, DeckBoard.ATTRACTIONS, DeckBoard.STICKERS)
+    fun `tokens and other extra sections are not counted on either side`() {
+        val uncounted = listOf(DeckBoard.PLANES, DeckBoard.TOKENS, DeckBoard.ATTRACTIONS, DeckBoard.STICKERS)
         uncounted.forEach { board ->
             assertTrue(find(deck(1, "A", card("Opt", 1, board)), deck(2, "B", card("Opt", 1))).isEmpty())
             assertTrue(find(deck(1, "A", card("Opt", 1)), deck(2, "B", card("Opt", 1, board))).isEmpty())

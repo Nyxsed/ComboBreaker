@@ -28,7 +28,6 @@ object MoxfieldDeckMapper {
         "signatureSpells" to DeckBoard.SIGNATURE_SPELLS,
         "mainboard" to DeckBoard.MAIN,
         "sideboard" to DeckBoard.SIDEBOARD,
-        "maybeboard" to DeckBoard.MAYBEBOARD,
         "attractions" to DeckBoard.ATTRACTIONS,
         "contraptions" to DeckBoard.CONTRAPTIONS,
         "stickers" to DeckBoard.STICKERS,
@@ -36,6 +35,9 @@ object MoxfieldDeckMapper {
         "schemes" to DeckBoard.SCHEMES,
         "tokens" to DeckBoard.TOKENS,
     )
+
+    /** Boards the app does not keep; they are left out without a warning. */
+    private val IGNORED_BOARDS = setOf("maybeboard")
 
     /** Moxfield format key -> app format; unknown keys become [DeckFormat.OTHER]. */
     val FORMATS: Map<String, DeckFormat> = mapOf(
@@ -68,6 +70,7 @@ object MoxfieldDeckMapper {
 
         val unknownBoards = mutableListOf<String>()
         dto.boards.forEach { (key, board) ->
+            if (key in IGNORED_BOARDS) return@forEach
             val section = BOARDS[key]
             if (section == null) {
                 if (board.cards.isNotEmpty()) unknownBoards += key

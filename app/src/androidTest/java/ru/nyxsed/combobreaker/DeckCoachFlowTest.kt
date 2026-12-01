@@ -25,6 +25,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.di.TestCardCatalogModule
 import ru.nyxsed.combobreaker.di.TestLlmProvider
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ExternalCheck
@@ -83,6 +85,7 @@ class DeckCoachFlowTest {
 
     @Before
     fun setUp() {
+        allowNotifications()
         hiltRule.inject()
     }
 
@@ -114,6 +117,10 @@ class DeckCoachFlowTest {
         composeRule.onNodeWithTag(ImportDeckTestTags.TEXT)
             .performTextInput("Deck\n4 Lava Spike\n56 Mountain\n\nSideboard\n3 Pyroblast")
         composeRule.onNodeWithTag(ImportDeckTestTags.NAME).performTextInput("Burn")
+        // Only a format with a sideboard gets a proposed one.
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.field_format)).performScrollTo()
+            .performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(DeckFormat.PAUPER.labelRes())).performClick()
         composeRule.onNodeWithTag(ImportDeckTestTags.SUBMIT).performClick()
         click(DeckDetailsTestTags.tab(DeckDetailsTab.COACH))
         waitForTag(CoachTabTestTags.GENERATE)
@@ -130,20 +137,18 @@ class DeckCoachFlowTest {
         val mountain = snapshot.cardsOf(SnapshotSection.MAINBOARD).first { it.name == "Mountain" }.ref
         val hand = (List(3) { spike } + List(4) { mountain }).joinToString(",") { "\"$it\"" }
         val good = """{"cardRefs":[$hand],"explanation":"Burn and lands.","firstTurns":"Land, {R}.","keepReason":"Fast."}"""
-        return """{"schemaVersion":1,"deckFingerprint":"${snapshot.fingerprint}",
+        return """{"schemaVersion":2,"deckFingerprint":"${snapshot.fingerprint}",
             "format":"${snapshot.format.name.lowercase()}","summary":"$summary It burns the opponent.",
             "archetype":{"name":"Burn","isCertain":false},"gamePlan":{"overview":"Race.","stages":[]},
             "winConditions":[],"keyCards":[{"cardRef":"$spike","role":"Burn","importance":"Reach","usage":"Late."}],
             "openingHands":{"landCount":"2-3","principles":[]},"goodHands":[$good,$good,$good],"badHands":[],
             "mulligan":{"keep":["Two lands"],"mulligan":["No lands"],"valuableCardRefs":["$spike"],"riskyKeeps":[]},
-            "mainboardSuggestions":[],
-            "sideboardSuggestions":[
+            "mainboardSuggestions":[
               {"type":"add","card":{"cardRef":null,"name":"${TestCardCatalogModule.KNOWN_CARD}"},"quantity":2,
-               "reason":"Discard.","tradeoffs":""},
+               "reason":"Discard.","tradeoffs":"","replaces":[{"cardRef":"$mountain","quantity":2}]},
               {"type":"add","card":{"cardRef":null,"name":"Invented Card"},"quantity":1,
-               "reason":"No such card.","tradeoffs":""}],
-            "swaps":[],
-            "alternativeSideboard":{"overview":"For the field.","cards":[
+               "reason":"No such card.","tradeoffs":"","replaces":[{"cardRef":"$mountain","quantity":1}]}],
+            "openSideboard":{"overview":"For the field.","cards":[
               {"card":{"cardRef":null,"name":"${TestCardCatalogModule.KNOWN_CARD}"},"quantity":3,"reason":"Discard."}]},
             "notes":["Count damage."],"assumptions":[],"warnings":[],"sources":[]}"""
     }
@@ -182,8 +187,8 @@ class DeckCoachFlowTest {
         composeRule.waitUntil(10_000) { saved().size == 1 }
         val report = saved().single().report
         assertEquals(snapshot.fingerprint, report.deckFingerprint)
-        assertEquals(ExternalCheck.VERIFIED, report.sideboardSuggestions.single().card!!.external!!.check)
-        assertEquals(ExternalCheck.VERIFIED, report.alternativeSideboard!!.cards.single().card.external!!.check)
+        assertEquals(ExternalCheck.VERIFIED, report.mainboardSuggestions.single().card.external!!.check)
+        assertEquals(ExternalCheck.VERIFIED, report.openSideboard!!.cards.single().card.external!!.check)
         waitForTag(CoachReportTestTags.SUMMARY)
         scrollList(CoachTabTestTags.LIST, CoachReportTestTags.goodHand(0))
         composeRule.onNodeWithTag(CoachReportTestTags.goodHand(0)).assertIsDisplayed()
@@ -229,8 +234,11 @@ class DeckCoachFlowTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag(DeckCoachTestTags.VERIFYING).fetchSemanticsNodes().isEmpty()
         }
-        click(DeckCoachTestTags.SAVE)
+        // The analysis is saved on its own; the screen only tells so.
+        waitForTag(DeckCoachTestTags.SAVED)
         composeRule.waitUntil(10_000) { saved().size == 1 }
+        click(DeckCoachTestTags.DONE)
+        waitForTag(CoachReportTestTags.SUMMARY)
         assertEquals(AIInteractionMode.API, saved().single().report.generation.interaction)
     }
 }

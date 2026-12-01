@@ -20,9 +20,6 @@ fun SuggestionKind.labelRes(): Int = when (this) {
     SuggestionKind.INCREASE -> R.string.coach_kind_increase
     SuggestionKind.DECREASE -> R.string.coach_kind_decrease
     SuggestionKind.CUT -> R.string.coach_kind_cut
-    SuggestionKind.MISSING_ANSWERS -> R.string.coach_kind_missing_answers
-    SuggestionKind.RARELY_USEFUL -> R.string.coach_kind_rarely_useful
-    SuggestionKind.REDISTRIBUTE -> R.string.coach_kind_redistribute
 }
 
 @StringRes
@@ -33,9 +30,8 @@ private fun CoachPart.labelRes(): Int = when (this) {
     CoachPart.GOOD_HAND -> R.string.coach_part_good_hand
     CoachPart.BAD_HAND -> R.string.coach_part_bad_hand
     CoachPart.MAIN_SUGGESTION -> R.string.coach_part_main_suggestion
-    CoachPart.SIDE_SUGGESTION -> R.string.coach_part_side_suggestion
-    CoachPart.SWAP -> R.string.coach_part_swap
-    CoachPart.ALTERNATIVE_SIDEBOARD -> R.string.coach_part_alternative_sideboard
+    CoachPart.OPEN_SIDEBOARD -> R.string.coach_sideboard_open
+    CoachPart.LOCAL_SIDEBOARD -> R.string.coach_sideboard_local
 }
 
 @Composable
@@ -65,6 +61,7 @@ private fun coachIssueText(issue: CoachIssue): String = when (issue) {
     is CoachIssue.SideboardTooLarge ->
         stringResource(R.string.coach_issue_sideboard_too_large, issue.cards, issue.limit)
     CoachIssue.EmptyText -> stringResource(R.string.coach_issue_empty)
+    is CoachIssue.BadReplacement -> stringResource(R.string.coach_issue_replacement, issue.name)
     is CoachIssue.SameCard -> stringResource(R.string.coach_issue_same_card, issue.name)
     is CoachIssue.CardNotFound -> stringResource(R.string.coach_issue_not_found, issue.name)
     is CoachIssue.NotLegal -> stringResource(R.string.coach_issue_not_legal, issue.name)
@@ -88,4 +85,10 @@ fun coachWarningText(warning: CoachWarning): String = when (warning) {
     is CoachWarning.SmallMainDeck -> stringResource(R.string.coach_warning_small_deck, warning.size)
     is CoachWarning.UnverifiedCards ->
         pluralStringResource(R.plurals.coach_warning_unverified, warning.count, warning.count)
+    is CoachWarning.IncompleteSideboard -> stringResource(
+        R.string.coach_warning_incomplete_sideboard,
+        stringResource(warning.part.labelRes()),
+        warning.cards,
+        warning.size,
+    )
 }

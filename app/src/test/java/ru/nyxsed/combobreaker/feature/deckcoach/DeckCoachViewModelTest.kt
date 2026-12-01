@@ -23,7 +23,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.core.background.ForegroundBackgroundWork
+import ru.nyxsed.combobreaker.core.domain.background.AiNotice
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.CoachAiRunner
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobs
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.GenerationFailure
+import ru.nyxsed.combobreaker.testutil.RecordingNotifier
+import ru.nyxsed.combobreaker.testutil.testAiJobs
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -38,7 +43,6 @@ import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLookup
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.EvaluateDeckAnalysisUseCase
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.SaveDeckAnalysisUseCase
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.VerifyExternalCardsUseCase
-import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachFailure
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachGenerationUiState
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachQuestion
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachStep
@@ -95,8 +99,12 @@ class DeckCoachViewModelTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val deck = AssistantFixtures.deck.copy(notes = "My own notes")
 
+    private val notifier = RecordingNotifier()
+    private lateinit var jobs: AiJobs
+
     @Before
     fun setUp() {
+        jobs = testAiJobs(scope)
         server.start()
         decks.decks.value = mapOf(1L to deck)
         decks.cards.value = mapOf(1L to AssistantFixtures.cards)
@@ -122,11 +130,20 @@ class DeckCoachViewModelTest {
             evaluate,
             VerifyExternalCardsUseCase(catalog),
             SaveDeckAnalysisUseCase(observeSnapshot, evaluate, reports),
-            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList()), TestData.CLOCK),
+            jobs,
+            CoachAiRunner(
+                jobs,
+                GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList()), TestData.CLOCK),
+                evaluate,
+                VerifyExternalCardsUseCase(catalog),
+                SaveDeckAnalysisUseCase(observeSnapshot, evaluate, reports),
+                observeSnapshot,
+                notifier,
+                TestData.CLOCK,
+            ),
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
             metagames,
-            ForegroundBackgroundWork {},
         )
         viewModel.uiState.launchIn(scope)
         return viewModel
@@ -160,34 +177,28 @@ class DeckCoachViewModelTest {
     }
 
     private val withDuress = CoachFixtures.json(
-        side = CoachFixtures.suggestion("add", CoachFixtures.named("Duress"), 2),
+        main = CoachFixtures.suggestion("add", CoachFixtures.named("Duress"), 2),
     )
 
     private fun geminiBody(text: String) =
         """{"candidates":[{"content":{"parts":[{"text":${JsonPrimitive(text)}}]},"finishReason":"STOP"}],"modelVersion":"m-1-001"}"""
 
     @Test
-    fun `the prompt carries the metagame of the deck's format until it is switched off`() = runBlocking {
+    fun `a local metagame of the deck's format is sent and gives a second sideboard`() = runBlocking {
         metagames.saveMetagame(deck.format, "Many Elves")
         val viewModel = viewModel()
         viewModel.onFormSubmit()
 
         val sent = viewModel.await { it.prompt != null }
         assertEquals("Many Elves", sent.localMeta)
+        assertTrue(sent.sendsLocalMeta)
         assertTrue(sent.prompt!!.content.contains("Many Elves"))
 
-        viewModel.onParametersChange { it.copy(includeLocalMeta = false) }
-        viewModel.await { state -> state.prompt?.content?.contains("Many Elves") == false }
+        viewModel.onImport(CoachFixtures.json(local = CoachFixtures.fullSideboard))
 
-        // The report remembers what its request carried, for the label of the alternative sideboard.
-        viewModel.onImport(CoachFixtures.json())
-        assertFalse(viewModel.await { it.validation != null }.validation!!.report!!.generation.usedLocalMeta)
-        viewModel.onDiscardRequest()
-        viewModel.onQuestionConfirm()
-        viewModel.onParametersChange { it.copy(includeLocalMeta = true) }
-        viewModel.await { it.session.parameters.includeLocalMeta && it.validation == null }
-        importManually(viewModel, CoachFixtures.json())
-        assertTrue(viewModel.await { it.validation != null }.validation!!.report!!.generation.usedLocalMeta)
+        val report = viewModel.await { it.validation != null }.validation!!.report!!
+        assertTrue(report.generation.usedLocalMeta)
+        assertEquals(15, report.localSideboard!!.cardCount)
     }
 
     @Test
@@ -203,7 +214,7 @@ class DeckCoachViewModelTest {
         assertEquals(CoachStep.PREVIEW, preview.session.step)
         assertEquals(
             ExternalCheck.VERIFIED,
-            preview.validation!!.report!!.sideboardSuggestions.single().card!!.external!!.check,
+            preview.validation!!.report!!.mainboardSuggestions.single().card.external!!.check,
         )
         assertEquals(emptyList<Any>(), reports.reports.value)
 
@@ -271,7 +282,7 @@ class DeckCoachViewModelTest {
         viewModel.onSave()
         viewModel.await { it.isClosed }
 
-        val card = reports.reports.value.single().report.sideboardSuggestions.single().card!!.external!!
+        val card = reports.reports.value.single().report.mainboardSuggestions.single().card.external!!
         assertEquals(ExternalCheck.UNVERIFIED, card.check)
     }
 
@@ -304,7 +315,7 @@ class DeckCoachViewModelTest {
         restored.onPreviewShown()
 
         val state = restored.await { current ->
-            current.validation?.report?.sideboardSuggestions?.single()?.card?.external?.check == ExternalCheck.VERIFIED
+            current.validation?.report?.mainboardSuggestions?.single()?.card?.external?.check == ExternalCheck.VERIFIED
         }
         assertEquals(CoachStep.PREVIEW, state.session.step)
     }
@@ -340,12 +351,10 @@ class DeckCoachViewModelTest {
         assertEquals(0, server.requestCount)
 
         viewModel.onSendConfirm()
-        viewModel.await { it.canSave }
+        viewModel.await { it.isSaved }
         assertEquals(1, server.requestCount)
-        assertEquals(emptyList<Any>(), reports.reports.value)
-
-        viewModel.onSave()
-        viewModel.await { it.isClosed }
+        // There is nothing left to confirm.
+        assertFalse(viewModel.state.canSave)
 
         val generation = reports.reports.value.single().report.generation
         assertEquals(AIInteractionMode.API, generation.interaction)
@@ -368,7 +377,7 @@ class DeckCoachViewModelTest {
         viewModel.onSendConfirm()
 
         val failed = viewModel.await { it.failure != null }
-        assertTrue((failed.failure as CoachFailure.Api).error is LLMError.Server)
+        assertTrue((failed.failure as GenerationFailure.Api).error is LLMError.Server)
         assertEquals(1, server.requestCount)
 
         server.enqueue(MockResponse.Builder().code(200).body(geminiBody(CoachFixtures.json())).build())
@@ -376,14 +385,12 @@ class DeckCoachViewModelTest {
         viewModel.await { it.isConfirmingSend }
         assertEquals(1, server.requestCount)
         viewModel.onSendConfirm()
-        viewModel.await { it.canSave }
+        viewModel.await { it.isSaved }
         assertEquals(2, server.requestCount)
     }
 
-    @Test
-    fun `stopping the wait drops the answer`() = runBlocking {
+    private suspend fun askAndWait(answer: CompletableDeferred<LLMResult<LLMResponse>>): DeckCoachGenerationViewModel {
         configureApi()
-        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
         val provider = FakeLlmProvider().apply { this.answer = { answer.await() } }
         val viewModel = viewModel(provider)
         viewModel.await { it.apiTarget.isReady && it.deck is UiState.Success }
@@ -391,14 +398,47 @@ class DeckCoachViewModelTest {
         viewModel.await { it.isConfirmingSend }
         viewModel.onSendConfirm()
         viewModel.await { it.isGenerating }
+        return viewModel
+    }
+
+    @Test
+    fun `stopping the wait drops the answer`() = runBlocking {
+        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
+        val viewModel = askAndWait(answer)
+
+        viewModel.onCancelGeneration()
+        answer.complete(LLMResult.Success(LLMResponse(CoachFixtures.json(), "m-1")))
+
+        assertNull(viewModel.await { !it.isGenerating }.session.response)
+        assertEquals(emptyList<Any>(), reports.reports.value)
+    }
+
+    @Test
+    fun `leaving does not stop the request, and its analysis is saved on its own`() = runBlocking {
+        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
+        val viewModel = askAndWait(answer)
 
         viewModel.onBack()
-        viewModel.await { it.question == CoachQuestion.STOP_REQUEST }
-        viewModel.onQuestionConfirm()
+        assertNull(viewModel.await { it.isClosed }.question)
+        viewModel.leave()
+        answer.complete(LLMResult.Success(LLMResponse(CoachFixtures.json(), "m-1")))
 
-        val state = viewModel.await { !it.isGenerating && it.session.step == CoachStep.FORM }
-        assertNull(state.session.response)
-        assertEquals(1, provider.requests.size)
+        withTimeout(10_000) { jobs.jobs.first { it.isEmpty() } }
+        assertEquals(AIInteractionMode.API, reports.reports.value.single().report.generation.interaction)
+        assertEquals(listOf(AiNotice.AnalysisReady(deck.name)), notifier.notices)
+    }
+
+    @Test
+    fun `a new visit during a request shows that request and not a second one`() = runBlocking {
+        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
+        askAndWait(answer).leave()
+
+        val again = viewModel()
+
+        assertTrue(again.await { it.isGenerating }.session.step == CoachStep.EXCHANGE)
+        answer.complete(LLMResult.Success(LLMResponse(CoachFixtures.json(), "m-1")))
+        again.await { it.isSaved }
+        assertEquals(1, reports.reports.value.size)
     }
 
     @Test
@@ -406,7 +446,7 @@ class DeckCoachViewModelTest {
         val old = CoachFixtures.validate(CoachFixtures.json(summary = "Old.")).report!!
         reports.save(old)
         reports.save(old.copy(summary = "New."))
-        val tab = CoachTabViewModel(SavedStateHandle(mapOf("deckId" to 1L)), ObserveDeckSnapshotUseCase(decks), reports)
+        val tab = CoachTabViewModel(SavedStateHandle(mapOf("deckId" to 1L)), ObserveDeckSnapshotUseCase(decks), reports, jobs)
         tab.uiState.launchIn(scope)
 
         val current = withTimeout(10_000) { tab.uiState.first { it.shown != null } }

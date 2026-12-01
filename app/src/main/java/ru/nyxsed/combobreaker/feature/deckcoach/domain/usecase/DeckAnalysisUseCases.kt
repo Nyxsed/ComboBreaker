@@ -11,6 +11,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.data.validator.DeckAnalysisValid
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachValidation
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckAnalysisParameters
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckCoachGeneration
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLookup
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.DeckCoachRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
@@ -37,7 +38,7 @@ data class DeckAnalysisAnswer(
     val searchPerformed: Boolean = false,
     /** Whether the player's notes were part of the request. */
     val usedUserNotes: Boolean = false,
-    /** Whether the request said what the local metagame is. */
+    /** Whether the request carried the local metagame of the format. */
     val usedLocalMeta: Boolean = false,
 )
 
@@ -56,7 +57,8 @@ class EvaluateDeckAnalysisUseCase @Inject constructor(
         snapshot: DeckSnapshot,
         parameters: DeckAnalysisParameters,
     ): DeckAnalysisEvaluation {
-        val dto = when (val parsed = parser.parse(answer.text)) {
+        val sideboards = RequestedSideboards.of(snapshot.format, answer.usedLocalMeta)
+        val dto = when (val parsed = parser.parse(answer.text, sideboards)) {
             is ParseResult.Failure -> return DeckAnalysisEvaluation.Unreadable(parsed.error)
             is ParseResult.Success -> parsed.value
         }

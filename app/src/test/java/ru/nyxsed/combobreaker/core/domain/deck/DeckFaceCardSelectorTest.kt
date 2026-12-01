@@ -81,7 +81,7 @@ class DeckFaceCardSelectorTest {
     @Test
     fun `a deck with nothing suitable has no face`() {
         assertTrue(selector.select(emptyList()).isEmpty())
-        assertTrue(selector.select(listOf(forest, card(1, "Opt", 4, DeckBoard.MAYBEBOARD))).isEmpty())
+        assertTrue(selector.select(listOf(forest, card(1, "Opt", 4, DeckBoard.TOKENS))).isEmpty())
         assertTrue(selector.select(listOf(card(1, "Opt", 4, DeckBoard.SIDEBOARD))).isEmpty())
     }
 
@@ -94,7 +94,7 @@ class DeckFaceCardSelectorTest {
 
     @Test
     fun `a face that left the deck is chosen again`() {
-        val cards = listOf(card(1, "A", 4), card(2, "Removed", 1, DeckBoard.MAYBEBOARD))
+        val cards = listOf(card(1, "A", 4), card(2, "Removed", 1, DeckBoard.TOKENS))
 
         assertEquals(listOf(1L), selector.select(cards, current = listOf(2L)))
         assertEquals(listOf(1L), selector.select(cards, current = listOf(77L)))

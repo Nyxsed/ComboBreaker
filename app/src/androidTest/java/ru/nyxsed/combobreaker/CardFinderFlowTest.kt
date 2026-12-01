@@ -59,7 +59,7 @@ class CardFinderFlowTest {
         runBlocking {
             deckA = createDeck("Deck A", card("Card X", 2), card("Card B", 1))
             deckB = createDeck("Deck B", card("Card X", 1, DeckBoard.SIDEBOARD), card("Card C", 1))
-            deckC = createDeck("Deck C", card("Card C", 4), card("Card X", 3, DeckBoard.MAYBEBOARD))
+            deckC = createDeck("Deck C", card("Card C", 4), card("Card X", 3, DeckBoard.TOKENS))
         }
     }
 
@@ -119,7 +119,7 @@ class CardFinderFlowTest {
     fun resultsAreOfTheOpenedDeckAndFollowTheSavedDecks() {
         openFinder(deckA)
 
-        // Deck A: only Card X is shared; the maybeboard of Deck C does not count.
+        // Deck A: only Card X is shared; the tokens of Deck C do not count.
         assertOccurrence("Card X", deckB, "Deck B", 1, DeckBoard.SIDEBOARD)
         composeRule.onNodeWithText(string(R.string.card_finder_disclaimer)).assertIsDisplayed()
         assert(!exists(CardFinderTestTags.occurrence("Card X", deckC)))

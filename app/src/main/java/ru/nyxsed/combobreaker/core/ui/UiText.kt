@@ -77,7 +77,6 @@ fun DeckBoard.labelRes(): Int = when (this) {
     DeckBoard.SIGNATURE_SPELLS -> R.string.board_signature_spells
     DeckBoard.MAIN -> R.string.board_main
     DeckBoard.SIDEBOARD -> R.string.board_sideboard
-    DeckBoard.MAYBEBOARD -> R.string.board_maybeboard
     DeckBoard.ATTRACTIONS -> R.string.board_attractions
     DeckBoard.CONTRAPTIONS -> R.string.board_contraptions
     DeckBoard.STICKERS -> R.string.board_stickers

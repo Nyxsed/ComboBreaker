@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.generationFailureText
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
@@ -42,13 +43,13 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachWarning
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.CoachCards
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.coachErrorText
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.coachReport
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.coachWarningText
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.rejectedItemText
-import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachFailure
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachGenerationUiState
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachQuestion
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachStep
@@ -59,9 +60,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeM
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.Choice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.FieldLabel
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.LocalMetaChoice
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.labelRes
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.llmErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.parseErrorText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.requestCostText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.ApiExchangeStep
@@ -73,6 +72,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.Se
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.SendRequest
 
 object DeckCoachTestTags {
+    const val SIDEBOARDS_HINT = "coach_sideboards_hint"
     const val FORM = "coach_form"
     const val USE_NOTES = "coach_use_notes"
     const val SUBMIT = "coach_submit"
@@ -82,6 +82,8 @@ object DeckCoachTestTags {
     const val VERIFYING = "coach_verifying"
     const val VERIFY_RETRY = "coach_verify_retry"
     const val SAVE = "coach_save"
+    const val SAVED = "coach_saved_notice"
+    const val DONE = "coach_done"
     const val DISCARD = "coach_discard"
     const val QUESTION_CONFIRM = "coach_question_confirm"
 }
@@ -130,7 +132,7 @@ fun DeckCoachScreen(
                         interaction = session.interaction,
                         target = state.apiTarget,
                         isRunning = state.isGenerating,
-                        failureText = state.failure?.let { failureText(it) },
+                        failureText = state.failure?.let { generationFailureText(it) },
                         onInteractionChange = viewModel::onInteractionChange,
                         onOpenSettings = onOpenAiSettings,
                         onGenerate = viewModel::onGenerateRequest,
@@ -189,8 +191,7 @@ fun DeckCoachScreen(
             onDismiss = viewModel::onSendDismiss,
             dataText = listOfNotNull(
                 stringResource(if (sendsNotes) R.string.coach_send_data_notes else R.string.coach_send_data),
-                stringResource(R.string.ai_send_data_meta)
-                    .takeIf { state.localMeta != null && state.session.parameters.includeLocalMeta },
+                stringResource(R.string.ai_send_data_meta).takeIf { state.sendsLocalMeta },
             ).joinToString(" "),
         )
     }
@@ -223,30 +224,28 @@ private fun CoachForm(
         )
         Text(
             stringResource(
-                R.string.ai_deck_summary,
+                R.string.coach_deck_summary,
                 stringResource(snapshot.format.labelRes()),
                 snapshot.cardsOf(SnapshotSection.MAINBOARD).sumOf { it.quantity },
-                snapshot.cardsOf(SnapshotSection.SIDEBOARD).sumOf { it.quantity },
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(stringResource(R.string.coach_form_hint), style = MaterialTheme.typography.bodyMedium)
-        val withoutData = snapshot.cards.count { it.typeLine == null && it.oracleText == null }
-        if (withoutData > 0) {
-            NoticeBanner(stringResource(R.string.ai_cards_without_data, withoutData, snapshot.cards.size))
-        }
-        if (state.localMeta != null) {
-            LocalMetaChoice(
-                checked = parameters.includeLocalMeta,
-                onCheckedChange = { value -> viewModel.onParametersChange { it.copy(includeLocalMeta = value) } },
+        val sideboards = RequestedSideboards.of(snapshot.format, !state.localMeta.isNullOrBlank())
+        if (sideboards.open) {
+            Text(
+                stringResource(
+                    if (sideboards.local) R.string.coach_form_sideboards_both else R.string.coach_form_sideboards_open,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(DeckCoachTestTags.SIDEBOARDS_HINT),
             )
         }
-        FormTextField(
-            value = parameters.localMetaNotes,
-            onValueChange = { value -> viewModel.onParametersChange { it.copy(localMetaNotes = value) } },
-            label = stringResource(R.string.ai_local_meta),
-            tag = AssistantTestTags.LOCAL_META,
-        )
+        val sent = snapshot.cards.filter { it.section != SnapshotSection.SIDEBOARD }
+        val withoutData = sent.count { it.typeLine == null && it.oracleText == null }
+        if (withoutData > 0) {
+            NoticeBanner(stringResource(R.string.ai_cards_without_data, withoutData, sent.size))
+        }
         FormTextField(
             value = parameters.additionalInstructions,
             onValueChange = { value -> viewModel.onParametersChange { it.copy(additionalInstructions = value) } },
@@ -370,6 +369,27 @@ private fun Preview(
 
 @Composable
 private fun PreviewBar(state: CoachGenerationUiState, viewModel: DeckCoachGenerationViewModel) {
+    if (state.isSaved) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(Spacing.m),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            Text(
+                stringResource(R.string.coach_saved),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(DeckCoachTestTags.SAVED),
+            )
+            PrimaryButton(
+                onClick = viewModel::onBack,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(DeckCoachTestTags.DONE),
+            ) { Text(stringResource(R.string.coach_done)) }
+        }
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -392,20 +412,12 @@ private fun PreviewBar(state: CoachGenerationUiState, viewModel: DeckCoachGenera
 }
 
 @Composable
-private fun failureText(failure: CoachFailure): String = when (failure) {
-    is CoachFailure.Api -> llmErrorText(failure.error)
-    is CoachFailure.Unreadable -> parseErrorText(failure.error)
-}
-
-@Composable
 private fun QuestionDialog(question: CoachQuestion, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val (title, message, confirm) = when (question) {
         CoachQuestion.EXIT ->
             Triple(R.string.coach_question_exit_title, R.string.ai_question_exit, R.string.ai_question_exit_confirm)
         CoachQuestion.DISCARD ->
             Triple(R.string.ai_discard, R.string.coach_question_discard, R.string.ai_discard)
-        CoachQuestion.STOP_REQUEST ->
-            Triple(R.string.ai_api_stop, R.string.ai_question_stop, R.string.ai_api_stop)
     }
     AlertDialog(
         onDismissRequest = onDismiss,

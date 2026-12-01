@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.InfoCard
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
@@ -19,7 +20,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMMo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.OutputMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.Support
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.GenerationFailure
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.GenerationFailure
 
 object ApiTestTags {
     const val TARGET = "ai_api_target"
@@ -131,4 +132,6 @@ fun generationFailureText(failure: GenerationFailure): String = when (failure) {
     is GenerationFailure.Api -> llmErrorText(failure.error)
     is GenerationFailure.Unreadable -> parseErrorText(failure.error)
     is GenerationFailure.Rejected -> failure.errors.map { planErrorText(it) }.joinToString("\n")
+    GenerationFailure.Invalid -> stringResource(R.string.ai_failure_invalid)
+    is GenerationFailure.Storage -> stringResource(failure.error.messageRes())
 }

@@ -67,7 +67,6 @@
     <string name="board_companion">Companion</string>
     <string name="board_main">Main deck</string>
     <string name="board_sideboard">Sideboard</string>
-    <string name="board_maybeboard">Maybeboard</string>
     <string name="board_signature_spells">Signature spells</string>
     <string name="board_attractions">Attractions</string>
     <string name="board_contraptions">Contraptions</string>
@@ -121,11 +120,11 @@
     <string name="import_mode_text">Text</string>
     <string name="import_link_label">Link to a public Moxfield deck</string>
     <string name="import_link_placeholder" translatable="false">https://moxfield.com/decks/…</string>
-    <string name="import_link_info">The name, format, all sections (commander, companion, main deck, sideboard, maybeboard, tokens and more), printings and card data come from Moxfield. The deck must be public or unlisted. No Moxfield password is needed.\n\nThe Moxfield data source isn\'t an officially documented public API: if Moxfield refuses the request, Commander Spellbook is used instead, which provides only the commander and the main deck.</string>
+    <string name="import_link_info">The name, format, all sections (commander, companion, main deck, sideboard, tokens and more), printings and card data come from Moxfield. The deck must be public or unlisted. No Moxfield password is needed.\n\nThe Moxfield data source isn\'t an officially documented public API: if Moxfield refuses the request, Commander Spellbook is used instead, which provides only the commander and the main deck.</string>
     <string name="import_text_label">Card list</string>
     <!-- Example in the syntax the importer understands: section names and card names stay in English. -->
     <string name="import_text_hint" translatable="false">Commander\n1 Atraxa, Praetors\' Voice\n\nDeck\n4 Lightning Bolt\n1 Sol Ring (CMM) 400\n\nSideboard\n2 Pyroblast</string>
-    <string name="import_text_info">Exports from MTG Arena, MTGO, Moxfield and Archidekt are supported: lines like “4 Name” or “4x Name (SET) 123”, the sections Commander, Companion, Deck, Sideboard, Maybeboard and Tokens, and the “SB:” prefix. Works offline.</string>
+    <string name="import_text_info">Exports from MTG Arena, MTGO, Moxfield and Archidekt are supported: lines like “4 Name” or “4x Name (SET) 123”, the sections Commander, Companion, Deck, Sideboard and Tokens, and the “SB:” prefix. Works offline.</string>
     <string name="import_name_label">Deck name</string>
     <string name="import_name_supporting">Can be left empty if the text has a name (Arena: “Name …”)</string>
     <string name="import_submit_new">Import</string>
@@ -362,7 +361,6 @@
     <string name="ai_opponent_decklist_hint">One card per line, like “4 Lightning Bolt”. Without it the AI uses the typical strategy of the archetype.</string>
     <string name="play_order_on_the_play">On the play</string>
     <string name="play_order_on_the_draw">On the draw</string>
-    <string name="ai_local_meta">Local metagame notes (optional)</string>
     <string name="ai_instructions">Additional instructions (optional)</string>
     <string name="ai_knowledge">Knowledge</string>
     <string name="ai_knowledge_model">Model knowledge</string>
@@ -491,7 +489,6 @@
     <string name="ai_send_web">Web search will be used. It may be billed separately.</string>
     <string name="ai_send_web_deepseek">DeepSeek web search is on: the model decides whether to search. The service does not accept the JSON mode with it, so only the prompt asks for the answer format, and the answer may take longer.</string>
     <string name="ai_send_data">Sent to the provider: the deck list with card texts and what you entered in the form. Your API key is sent only to this provider.</string>
-    <string name="ai_question_stop">A request is running. Stopping the wait loses its answer; the provider may still process and bill it.</string>
     <string name="ai_settings_title">AI settings</string>
     <string name="ai_settings_entry_description">API mode of the sideboard assistant: provider, key and model. The manual mode needs none of them.</string>
     <string name="ai_settings_allow">Allow API requests</string>
@@ -658,8 +655,6 @@
     <string name="coach_mulligan_risky">When a riskier hand is fine</string>
     <string name="coach_mulligan_valuable">Cards worth looking for</string>
     <string name="coach_main_suggestions">Main deck ideas</string>
-    <string name="coach_side_suggestions">Sideboard ideas</string>
-    <string name="coach_swaps">Possible swaps</string>
     <string name="coach_suggestions_hint">Ideas to consider, not proven improvements. The app never changes your deck.</string>
     <string name="coach_ai_notes">AI notes</string>
     <string name="coach_assumptions">Assumptions</string>
@@ -668,15 +663,8 @@
     <string name="coach_kind_increase">More copies</string>
     <string name="coach_kind_decrease">Fewer copies</string>
     <string name="coach_kind_cut">Cut</string>
-    <string name="coach_kind_missing_answers">Missing answers</string>
-    <string name="coach_kind_rarely_useful">Rarely useful</string>
-    <string name="coach_kind_redistribute">Change the number</string>
     <string name="coach_kind_with_quantity" translatable="false">%1$s · %2$d</string>
     <string name="coach_tradeoffs">Trade-offs</string>
-    <string name="coach_swap_remove">Take out: %1$d</string>
-    <string name="coach_swap_add">Put in: %1$d</string>
-    <string name="coach_swap_benefit">Expected benefit</string>
-    <string name="coach_swap_drawbacks">Drawbacks</string>
     <string name="coach_not_in_deck">Not in the deck</string>
     <string name="coach_external_verified">Not in the deck · found on Scryfall</string>
     <string name="coach_external_unverified">Not in the deck · not verified</string>
@@ -689,9 +677,22 @@
     <string name="coach_generation_notes_not_used">Your deck notes were not part of the request.</string>
     <string name="coach_generation_versions">Prompt version %1$d · deck version %2$s · game observations not used</string>
     <string name="coach_form_hint">A general analysis of the deck, without any particular opponent.</string>
+    <string name="coach_deck_summary">%1$s · main deck: %2$d</string>
+    <string name="coach_form_sideboards_open">A sideboard for an open metagame will be proposed. To also get one against your local metagame, write it for this format on the “Local metagame” screen. The current sideboard is not sent.</string>
+    <string name="coach_form_sideboards_both">Two sideboards will be proposed: for an open metagame and against your local metagame of this format. The current sideboard is not sent.</string>
+    <string name="coach_sideboard_open">Sideboard for an open metagame</string>
+    <string name="coach_sideboard_local">Sideboard for the local metagame</string>
+    <string name="coach_sideboard_hint">An idea of the AI to replace the sideboard, for the same main deck. Your deck is not changed.</string>
+    <string name="coach_sideboard_count">Cards that passed the checks: %1$d of %2$d</string>
+    <string name="coach_sideboard_copies">Copies: %1$d</string>
+    <string name="coach_sideboard_current">in your sideboard now: %1$d</string>
+    <string name="coach_sideboard_new">not in your sideboard now</string>
+    <string name="coach_replaces">Instead of</string>
+    <string name="coach_issue_replacement">it is not said properly what goes out of the main deck for %1$s</string>
+    <string name="coach_warning_incomplete_sideboard">%1$s: cards %2$d of %3$d.</string>
     <string name="coach_use_notes">Send my deck notes along</string>
-    <string name="coach_send_data">Sent to the provider: the deck list with card texts and what you entered in the form. Your API key is sent only to this provider.</string>
-    <string name="coach_send_data_notes">Sent to the provider: the deck list with card texts, your deck notes and what you entered in the form. Your API key is sent only to this provider.</string>
+    <string name="coach_send_data">Sent to the provider: the main deck (with commanders, if there are any; without the sideboard) with card texts, and what you entered in the form. Your API key is sent only to this provider.</string>
+    <string name="coach_send_data_notes">Sent to the provider: the main deck (with commanders, if there are any; without the sideboard) with card texts, your deck notes and what you entered in the form. Your API key is sent only to this provider.</string>
     <string name="coach_preview_hint">Check the analysis before saving. Earlier analyses and your notes are not changed.</string>
     <string name="coach_save">Save analysis</string>
     <string name="coach_verifying">Checking cards from outside the deck on Scryfall…</string>
@@ -707,8 +708,6 @@
     <string name="coach_part_good_hand">Good hand</string>
     <string name="coach_part_bad_hand">Bad hand</string>
     <string name="coach_part_main_suggestion">Main deck idea</string>
-    <string name="coach_part_side_suggestion">Sideboard idea</string>
-    <string name="coach_part_swap">Swap</string>
     <string name="coach_error_version">Unsupported answer version: %1$d.</string>
     <string name="coach_error_fingerprint">The answer was made for another version of this deck. Ask again with a new prompt.</string>
     <string name="coach_error_format">The answer is for the format “%1$s”, but the deck is “%2$s”.</string>
@@ -794,25 +793,51 @@
     <string name="metagame_clipboard_empty">The clipboard has no text</string>
     <string name="metagame_will_be_removed">Saving an empty text removes the metagame of this format.</string>
     <string name="metagame_discard_message">Your changes to the metagame will be lost.</string>
-    <string name="ai_use_local_meta">Take the saved local metagame of the format into account</string>
+    <string name="ai_use_local_meta">Take the local metagame of the format into account (otherwise it is treated as open)</string>
+    <string name="ai_send_data_prepared">The opponent names of the matchups this deck already has are sent too, so that they are not proposed again.</string>
+    <string name="ai_candidates_prepared">Not proposed, because the deck already has matchups against them: %1$s</string>
+    <string name="ai_candidate_taken">The deck already has this matchup</string>
     <string name="ai_send_data_meta">The saved local metagame of the format is sent too.</string>
     <string name="matchup_editor_show_meta">Show the local metagame</string>
     <string name="matchup_editor_hide_meta">Hide the local metagame</string>
     <string name="backup_metagames">local metagames: %1$d</string>
     <string name="backup_imported_skipped_metagames">Local metagames left out because those formats already have one: %1$d.</string>
-    <string name="coach_alternative_sideboard">Alternative sideboard</string>
-    <string name="coach_alternative_local">For your local metagame</string>
-    <string name="coach_alternative_open">For an open metagame</string>
-    <string name="coach_alternative_hint">An idea of the AI for the same main deck. Your deck is not changed.</string>
-    <string name="coach_alternative_count">Cards that passed the checks: %1$d of at most %2$d</string>
-    <string name="coach_alternative_copies">Copies: %1$d</string>
-    <string name="coach_alternative_current">in your sideboard now: %1$d</string>
-    <string name="coach_alternative_new">not in your sideboard now</string>
-    <string name="coach_part_alternative_sideboard">Alternative sideboard</string>
     <string name="coach_issue_sideboard_too_large">cards in it: %1$d, at most allowed: %2$d</string>
 
     <!-- Notification shown while AI requests run -->
     <string name="background_channel_name">AI requests</string>
     <string name="background_notification_title">Waiting for the AI answer</string>
     <string name="background_notification_text">You can leave the app or turn off the screen</string>
+
+    <!-- AI requests in the background -->
+    <string name="results_channel_name">Results of AI requests</string>
+    <string name="results_ready_title">AI request is done</string>
+    <string name="results_failed_title">AI request failed</string>
+    <string name="results_matchup_ready">The matchup “%1$s” is saved.</string>
+    <string name="results_matchup_empty">“%1$s”: no plan. An empty matchup is left to generate later.</string>
+    <string name="results_matchup_failed">“%1$s”: no new plan. Your matchups are not changed.</string>
+    <string name="results_opponents">Opponents to prepare for: %1$d. Open the assistant to choose.</string>
+    <string name="results_empty_created">Empty matchups created: %1$d. Their plans can be generated later.</string>
+    <string name="results_discovery_failed">The search for opponents gave no result.</string>
+    <string name="results_analysis_ready">“%1$s”: the deck analysis is saved.</string>
+    <string name="results_analysis_failed">“%1$s”: no deck analysis.</string>
+    <string name="ai_failure_invalid">The answer does not pass the checks against the deck, so it is not saved.</string>
+    <string name="ai_background_hint">You can leave this screen: the result is saved by itself.</string>
+    <string name="ai_background_discovery_hint">You can leave this screen: the proposed opponents become empty matchups to generate later.</string>
+    <string name="ai_question_exit_empty">Empty matchups will be created for the opponents without a plan: %1$d. Their plans can be generated later. To leave an opponent out, remove it from the list first. Requests that are running go on.</string>
+    <string name="ai_badge">AI</string>
+    <string name="matchups_copy_badge">AI copy</string>
+    <string name="matchups_pending_not_requested">Empty: the plan was not generated</string>
+    <string name="matchups_pending_api">Empty: the AI request failed</string>
+    <string name="matchups_pending_unreadable">Empty: the AI answer could not be read</string>
+    <string name="matchups_pending_invalid">Empty: the AI plan did not pass the checks</string>
+    <string name="jobs_plan_running">%1$s: the plan is being generated…</string>
+    <string name="jobs_discovery_running">Looking for opponents…</string>
+    <string name="jobs_coach_running">The deck analysis is being generated…</string>
+    <string name="jobs_plan_failed">%1$s: no plan. %2$s</string>
+    <string name="jobs_discovery_failed">No opponents were found. %1$s</string>
+    <string name="jobs_coach_failed">No deck analysis. %1$s</string>
+    <string name="jobs_hide">Hide</string>
+    <string name="coach_saved">The analysis is saved.</string>
+    <string name="coach_done">Done</string>
 </resources>

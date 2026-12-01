@@ -19,7 +19,7 @@ class SideboardPlanValidatorTest {
         TestData.deckCard(3, "Duress", 1, DeckBoard.MAIN),
         TestData.deckCard(3, "Duress", 2, DeckBoard.SIDEBOARD),
         TestData.deckCard(4, "Commander", 1, DeckBoard.COMMANDER),
-        TestData.deckCard(5, "Maybe", 4, DeckBoard.MAYBEBOARD),
+        TestData.deckCard(5, "Token", 4, DeckBoard.TOKENS),
     )
 
     private fun issues(vararg entries: SideboardEntry) =
@@ -64,7 +64,7 @@ class SideboardPlanValidatorTest {
 
     @Test
     fun `card must be in the matching section`() {
-        // Main deck card as IN, sideboard card as OUT, commander and maybeboard are not sources.
+        // Main deck card as IN, sideboard card as OUT, commander and tokens are not sources.
         assertEquals(listOf(SideboardIssue.NotInSection(1, IN)), issues(SideboardEntry(1, IN, 1)))
         assertEquals(listOf(SideboardIssue.NotInSection(2, OUT)), issues(SideboardEntry(2, OUT, 1)))
         assertEquals(listOf(SideboardIssue.NotInSection(4, OUT)), issues(SideboardEntry(4, OUT, 1)))

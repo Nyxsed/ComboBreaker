@@ -1,5 +1,8 @@
 package ru.nyxsed.combobreaker.feature.decks.details
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import ru.nyxsed.combobreaker.testutil.testAiJobs
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.invoke
@@ -37,7 +40,8 @@ class DeckDetailsViewModelTest {
         deckRepository = deckRepository,
         matchupRepository = matchupRepository,
         observeMatchupOverviews = ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
-        FakeAiMatchupRepository(),
+        aiMatchupRepository = FakeAiMatchupRepository(),
+        jobs = testAiJobs(CoroutineScope(Dispatchers.Unconfined)),
     )
 
     @Test

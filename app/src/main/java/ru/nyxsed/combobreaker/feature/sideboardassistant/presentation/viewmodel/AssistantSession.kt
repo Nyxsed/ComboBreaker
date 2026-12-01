@@ -2,13 +2,10 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel
 
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupCandidate
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestCost
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidateChoice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DiscoverySummary
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.StoredResponse
 
 /*
  * The work of one visit of the assistant. Serialized into the saved state: in the manual mode the
@@ -32,28 +29,6 @@ enum class AssistantStep {
     PREVIEW,
 }
 
-/** An answer of an AI, as received. */
-@Serializable
-data class StoredResponse(
-    val text: String,
-    val interaction: AIInteractionMode,
-    val provider: AIProviderType? = null,
-    val model: String? = null,
-    val generatedAtMillis: Long,
-    /** Pages the API provider reports its search used. */
-    val citations: List<ResearchSource> = emptyList(),
-    val searchPerformed: Boolean = false,
-    /** What the API request cost; kept only for this visit. */
-    val cost: RequestCost? = null,
-)
-
-@Serializable
-data class CandidateChoice(
-    val id: Int,
-    val candidate: MatchupCandidate,
-    val isSelected: Boolean = false,
-)
-
 /** One opponent to make a plan for. */
 @Serializable
 data class PlanItem(
@@ -62,21 +37,8 @@ data class PlanItem(
     val response: StoredResponse? = null,
     /** The opponent was chosen from the proposals of a discovery. */
     val isFromDiscovery: Boolean = false,
-)
-
-@Serializable
-data class DiscoverySummary(
-    val assumptions: List<String> = emptyList(),
-    val warnings: List<String> = emptyList(),
-    val sources: List<ResearchSource> = emptyList(),
-    val sourceOrigin: SourceOrigin = SourceOrigin.NONE,
-    /** How and when the list was obtained: it ages with the metagame. */
-    val interaction: AIInteractionMode = AIInteractionMode.MANUAL,
-    val receivedAtMillis: Long = 0,
-    val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,
-    /** The API service reports that it searched the web. */
-    val isSearchReported: Boolean = false,
-    val cost: RequestCost? = null,
+    /** The API request of this plan that runs or has failed. */
+    val jobId: Long? = null,
 )
 
 @Serializable
@@ -87,6 +49,8 @@ data class AssistantSession(
     val interaction: AIInteractionMode = AIInteractionMode.MANUAL,
     /** The parameters the discovery was asked with. */
     val discoveryParameters: RequestParameters? = null,
+    /** The API request of the discovery that runs or has failed. */
+    val discoveryJobId: Long? = null,
     val discoverySummary: DiscoverySummary? = null,
     val candidates: List<CandidateChoice> = emptyList(),
     val plans: List<PlanItem> = emptyList(),

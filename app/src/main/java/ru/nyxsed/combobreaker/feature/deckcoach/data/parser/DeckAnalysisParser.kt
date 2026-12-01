@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.feature.deckcoach.data.parser
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.SourceDto
@@ -14,8 +15,9 @@ class DeckAnalysisParser @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(response: String): ParseResult<DeckAnalysisDto> =
-        parser.parse(response, DeckAnalysisSchema.SCHEMA, marker = "goodHands") {
+    /** @param sideboards what the request asked for: the answer must have exactly those parts. */
+    fun parse(response: String, sideboards: RequestedSideboards): ParseResult<DeckAnalysisDto> =
+        parser.parse(response, DeckAnalysisSchema.of(sideboards), marker = "goodHands") {
             json.decodeFromJsonElement<DeckAnalysisDto>(it)
         }
 }

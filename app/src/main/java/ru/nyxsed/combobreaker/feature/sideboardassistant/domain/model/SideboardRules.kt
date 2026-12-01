@@ -23,6 +23,13 @@ sealed interface SideboardRules {
             DeckFormat.LEGACY,
             DeckFormat.VINTAGE,
             DeckFormat.PAUPER,
+            DeckFormat.HISTORIC,
+            DeckFormat.TIMELESS,
+            DeckFormat.ALCHEMY,
+            DeckFormat.EXPLORER,
+            DeckFormat.PREMODERN,
+            DeckFormat.OLD_SCHOOL,
+            DeckFormat.PENNY_DREADFUL,
             -> CONSTRUCTED
             DeckFormat.COMMANDER -> Commander
             else -> Unknown

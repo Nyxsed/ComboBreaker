@@ -70,7 +70,7 @@ data class SnapshotCard(
     val printing: CardPrinting = CardPrinting.Unknown,
 )
 
-/** The deck as it was when the request was built. Maybeboard and tokens are not part of it. */
+/** The deck as it was when the request was built. Tokens are not part of it. */
 data class DeckSnapshot(
     val deckId: Long,
     val deckName: String,
@@ -111,7 +111,12 @@ data class MatchupRevision(
     val matchupId: Long,
     val currentPlan: List<CurrentPlanCase> = emptyList(),
     val comments: List<MatchComment> = emptyList(),
-)
+) {
+    /** `false` for a matchup without a plan and comments: it is simply asked for. */
+    val hasContent: Boolean
+        get() = comments.isNotEmpty() ||
+            currentPlan.any { it.cardsIn.isNotEmpty() || it.cardsOut.isNotEmpty() || it.advice.isNotBlank() }
+}
 
 /** The user's parameters of a request; what is stored while an external model is being asked. */
 @Serializable
@@ -123,8 +128,10 @@ data class RequestParameters(
     val opponentDecklist: String = "",
     /** What a candidate chosen from discovery says about the opponent. */
     val opponentDescription: String = "",
-    val localMetaNotes: String = "",
-    /** Send the saved local metagame of the format along, if there is one. */
+    /**
+     * Discovery only: choose the opponents by the saved local metagame of the format. Without it,
+     * or without a saved one, the metagame is treated as open.
+     */
     val includeLocalMeta: Boolean = true,
     val additionalInstructions: String = "",
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,

@@ -115,6 +115,17 @@ data class DiscoveryResult(
     val sources: List<ResearchSource> = emptyList(),
 )
 
+/** Why a matchup is still waiting for its plan. Stored by name: never rename them. */
+enum class PendingPlan {
+    /** The opponent was chosen or proposed, but its plan was not asked for. */
+    NOT_REQUESTED,
+    API_ERROR,
+    UNREADABLE,
+
+    /** The answer did not pass the checks against the deck. */
+    INVALID,
+}
+
 /** The AI information kept with a saved matchup. */
 @Serializable
 data class MatchupAiInfo(
@@ -127,6 +138,10 @@ data class MatchupAiInfo(
     val sources: List<ResearchSource>,
     val sourceOrigin: SourceOrigin,
     val opponentDescription: String = "",
+    /** Saved beside an earlier matchup of the same opponent instead of replacing it. */
+    val isCopy: Boolean = false,
+    /** Set for a matchup made without a plan; it means nothing once the matchup is filled. */
+    val pending: PendingPlan? = null,
 )
 
 @Serializable

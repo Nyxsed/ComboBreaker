@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,11 +14,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import ru.nyxsed.combobreaker.core.domain.background.BackgroundWork
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
@@ -28,6 +24,18 @@ import ru.nyxsed.combobreaker.core.model.MatchupPlan
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJob
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobs
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.GenerationFailure
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.SideboardAiRunner
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.candidatePlanParameters
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidateChoice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DiscoverySummary
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.StoredResponse
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DiscoveryReading
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ReadDiscoveryAnswerUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ReadPlanAnswerUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseResult
@@ -39,7 +47,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.Sideboar
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostEstimate
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.GenerationInfo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupCandidate
@@ -48,25 +55,21 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardA
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRecommendationDraft
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.AiMatchupRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMError
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResult
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiAnswer
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.CardRefNames
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DraftToMatchup
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ArchetypeNames
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObservePreparedOpponentsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.RequestText
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SaveAiMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SaveDraftResult
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SourcePolicy
 import java.time.Clock
-import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 
@@ -102,17 +105,6 @@ data class PlanView(
     /** Web research was asked of the API, but the service reports no search. */
     val isSearchMissing: Boolean = false,
 )
-
-/** Why an API request gave no result. It is sent again only when the user asks. */
-sealed interface GenerationFailure {
-    data class Api(val error: LLMError) : GenerationFailure
-
-    /** The service answered, but not with a result that can be read. */
-    data class Unreadable(val error: ParseError) : GenerationFailure
-
-    /** A discovery answer that does not belong to this request. */
-    data class Rejected(val errors: List<PlanError>) : GenerationFailure
-}
 
 /** The state of the API requests of this visit; not kept when the process ends. */
 data class Generations(
@@ -156,8 +148,8 @@ enum class AssistantQuestion {
 
     DISCARD,
 
-    /** Going back leaves a running request without a place for its answer. */
-    STOP_REQUEST,
+    /** Leaving makes empty matchups of the opponents that have no plan yet. */
+    EXIT_WITH_EMPTY,
 }
 
 /**
@@ -177,6 +169,8 @@ data class AssistantUiState(
     val prompt: Prompt? = null,
     /** The saved local metagame of the deck's format, if the player has written one. */
     val localMeta: String? = null,
+    /** The opponents the deck already has matchups against: they are not proposed again. */
+    val preparedOpponents: List<String> = emptyList(),
     val importProblem: ImportProblem? = null,
     val question: AssistantQuestion? = null,
     val duplicateName: DuplicateName? = null,
@@ -192,11 +186,36 @@ data class AssistantUiState(
 ) {
     val openPlan: PlanView? get() = plans.firstOrNull { it.item.id == session.openPlanId }
 
-    /** Results that would be lost by leaving. */
+    /** The candidates of the discovery without those that already have a matchup. */
+    val candidates: List<CandidateChoice> get() = session.candidates.withoutPrepared(preparedOpponents)
+
+    /** Results that would be lost by leaving: only those pasted by hand are not saved on their own. */
     val hasUnsavedResults: Boolean
-        get() = generations.running.isNotEmpty() ||
-            plans.any { it.status == PlanStatus.READY || it.status == PlanStatus.INVALID } ||
-            (plans.isEmpty() && session.candidates.isNotEmpty())
+        get() = plans.any { it.isUnsavedByHand }
+
+    /** The chosen opponents of the discovery that would be left as empty matchups. */
+    val emptyOnLeave: List<RequestParameters>
+        get() {
+            val base = session.discoveryParameters ?: return emptyList()
+            if (session.plans.isEmpty()) {
+                // Those the user marked; without a mark nothing was ruled out.
+                val chosen = candidates.filter { it.isSelected }.ifEmpty { candidates }
+                return chosen.map { candidatePlanParameters(base, it.candidate) }
+            }
+            // A plan with a request ends on its own, also after the screen.
+            return plans.filter {
+                it.status == PlanStatus.AWAITING_ANSWER || it.isUnsavedByHand
+            }.map { it.item.parameters }
+        }
+}
+
+private val PlanView.isUnsavedByHand: Boolean
+    get() = (status == PlanStatus.READY || status == PlanStatus.INVALID) &&
+        item.response?.interaction == AIInteractionMode.MANUAL
+
+private fun List<CandidateChoice>.withoutPrepared(opponents: List<String>): List<CandidateChoice> {
+    val prepared = opponents.map(ArchetypeNames::key).toSet()
+    return filterNot { ArchetypeNames.key(it.candidate.name) in prepared }
 }
 
 @HiltViewModel
@@ -207,16 +226,19 @@ class SideboardAssistantViewModel @Inject constructor(
     private val promptBuilder: PromptBuilder,
     private val parser: AiResponseParser,
     private val validator: SideboardRecommendationValidator,
+    private val readPlan: ReadPlanAnswerUseCase,
+    private val readDiscovery: ReadDiscoveryAnswerUseCase,
     private val findSameName: FindSameNameMatchupsUseCase,
     private val findMatchup: FindDeckMatchupUseCase,
     private val saveAiMatchup: SaveAiMatchupUseCase,
     private val pendingDrafts: PendingAiDraftStore,
-    private val generate: GenerateAiAnswerUseCase,
+    private val jobs: AiJobs,
+    private val runner: SideboardAiRunner,
     observeApiTarget: ObserveApiTargetUseCase,
     private val clock: Clock,
     private val loadRevision: LoadMatchupRevisionUseCase,
     metagameRepository: MetagameRepository,
-    private val backgroundWork: BackgroundWork,
+    observePreparedOpponents: ObservePreparedOpponentsUseCase,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -228,9 +250,7 @@ class SideboardAssistantViewModel @Inject constructor(
     private val session = MutableStateFlow(restoreSession())
     private val screen = MutableStateFlow(AssistantUiState())
     private val retryTrigger = RetryTrigger()
-    private val generations = MutableStateFlow(Generations())
-    private val jobs = mutableMapOf<Int, Job>()
-    private val requestSlots = Semaphore(MAX_PARALLEL_REQUESTS)
+    private var isLeft = false
 
     // Unreadable settings leave only the manual mode, which needs none of them.
     private val apiTarget = observeApiTarget().catch { emit(ApiTarget()) }
@@ -253,20 +273,32 @@ class SideboardAssistantViewModel @Inject constructor(
         aiMatchups.observeDeckInfo(deckId).catch { emit(emptyMap()) }
     }
 
-    private val work = combine(session, generations, ::Pair)
+    private val work = combine(session, jobs.jobs) { session, jobs -> session to generations(session, jobs) }
 
     // Without the metagame a request is still possible.
     private val metagames = retryTrigger.restartable {
         metagameRepository.observeMetagames().catch { emit(emptyList()) }
     }
 
-    /** The deck with the metagame of its format. */
-    private val deckData = combine(deck, metagames) { deck, metagames ->
-        deck to (deck as? UiState.Success)?.data?.let { metagames.textOf(it.format) }
+    // Without the matchups a request is still possible; saving asks about the same name anyway.
+    private val preparedOpponents = retryTrigger.restartable {
+        observePreparedOpponents(deckId).catch { emit(emptyList()) }
+    }
+
+    private data class DeckData(
+        val deck: UiState<DeckSnapshot>,
+        val localMeta: String?,
+        val preparedOpponents: List<String>,
+    )
+
+    /** The deck with the metagame of its format and its matchups. */
+    private val deckData = combine(deck, metagames, preparedOpponents) { deck, metagames, prepared ->
+        DeckData(deck, (deck as? UiState.Success)?.data?.let { metagames.textOf(it.format) }, prepared)
     }
 
     val uiState: StateFlow<AssistantUiState> =
-        combine(deckData, work, aiInfo, screen, apiTarget) { (deck, meta), (session, generations), info, screen, target ->
+        combine(deckData, work, aiInfo, screen, apiTarget) { data, (session, generations), info, screen, target ->
+            val (deck, meta, prepared) = data
             val snapshot = (deck as? UiState.Success)?.data
             screen.copy(
                 deck = deck,
@@ -276,14 +308,20 @@ class SideboardAssistantViewModel @Inject constructor(
                 } else {
                     session.plans.map { view(it, snapshot, info, generations) }
                 },
-                prompt = snapshot?.let { prompt(session, it, meta) },
+                prompt = snapshot?.let { prompt(session, it, meta, prepared) },
                 localMeta = meta,
+                preparedOpponents = prepared,
                 apiTarget = target,
                 generations = generations,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssistantUiState())
 
     // --- Mode and form -------------------------------------------------------------------------
+
+    init {
+        // Results of requests that ended, also while the screen was not shown.
+        viewModelScope.launch { jobs.jobs.collect { takeResults() } }
+    }
 
     fun onModeChosen(mode: SideboardAssistantMode) = update {
         it.copy(
@@ -299,12 +337,16 @@ class SideboardAssistantViewModel @Inject constructor(
 
     /** Starts a request with the parameters of the form. */
     fun onFormSubmit() {
-        if (uiState.value.hasUnsavedResults) ask(AssistantQuestion.REPLACE_RESULTS) else startRequest()
+        val state = uiState.value
+        val dropsProposals = state.session.plans.isEmpty() && state.candidates.isNotEmpty()
+        if (state.hasUnsavedResults || dropsProposals) ask(AssistantQuestion.REPLACE_RESULTS) else startRequest()
     }
 
     private fun startRequest() {
         clearImportProblem()
-        cancelAll()
+        // A new request replaces a discovery; plans already asked for go on and are saved.
+        session.value.discoveryJobId?.let { jobs.cancel(listOf(it)) }
+        session.value.plans.mapNotNull { it.jobId }.forEach(jobs::leave)
         val before = session.value
         update { current ->
             val form = current.form
@@ -318,6 +360,7 @@ class SideboardAssistantViewModel @Inject constructor(
                         openPlanId = plan.id,
                         candidates = emptyList(),
                         discoveryParameters = null,
+                        discoveryJobId = null,
                         discoverySummary = null,
                         nextId = current.nextId + 1,
                     )
@@ -325,6 +368,7 @@ class SideboardAssistantViewModel @Inject constructor(
                 SideboardAssistantMode.MATCHUP_DISCOVERY -> current.copy(
                     step = AssistantStep.DISCOVERY_EXCHANGE,
                     discoveryParameters = form,
+                    discoveryJobId = null,
                     discoverySummary = null,
                     candidates = emptyList(),
                     plans = emptyList(),
@@ -363,51 +407,25 @@ class SideboardAssistantViewModel @Inject constructor(
     /** @return why the answer was not accepted, or `null` when the candidates are shown. */
     private fun importDiscovery(response: StoredResponse, snapshot: DeckSnapshot): ImportProblem? {
         val parameters = session.value.discoveryParameters ?: return null
-        val answer = when (val result = parser.parseDiscovery(response.text)) {
-            is ParseResult.Failure -> return ImportProblem.Unreadable(result.error)
-            is ParseResult.Success -> result.value
+        return when (val reading = readDiscovery(response, parameters, snapshot)) {
+            is DiscoveryReading.Unreadable -> ImportProblem.Unreadable(reading.error)
+            is DiscoveryReading.Rejected -> ImportProblem.Rejected(reading.errors)
+            is DiscoveryReading.Success -> {
+                showCandidates(reading)
+                null
+            }
         }
-        val request = DeckSnapshotFactory.request(snapshot, parameters)
-        val errors = validator.validate(answer, request)
-        if (errors.isNotEmpty()) return ImportProblem.Rejected(errors)
-        val parsed = CardRefNames(request).apply(answer)
-        // Per candidate sources can only be those an external AI states; an API's citations
-        // belong to the whole search and are shown as such.
-        val isManual = response.interaction == AIInteractionMode.MANUAL
-        val candidates = parsed.candidates.map { candidate ->
-            candidate.copy(
-                sources = if (isManual) {
-                    SourcePolicy.manual(candidate.sources, parameters.knowledgeMode).first
-                } else {
-                    emptyList()
-                },
-            )
-        }
-        val (summarySources, origin) = if (isManual) {
-            SourcePolicy.manual(candidates.flatMap { it.sources }, parameters.knowledgeMode)
-        } else {
-            SourcePolicy.api(response.citations, dateOf(response.generatedAtMillis))
-        }
-        update { current ->
-            current.copy(
-                step = AssistantStep.CANDIDATES,
-                discoverySummary = DiscoverySummary(
-                    assumptions = parsed.assumptions,
-                    warnings = parsed.warnings,
-                    sources = summarySources,
-                    sourceOrigin = origin,
-                    interaction = response.interaction,
-                    receivedAtMillis = response.generatedAtMillis,
-                    knowledgeMode = parameters.knowledgeMode,
-                    isSearchReported = !isManual && response.searchPerformed,
-                    cost = response.cost,
-                ),
-                // Nothing is chosen for the user.
-                candidates = candidates.mapIndexed { index, it -> CandidateChoice(current.nextId + index, it) },
-                nextId = current.nextId + candidates.size,
-            )
-        }
-        return null
+    }
+
+    private fun showCandidates(reading: DiscoveryReading.Success) = update { current ->
+        current.copy(
+            step = AssistantStep.CANDIDATES,
+            discoveryJobId = null,
+            discoverySummary = reading.summary,
+            // Nothing is chosen for the user.
+            candidates = reading.candidates.mapIndexed { index, it -> CandidateChoice(current.nextId + index, it) },
+            nextId = current.nextId + reading.candidates.size,
+        )
     }
 
     fun clearImportProblem() = screen.update { it.copy(importProblem = null) }
@@ -437,7 +455,7 @@ class SideboardAssistantViewModel @Inject constructor(
     fun onGeneratePlanRequest(id: Int) = askToSend(listOf(id))
 
     private fun askToSend(ids: List<Int>) {
-        val waiting = ids.filterNot { it in generations.value.running }
+        val waiting = ids.filterNot { it in currentGenerations().running }
         if (waiting.isEmpty()) return
         val webSearch = waiting.any { parametersOf(it)?.knowledgeMode == KnowledgeMode.WEB_RESEARCH }
         screen.update { it.copy(sendRequest = SendRequest(waiting, webSearch, estimate(waiting))) }
@@ -447,7 +465,7 @@ class SideboardAssistantViewModel @Inject constructor(
         val snapshot = snapshot() ?: return null
         val requests = ids.mapNotNull { id ->
             val parameters = parametersOf(id) ?: return@mapNotNull null
-            val prompt = promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), uiState.value.localMeta)
+            val prompt = buildPrompt(snapshot, parameters)
             RequestText(prompt.instructions, prompt.content, prompt.schema)
         }
         return uiState.value.apiTarget.estimate(requests, clock.instant())
@@ -470,84 +488,86 @@ class SideboardAssistantViewModel @Inject constructor(
     }
 
     private fun send(id: Int, snapshot: DeckSnapshot) {
-        if (id in generations.value.running) return
+        if (id in currentGenerations().running) return
         val parameters = parametersOf(id) ?: return
-        val prompt = promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), uiState.value.localMeta)
-        generations.update { Generations(it.running + id, it.failures - id) }
-        jobs[id] = viewModelScope.launch {
-            // Each request ends on its own: a failure does not stop the others. A queued one
-            // is kept alive too: the service cannot be started again from the background.
-            val failure = backgroundWork.keepAlive {
-                requestSlots.withPermit {
-                    val result = generate(
-                        instructions = prompt.instructions,
-                        content = prompt.content,
-                        schema = prompt.schema,
-                        webResearch = parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
-                    )
-                    when (result) {
-                        is LLMResult.Failure -> GenerationFailure.Api(result.error)
-                        is LLMResult.Success -> accept(id, result.value, snapshot)
-                    }
-                }
-            }
-            jobs.remove(id)
-            generations.update {
-                Generations(it.running - id, if (failure == null) it.failures else it.failures + (id to failure))
-            }
+        val prompt = buildPrompt(snapshot, parameters)
+        if (id == Generations.DISCOVERY) {
+            // A repeated request takes the place of the failed one.
+            session.value.discoveryJobId?.let(jobs::remove)
+            val jobId = runner.discovery(deckId, snapshot, parameters, prompt)
+            update { it.copy(discoveryJobId = jobId) }
+        } else {
+            val plan = session.value.plans.firstOrNull { it.id == id } ?: return
+            plan.jobId?.let(jobs::remove)
+            val jobId = runner.plan(deckId, parameters, plan.isFromDiscovery, prompt)
+            update { current -> current.withPlan(id) { it.copy(jobId = jobId, response = null) } }
         }
+        // It may have ended at once.
+        takeResults()
     }
 
-    /** Takes a received answer into the session; returns why it cannot be used, if it cannot. */
-    private fun accept(id: Int, answer: ApiAnswer, snapshot: DeckSnapshot): GenerationFailure? {
-        val stored = StoredResponse(
-            text = answer.response.text,
-            interaction = AIInteractionMode.API,
-            provider = answer.provider,
-            model = answer.response.model,
-            generatedAtMillis = uniqueNow(),
-            citations = answer.response.citations,
-            searchPerformed = answer.response.searchPerformed,
-            cost = answer.cost,
+    private fun generations(session: AssistantSession, all: List<AiJob>): Generations {
+        val byPlan = session.plans.map { it.id to it.jobId } + (Generations.DISCOVERY to session.discoveryJobId)
+        val known = byPlan.mapNotNull { (id, jobId) -> all.firstOrNull { it.id == jobId }?.let { id to it } }
+        return Generations(
+            running = known.filter { it.second.isRunning }.map { it.first }.toSet(),
+            failures = known.mapNotNull { (id, job) ->
+                (job.state as? AiJobState.Failed)?.takeIf { it.payload == null }?.let { id to it.failure }
+            }.toMap(),
         )
-        if (id == Generations.DISCOVERY) {
-            return when (val problem = importDiscovery(stored, snapshot)) {
-                null -> null
-                is ImportProblem.Unreadable -> GenerationFailure.Unreadable(problem.error)
-                is ImportProblem.Rejected -> GenerationFailure.Rejected(problem.errors)
+    }
+
+    private fun currentGenerations(): Generations = generations(session.value, jobs.jobs.value)
+
+    /** Takes what the finished requests of this visit brought. */
+    private fun takeResults() {
+        if (isLeft) return
+        jobs[session.value.discoveryJobId]?.let { job ->
+            val reading = (job.state as? AiJobState.Done)?.payload as? DiscoveryReading.Success
+            if (reading != null) {
+                showCandidates(reading)
+                jobs.remove(job.id)
             }
         }
-        val parsed = parser.parsePlan(stored.text)
-        if (parsed is ParseResult.Failure) return GenerationFailure.Unreadable(parsed.error)
-        update { current ->
-            val answered = current.withPlan(id) { it.copy(response = stored) }
-            // The user is moved to the result only if they are waiting for this one.
-            if (current.step == AssistantStep.PLAN_EXCHANGE && current.openPlanId == id) {
-                answered.copy(step = AssistantStep.PREVIEW)
-            } else {
-                answered
+        session.value.plans.forEach { plan ->
+            val job = jobs[plan.jobId] ?: return@forEach
+            val response = when (val state = job.state) {
+                is AiJobState.Done -> state.payload as? StoredResponse
+                // An answer that came is shown with what is wrong with it.
+                is AiJobState.Failed -> state.payload as? StoredResponse
+                AiJobState.Running -> null
+            } ?: return@forEach
+            val failure = (job.state as? AiJobState.Failed)?.failure
+            if (failure is GenerationFailure.Storage) screen.update { it.copy(error = failure.error) }
+            update { current ->
+                val answered = current.withPlan(plan.id) { it.copy(response = response, jobId = null) }
+                // The user is moved to the result only if they are waiting for this one.
+                if (current.step == AssistantStep.PLAN_EXCHANGE && current.openPlanId == plan.id) {
+                    answered.copy(step = AssistantStep.PREVIEW)
+                } else {
+                    answered
+                }
             }
+            jobs.remove(job.id)
         }
-        return null
     }
 
     /** Stops waiting. A request that has left the device may still be processed and billed. */
-    fun onCancelGeneration() = cancelAll()
-
-    private fun cancelAll() {
-        // The latest first: they are the ones waiting for a free slot, and stopping a running
-        // request first would hand its slot to one of them, which would then be sent.
-        jobs.values.toList().asReversed().forEach { it.cancel() }
-        jobs.clear()
-        generations.value = Generations()
-    }
+    fun onCancelGeneration() = jobs.cancel(
+        (session.value.plans.mapNotNull { it.jobId } + listOfNotNull(session.value.discoveryJobId))
+            .filter { jobs[it]?.isRunning == true },
+    )
 
     // --- Candidates ----------------------------------------------------------------------------
 
     fun onCandidateToggle(id: Int) = updateCandidate(id) { it.copy(isSelected = !it.isSelected) }
 
+    /** Whether the deck already has a matchup against an opponent of this name. */
+    fun isPrepared(name: String): Boolean =
+        uiState.value.preparedOpponents.any { ArchetypeNames.key(it) == ArchetypeNames.key(name) }
+
     fun onCandidateRename(id: Int, name: String) {
-        if (name.isBlank()) return
+        if (name.isBlank() || isPrepared(name)) return
         updateCandidate(id) { it.copy(candidate = it.candidate.copy(name = name.trim())) }
     }
 
@@ -556,7 +576,7 @@ class SideboardAssistantViewModel @Inject constructor(
     }
 
     fun onCandidateAdd(name: String, description: String) {
-        if (name.isBlank()) return
+        if (name.isBlank() || isPrepared(name)) return
         update { current ->
             val added = MatchupCandidate(name.trim(), description = description.trim(), isAddedByUser = true)
             current.copy(
@@ -579,26 +599,15 @@ class SideboardAssistantViewModel @Inject constructor(
         }
     }
 
-    private fun createPlans() {
-        cancelAll()
-        replacePlans()
-    }
-
-    private fun replacePlans() = update { current ->
+    private fun createPlans() = update { current ->
+        current.plans.mapNotNull { it.jobId }.forEach(jobs::leave)
         val base = current.discoveryParameters ?: return@update current
-        val chosen = current.candidates.filter { it.isSelected }
+        val chosen = current.candidates.withoutPrepared(uiState.value.preparedOpponents).filter { it.isSelected }
         if (chosen.isEmpty()) return@update current
         val plans = chosen.mapIndexed { index, choice ->
-            val candidate = choice.candidate
             PlanItem(
                 id = current.nextId + index,
-                parameters = base.copy(
-                    mode = SideboardAssistantMode.DIRECT_MATCHUP,
-                    opponentName = candidate.name,
-                    opponentDescription = listOf(candidate.description, candidate.whyPrepare)
-                        .filter { it.isNotBlank() }.joinToString(" "),
-                    opponentDecklist = "",
-                ),
+                parameters = candidatePlanParameters(base, choice.candidate),
                 isFromDiscovery = true,
             )
         }
@@ -629,17 +638,14 @@ class SideboardAssistantViewModel @Inject constructor(
 
     private fun regenerate() {
         val id = session.value.openPlanId ?: return
-        generations.update { it.copy(failures = it.failures - id) }
+        session.value.openPlan?.jobId?.let(jobs::remove)
         update { current ->
-            current.withPlan(id) { it.copy(response = null) }.copy(step = AssistantStep.PLAN_EXCHANGE)
+            current.withPlan(id) { it.copy(response = null, jobId = null) }.copy(step = AssistantStep.PLAN_EXCHANGE)
         }
     }
 
     private fun discard() {
-        session.value.openPlanId?.let { id ->
-            jobs.remove(id)?.cancel()
-            generations.update { Generations(it.running - id, it.failures - id) }
-        }
+        session.value.openPlan?.jobId?.let { jobs.cancel(listOf(it)) }
         removeOpenPlan()
     }
 
@@ -737,24 +743,20 @@ class SideboardAssistantViewModel @Inject constructor(
             AssistantStep.PLAN_EXCHANGE, AssistantStep.PREVIEW ->
                 if (current.discoveryParameters != null) AssistantStep.BATCH else AssistantStep.FORM
         }
-        // These steps are the only place the answer of their request would be shown.
-        val isLeavingRequest = when (current.step) {
-            AssistantStep.DISCOVERY_EXCHANGE -> Generations.DISCOVERY in generations.value.running
-            AssistantStep.PLAN_EXCHANGE ->
-                current.discoveryParameters == null && current.openPlanId in generations.value.running
-            else -> false
-        }
-        if (isLeavingRequest) {
-            ask(AssistantQuestion.STOP_REQUEST)
-        } else if (previous == null) {
-            if (uiState.value.hasUnsavedResults) ask(AssistantQuestion.EXIT) else close()
-        } else {
-            update { it.copy(step = previous) }
+        if (previous == null) askToLeave() else update { it.copy(step = previous) }
+    }
+
+    private fun askToLeave() {
+        val state = uiState.value
+        when {
+            state.emptyOnLeave.isNotEmpty() -> ask(AssistantQuestion.EXIT_WITH_EMPTY)
+            state.hasUnsavedResults -> ask(AssistantQuestion.EXIT)
+            else -> close()
         }
     }
 
     /** Leaving was asked for from outside, e.g. by a second tap on the tab. */
-    fun onLeaveRequest() = ask(AssistantQuestion.EXIT)
+    fun onLeaveRequest() = askToLeave()
 
     private fun ask(question: AssistantQuestion) = screen.update { it.copy(question = question) }
 
@@ -764,22 +766,31 @@ class SideboardAssistantViewModel @Inject constructor(
         val question = screen.value.question ?: return
         screen.update { it.copy(question = null) }
         when (question) {
-            AssistantQuestion.EXIT -> close()
+            AssistantQuestion.EXIT, AssistantQuestion.EXIT_WITH_EMPTY -> close()
             AssistantQuestion.REPLACE_RESULTS ->
                 if (session.value.step == AssistantStep.CANDIDATES) createPlans() else startRequest()
             AssistantQuestion.REGENERATE -> regenerate()
             AssistantQuestion.DISCARD -> discard()
-            AssistantQuestion.STOP_REQUEST -> {
-                cancelAll()
-                update { it.copy(step = AssistantStep.FORM) }
-            }
         }
     }
 
-    private fun close() {
-        cancelAll()
-        screen.update { it.copy(isClosed = true) }
+    private fun close() = screen.update { it.copy(isClosed = true) }
+
+    /**
+     * The assistant is gone for good. Its requests go on and save their results themselves; the
+     * opponents of a discovery that have no plan are left as empty matchups.
+     */
+    fun leave() {
+        if (isLeft) return
+        takeResults()
+        isLeft = true
+        val current = session.value
+        val emptyOnLeave = uiState.value.copy(session = current).emptyOnLeave
+        (current.plans.mapNotNull { it.jobId } + listOfNotNull(current.discoveryJobId)).forEach(jobs::leave)
+        runner.createEmptyLater(deckId, emptyOnLeave)
     }
+
+    override fun onCleared() = leave()
 
     fun onErrorShown() = screen.update { it.copy(error = null) }
 
@@ -797,40 +808,12 @@ class SideboardAssistantViewModel @Inject constructor(
         val failure = generations.failures[item.id]
         if (failure != null) return PlanView(item, PlanStatus.FAILED, failure = failure)
         val response = item.response ?: return PlanView(item, PlanStatus.AWAITING_ANSWER)
-        val parsed = (parser.parsePlan(response.text) as? ParseResult.Success)?.value
+        val reading = readPlan(response, item.parameters, item.isFromDiscovery, snapshot)
             ?: return PlanView(item, PlanStatus.AWAITING_ANSWER)
-        val isManual = response.interaction == AIInteractionMode.MANUAL
-        val (sources, origin) = if (isManual) {
-            SourcePolicy.manual(parsed.sources, item.parameters.knowledgeMode)
-        } else {
-            SourcePolicy.api(response.citations, dateOf(response.generatedAtMillis))
-        }
-        val request = DeckSnapshotFactory.request(snapshot, item.parameters)
-        // After the deck changed, the references of an older answer may mean other cards.
-        val texts = if (parsed.deckFingerprint == snapshot.fingerprint) CardRefNames(request).apply(parsed) else parsed
-        val draft = texts.copy(
-            // A new plan keeps the name of its matchup, however the answer spells the opponent.
-            matchupName = if (item.parameters.revision != null) item.parameters.opponentName else texts.matchupName,
-            sources = sources,
-            sourceOrigin = origin,
-            generation = GenerationInfo(
-                interaction = response.interaction,
-                provider = response.provider,
-                model = response.model,
-                generatedAtMillis = response.generatedAtMillis,
-                promptVersion = PromptBuilder.VERSION,
-                deckFingerprint = parsed.deckFingerprint,
-                mode = if (item.isFromDiscovery) {
-                    SideboardAssistantMode.MATCHUP_DISCOVERY
-                } else {
-                    SideboardAssistantMode.DIRECT_MATCHUP
-                },
-                knowledgeMode = item.parameters.knowledgeMode,
-                usedWebResearch = !isManual && response.searchPerformed,
-            ),
-        )
-        val validation = validator.validate(draft, request)
-        val savedId = info.values.firstOrNull { it.generation.generatedAtMillis == response.generatedAtMillis &&
+        val draft = reading.draft
+        val validation = reading.validation
+        val savedId = info.values.firstOrNull { it.pending == null &&
+            it.generation.generatedAtMillis == response.generatedAtMillis &&
             it.generation.deckFingerprint == draft.deckFingerprint &&
             it.opponentDescription == item.parameters.opponentDescription }?.matchupId
         val status = when {
@@ -838,27 +821,33 @@ class SideboardAssistantViewModel @Inject constructor(
             validation.isValid -> PlanStatus.READY
             else -> PlanStatus.INVALID
         }
-        val ignored = if (isManual) parsed.sources.size - sources.size else 0
-        val isSearchMissing = !isManual && !response.searchPerformed &&
-            item.parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH
-        return PlanView(item, status, draft, validation, ignored, savedId, isSearchMissing = isSearchMissing)
+        return PlanView(
+            item, status, draft, validation, reading.ignoredSources, savedId,
+            isSearchMissing = reading.isSearchMissing,
+        )
     }
 
-    private fun prompt(session: AssistantSession, snapshot: DeckSnapshot, formatMeta: String?): Prompt? {
+    private fun buildPrompt(snapshot: DeckSnapshot, parameters: RequestParameters): Prompt = promptBuilder.build(
+        DeckSnapshotFactory.request(snapshot, parameters),
+        uiState.value.localMeta,
+        uiState.value.preparedOpponents,
+    )
+
+    private fun prompt(
+        session: AssistantSession,
+        snapshot: DeckSnapshot,
+        formatMeta: String?,
+        preparedOpponents: List<String>,
+    ): Prompt? {
         val parameters = when (session.step) {
             AssistantStep.DISCOVERY_EXCHANGE -> session.discoveryParameters
             AssistantStep.PLAN_EXCHANGE -> session.openPlan?.parameters
             else -> null
         } ?: return null
-        return promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), formatMeta)
+        return promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), formatMeta, preparedOpponents)
     }
 
     private fun snapshot(): DeckSnapshot? = (uiState.value.deck as? UiState.Success)?.data
-
-    private var lastGeneratedAt = 0L
-
-    /** The time of an answer also identifies it among saved matchups, so no two share it. */
-    private fun uniqueNow(): Long = maxOf(clock.millis(), lastGeneratedAt + 1).also { lastGeneratedAt = it }
 
     private fun update(change: (AssistantSession) -> AssistantSession) {
         session.update(change)
@@ -875,9 +864,6 @@ class SideboardAssistantViewModel @Inject constructor(
         AssistantSession()
     }
 
-    private fun dateOf(millis: Long): String =
-        Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDate().toString()
-
     /** The language the model is asked to write in: that of the device. */
     private fun answerLanguage(): String = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH).ifEmpty { "English" }
 
@@ -886,8 +872,5 @@ class SideboardAssistantViewModel @Inject constructor(
         const val DECK_ID_ARGUMENT = "deckId"
         const val MATCHUP_ID_ARGUMENT = "matchupId"
         const val SESSION_KEY = "assistant_session"
-
-        /** A few at a time, to stay within the rate limits of the services. */
-        const val MAX_PARALLEL_REQUESTS = 2
     }
 }

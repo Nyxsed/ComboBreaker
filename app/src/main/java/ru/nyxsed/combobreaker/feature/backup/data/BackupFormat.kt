@@ -3,6 +3,8 @@ package ru.nyxsed.combobreaker.feature.backup.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -145,6 +147,8 @@ object BackupFormat {
     /** 2: a plan and advice for each play order. */
     const val VERSION = 2
 
+    private const val REMOVED_BOARD = "MAYBEBOARD"
+
     /** Some editors put it at the start of a file they save. */
     private val BYTE_ORDER_MARK = 0xFEFF.toChar().toString()
 
@@ -166,7 +170,7 @@ object BackupFormat {
             root == null || name != NAME || version == null -> failure(BackupProblem.NotABackup)
             version > VERSION -> failure(BackupProblem.NewerVersion(version))
             else -> {
-                val file = json.decodeFromJsonElement(BackupFile.serializer(), root).upgraded()
+                val file = json.decodeFromJsonElement(BackupFile.serializer(), root.withoutMaybeboard()).upgraded()
                 if (isConsistent(file)) BackupResult.Success(file) else failure(BackupProblem.Damaged)
             }
         }
@@ -175,6 +179,23 @@ object BackupFormat {
         failure(if (text.contains("\"$NAME\"")) BackupProblem.Damaged else BackupProblem.NotABackup)
     } catch (_: IllegalArgumentException) {
         failure(BackupProblem.Damaged)
+    }
+
+    /**
+     * Files written while decks had a maybeboard hold its cards. The section is gone, so its
+     * entries are dropped before the file is read; anything of another shape is left to the reader.
+     */
+    private fun JsonObject.withoutMaybeboard(): JsonObject {
+        fun isKept(card: JsonElement) =
+            ((card as? JsonObject)?.get("board") as? JsonPrimitive)?.contentOrNull != REMOVED_BOARD
+
+        fun deck(deck: JsonElement): JsonElement {
+            val cards = (deck as? JsonObject)?.get("cards") as? JsonArray ?: return deck
+            return JsonObject(deck + ("cards" to JsonArray(cards.filter(::isKept))))
+        }
+
+        val decks = get("decks") as? JsonArray ?: return this
+        return JsonObject(this + ("decks" to JsonArray(decks.map(::deck))))
     }
 
     /**

@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJob
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobKind
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobs
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
@@ -28,6 +32,8 @@ data class CoachTabUiState(
     val content: UiState<CoachTabData> = UiState.Loading,
     /** An earlier analysis chosen to read; `null` for the newest. */
     val selectedId: Long? = null,
+    /** The analyses of this deck being asked about, and those that failed. */
+    val jobs: List<AiJob> = emptyList(),
 ) {
     private val data get() = (content as? UiState.Success)?.data
 
@@ -48,6 +54,7 @@ class CoachTabViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeDeckSnapshot: ObserveDeckSnapshotUseCase,
     repository: DeckCoachRepository,
+    private val aiJobs: AiJobs,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -60,7 +67,14 @@ class CoachTabViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<CoachTabUiState> =
-        combine(content, selectedId, ::CoachTabUiState)
+        combine(content, selectedId, aiJobs.jobs) { content, selectedId, jobs ->
+            CoachTabUiState(
+                content,
+                selectedId,
+                // A finished one is left only until its screen has taken the result.
+                jobs.filter { it.deckId == deckId && it.kind == AiJobKind.COACH && it.state !is AiJobState.Done },
+            )
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoachTabUiState())
 
     fun onVersionSelected(id: Long) {
@@ -73,6 +87,10 @@ class CoachTabViewModel @Inject constructor(
     }
 
     fun onRetry() = retryTrigger.retry()
+
+    fun onJobCancel(id: Long) = aiJobs.cancel(listOf(id))
+
+    fun onJobHide(id: Long) = aiJobs.remove(id)
 
     private companion object {
         /** Argument name of the deck details route. */

@@ -52,7 +52,6 @@ object AssistantTestTags {
     const val FORM = "ai_form"
     const val OPPONENT = "ai_opponent"
     const val OPPONENT_LIST = "ai_opponent_list"
-    const val LOCAL_META = "ai_local_meta"
     const val INSTRUCTIONS = "ai_instructions"
     const val SUBMIT = "ai_submit"
     const val COPY_PROMPT = "ai_copy_prompt"
@@ -63,6 +62,7 @@ object AssistantTestTags {
     const val IMPORT = "ai_import"
     const val IMPORT_ERROR = "ai_import_error"
     const val CANDIDATES = "ai_candidates"
+    const val PREPARED = "ai_candidates_prepared"
     const val ADD_CANDIDATE = "ai_add_candidate"
     const val CONFIRM_CANDIDATES = "ai_confirm_candidates"
     const val DIALOG_NAME = "ai_dialog_name"
@@ -151,6 +151,7 @@ fun SideboardAssistantScreen(
     state.question?.let { question ->
         QuestionDialog(
             question = question,
+            emptyMatchups = state.emptyOnLeave.size,
             onConfirm = viewModel::onQuestionConfirm,
             onDismiss = viewModel::onQuestionDismiss,
         )
@@ -159,22 +160,23 @@ fun SideboardAssistantScreen(
     state.sendRequest?.let { request ->
         // The comments and the current plan are named only when the requests carry them.
         val isRevision = state.session.plans.any { it.id in request.ids && it.parameters.revision != null }
-        val sendsMeta = state.localMeta != null && request.ids.any { id ->
-            val parameters = if (id == Generations.DISCOVERY) {
-                state.session.discoveryParameters
-            } else {
-                state.session.plans.firstOrNull { it.id == id }?.parameters
-            }
-            parameters?.includeLocalMeta == true
-        }
+        // Only discovery sends the metagame and the names of the matchups.
+        val isDiscovery = Generations.DISCOVERY in request.ids
+        val sendsMeta = isDiscovery && state.localMeta != null &&
+            state.session.discoveryParameters?.includeLocalMeta == true
         val data = stringResource(if (isRevision) R.string.ai_revision_send_data else R.string.ai_send_data)
         val metaData = stringResource(R.string.ai_send_data_meta)
+        val preparedData = stringResource(R.string.ai_send_data_prepared)
         SendDialog(
             request,
             state.apiTarget,
             viewModel::onSendConfirm,
             viewModel::onSendDismiss,
-            dataText = if (sendsMeta) "$data $metaData" else data,
+            dataText = listOfNotNull(
+                data,
+                metaData.takeIf { sendsMeta },
+                preparedData.takeIf { isDiscovery && state.preparedOpponents.isNotEmpty() },
+            ).joinToString(" "),
         )
     }
 }
@@ -241,6 +243,9 @@ private fun AssistantStepContent(
                     onGenerate = viewModel::onGenerateRequest,
                     onCancel = viewModel::onCancelGeneration,
                     modifier = modifier,
+                    backgroundHint = stringResource(
+                        if (plan == null) R.string.ai_background_discovery_hint else R.string.ai_background_hint,
+                    ),
                 )
             } else {
                 state.prompt?.let { prompt ->
@@ -268,12 +273,14 @@ private fun AssistantStepContent(
             ActualCost(session.discoverySummary?.cost, state.apiTarget)
             CandidatesStep(
                 session = session,
+                candidates = state.candidates,
                 actions = CandidateActions(
                     onToggle = viewModel::onCandidateToggle,
                     onRename = viewModel::onCandidateRename,
                     onRemove = viewModel::onCandidateRemove,
                     onAdd = viewModel::onCandidateAdd,
                     onConfirm = viewModel::onCandidatesConfirm,
+                    isPrepared = viewModel::isPrepared,
                 ),
                 modifier = Modifier.weight(1f),
             )
@@ -360,7 +367,12 @@ private fun importProblemText(problem: ImportProblem): String = when (problem) {
 }
 
 @Composable
-private fun QuestionDialog(question: AssistantQuestion, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun QuestionDialog(
+    question: AssistantQuestion,
+    emptyMatchups: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val (title, message, confirm) = when (question) {
         AssistantQuestion.EXIT ->
             Triple(R.string.ai_question_exit_title, R.string.ai_question_exit, R.string.ai_question_exit_confirm)
@@ -370,13 +382,24 @@ private fun QuestionDialog(question: AssistantQuestion, onConfirm: () -> Unit, o
             Triple(R.string.ai_regenerate, R.string.ai_question_regenerate, R.string.ai_regenerate)
         AssistantQuestion.DISCARD ->
             Triple(R.string.ai_discard, R.string.ai_question_discard, R.string.ai_discard)
-        AssistantQuestion.STOP_REQUEST ->
-            Triple(R.string.ai_api_stop, R.string.ai_question_stop, R.string.ai_api_stop)
+        AssistantQuestion.EXIT_WITH_EMPTY -> Triple(
+            R.string.ai_question_exit_title,
+            R.string.ai_question_exit_empty,
+            R.string.ai_question_exit_confirm,
+        )
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
-        text = { Text(stringResource(message)) },
+        text = {
+            Text(
+                if (question == AssistantQuestion.EXIT_WITH_EMPTY) {
+                    stringResource(message, emptyMatchups)
+                } else {
+                    stringResource(message)
+                },
+            )
+        },
         confirmButton = {
             TertiaryButton(onClick = onConfirm, modifier = Modifier.testTag(AssistantTestTags.QUESTION_CONFIRM)) {
                 Text(stringResource(confirm))

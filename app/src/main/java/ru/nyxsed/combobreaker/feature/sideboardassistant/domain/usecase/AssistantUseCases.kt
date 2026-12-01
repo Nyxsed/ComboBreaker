@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -123,13 +124,34 @@ object DraftToMatchup {
         listOf(draft.variant(order).gamePlan, draft.notes).filter { it.isNotBlank() }.joinToString("\n\n")
 }
 
+/** How two archetype names are compared: letter case, spaces and punctuation do not matter. */
+object ArchetypeNames {
+    private val SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
+
+    fun key(name: String): String = name.lowercase().replace(SEPARATORS, " ").trim()
+        // A name of signs only is still compared as it is written.
+        .ifEmpty { name.trim().lowercase() }
+}
+
+/** The opponents the deck has saved matchups against, in the order of the names. */
+class ObservePreparedOpponentsUseCase @Inject constructor(
+    private val matchupRepository: MatchupRepository,
+) {
+    operator fun invoke(deckId: Long): Flow<List<String>> =
+        matchupRepository.observeDeckMatchups(deckId).map { matchups ->
+            matchups.map { it.matchup.opponentName.trim() }
+                .distinctBy(ArchetypeNames::key)
+                .sortedBy { it.lowercase() }
+        }
+}
+
 /** Matchups of the deck with the same opponent name: saving must ask what to do with them. */
 class FindSameNameMatchupsUseCase @Inject constructor(
     private val matchupRepository: MatchupRepository,
 ) {
     suspend operator fun invoke(deckId: Long, name: String): List<MatchupPlan> =
         matchupRepository.observeDeckMatchups(deckId).first()
-            .filter { it.matchup.opponentName.trim().equals(name.trim(), ignoreCase = true) }
+            .filter { ArchetypeNames.key(it.matchup.opponentName) == ArchetypeNames.key(name) }
 }
 
 /** The matchup of this deck with this id, or `null` if there is none any more. */
@@ -170,6 +192,7 @@ class SaveAiMatchupUseCase @Inject constructor(
         parameters: RequestParameters,
         generation: GenerationInfo,
         replaceMatchupId: Long? = null,
+        isCopy: Boolean = false,
     ): SaveDraftResult {
         val snapshot = try {
             observeDeckSnapshot(deckId).first()
@@ -180,7 +203,9 @@ class SaveAiMatchupUseCase @Inject constructor(
         if (!validation.isValid) return SaveDraftResult.Invalid(validation)
         val matchup = DraftToMatchup.convert(deckId, snapshot.format, draft, validation, generation, parameters)
         return when (
-            val result = aiMatchups.saveWithInfo(matchup.info) { saveMatchup(replaceMatchupId, matchup.content) }
+            val result = aiMatchups.saveWithInfo(matchup.info.copy(isCopy = isCopy)) {
+                saveMatchup(replaceMatchupId, matchup.content)
+            }
         ) {
             is AppResult.Success -> SaveDraftResult.Saved(result.data)
             is AppResult.Failure -> SaveDraftResult.Failed(result.error)

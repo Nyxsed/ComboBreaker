@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import ru.nyxsed.combobreaker.core.domain.background.BackgroundWork
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
@@ -25,11 +24,20 @@ import ru.nyxsed.combobreaker.core.model.textOf
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachResponse
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.StoredAnswerInfo
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.CoachAiRunner
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.CoachJobResult
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.toAnswer
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobKind
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobs
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.GenerationFailure
 import ru.nyxsed.combobreaker.feature.deckcoach.data.prompt.DeckCoachPromptBuilder
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachValidation
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckAnalysisParameters
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLookup
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.DeckAnalysisAnswer
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.DeckAnalysisEvaluation
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.EvaluateDeckAnalysisUseCase
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.ExternalCardRules
@@ -40,15 +48,8 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CostEstimate
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestCost
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMError
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.RequestText
@@ -58,27 +59,6 @@ import javax.inject.Inject
 
 enum class CoachStep { FORM, EXCHANGE, PREVIEW }
 
-/** An answer as received; kept as it is and read again, like the assistant's answers. */
-@Serializable
-data class CoachResponse(
-    val text: String,
-    val answer: StoredAnswerInfo,
-)
-
-@Serializable
-data class StoredAnswerInfo(
-    val interaction: AIInteractionMode,
-    val provider: AIProviderType? = null,
-    val model: String? = null,
-    val receivedAtMillis: Long,
-    val citations: List<ResearchSource> = emptyList(),
-    val searchPerformed: Boolean = false,
-    val usedUserNotes: Boolean = false,
-    val usedLocalMeta: Boolean = false,
-    /** What the API request cost; kept only for this visit. */
-    val cost: RequestCost? = null,
-)
-
 /** The work of one visit, kept across restarts: in the manual mode the user leaves the app. */
 @Serializable
 data class CoachSession(
@@ -86,21 +66,16 @@ data class CoachSession(
     val parameters: DeckAnalysisParameters = DeckAnalysisParameters(),
     val interaction: AIInteractionMode = AIInteractionMode.MANUAL,
     val response: CoachResponse? = null,
+    /** The API request that runs or has failed. */
+    val jobId: Long? = null,
+    /** The shown answer is saved as this analysis; there is nothing left to confirm. */
+    val savedReportId: Long? = null,
 )
-
-/** Why a request gave no analysis. */
-sealed interface CoachFailure {
-    data class Api(val error: LLMError) : CoachFailure
-    data class Unreadable(val error: ParseError) : CoachFailure
-}
 
 enum class CoachQuestion {
     /** Leaving drops an analysis that is not saved. */
     EXIT,
     DISCARD,
-
-    /** Going back leaves a running request without a place for its answer. */
-    STOP_REQUEST,
 }
 
 data class CoachGenerationUiState(
@@ -114,7 +89,7 @@ data class CoachGenerationUiState(
     val validation: CoachValidation? = null,
     val apiTarget: ApiTarget = ApiTarget(),
     val isGenerating: Boolean = false,
-    val failure: CoachFailure? = null,
+    val failure: GenerationFailure? = null,
     val importError: ParseError? = null,
     /** The user is asked to confirm sending a request. */
     val isConfirmingSend: Boolean = false,
@@ -128,9 +103,20 @@ data class CoachGenerationUiState(
     /** Saved or left: the screen should close. */
     val isClosed: Boolean = false,
 ) {
-    val canSave: Boolean get() = validation?.isValid == true && !isVerifying && !isSaving
+    /** A request would carry the local metagame, to get a sideboard against it. */
+    val sendsLocalMeta: Boolean
+        get() {
+            val snapshot = (deck as? UiState.Success)?.data ?: return false
+            return RequestedSideboards.of(snapshot.format, !localMeta.isNullOrBlank()).local
+        }
 
-    val hasUnsavedResult: Boolean get() = !isClosed && (isGenerating || session.response != null)
+    /** An API answer is saved on its own; this is for a pasted one, or after a failed save. */
+    val canSave: Boolean
+        get() = validation?.isValid == true && !isVerifying && !isSaving && !isSaved
+
+    val isSaved: Boolean get() = session.savedReportId != null
+
+    val hasUnsavedResult: Boolean get() = !isClosed && !isSaved && session.response != null
 }
 
 /**
@@ -146,11 +132,11 @@ class DeckCoachGenerationViewModel @Inject constructor(
     private val evaluate: EvaluateDeckAnalysisUseCase,
     private val verifyCards: VerifyExternalCardsUseCase,
     private val saveAnalysis: SaveDeckAnalysisUseCase,
-    private val generate: GenerateAiAnswerUseCase,
+    private val jobs: AiJobs,
+    private val runner: CoachAiRunner,
     observeApiTarget: ObserveApiTargetUseCase,
     private val clock: Clock,
     metagameRepository: MetagameRepository,
-    private val backgroundWork: BackgroundWork,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -160,8 +146,8 @@ class DeckCoachGenerationViewModel @Inject constructor(
     private val screen = MutableStateFlow(CoachGenerationUiState())
     private val lookups = MutableStateFlow<Map<String, CardLookup>>(emptyMap())
     private val retryTrigger = RetryTrigger()
-    private var generationJob: Job? = null
     private var verificationJob: Job? = null
+    private var isLeft = false
 
     private val deck = retryTrigger.restartable { observeDeckSnapshot(deckId).asUiState() }
 
@@ -183,8 +169,11 @@ class DeckCoachGenerationViewModel @Inject constructor(
 
     private val inputs = combine(deck, playerTexts, apiTarget, ::Triple)
 
+    private val work = combine(session, jobs.jobs, ::Pair)
+
     val uiState: StateFlow<CoachGenerationUiState> =
-        combine(inputs, session, screen, lookups) { (deck, texts, target), session, screen, lookups ->
+        combine(inputs, work, screen, lookups) { (deck, texts, target), (session, all), screen, lookups ->
+            val job = all.firstOrNull { it.id == session.jobId }
             val snapshot = (deck as? UiState.Success)?.data
             val (notes, metagames) = texts
             val meta = snapshot?.let { metagames.textOf(it.format) }
@@ -194,6 +183,8 @@ class DeckCoachGenerationViewModel @Inject constructor(
                 localMeta = meta,
                 session = session,
                 apiTarget = target,
+                isGenerating = job?.isRunning == true,
+                failure = (job?.state as? AiJobState.Failed)?.takeIf { it.payload == null }?.failure,
                 prompt = if (snapshot != null && session.step == CoachStep.EXCHANGE) {
                     promptBuilder.analyzeDeck(snapshot, session.parameters, notes, meta)
                 } else {
@@ -214,6 +205,30 @@ class DeckCoachGenerationViewModel @Inject constructor(
         return ExternalCardRules.apply(checked.validation, snapshot, lookups)
     }
 
+    init {
+        adoptRunningJob()
+        // The result of a request that ended, also while the screen was not shown.
+        viewModelScope.launch { jobs.jobs.collect { takeResult() } }
+    }
+
+    /** A new visit while the analysis of this deck is being asked about shows that request. */
+    private fun adoptRunningJob() {
+        if (jobs[session.value.jobId] != null) return
+        val running = jobs.jobs.value.firstOrNull {
+            it.deckId == deckId && it.kind == AiJobKind.COACH && it.isRunning
+        } ?: return
+        jobs.adopt(running.id)
+        update {
+            it.copy(
+                step = CoachStep.EXCHANGE,
+                interaction = AIInteractionMode.API,
+                jobId = running.id,
+                response = null,
+                savedReportId = null,
+            )
+        }
+    }
+
     // --- Form -----------------------------------------------------------------------------------
 
     fun onParametersChange(change: (DeckAnalysisParameters) -> DeckAnalysisParameters) =
@@ -222,12 +237,14 @@ class DeckCoachGenerationViewModel @Inject constructor(
     fun onInteractionChange(interaction: AIInteractionMode) = update { it.copy(interaction = interaction) }
 
     fun onFormSubmit() {
-        screen.update { it.copy(failure = null, importError = null) }
+        screen.update { it.copy(importError = null) }
+        dropFailedJob()
         update {
             it.copy(
                 step = CoachStep.EXCHANGE,
                 parameters = it.parameters.copy(answerLanguage = answerLanguage()),
                 response = null,
+                savedReportId = null,
             )
         }
         if (session.value.interaction == AIInteractionMode.API) onGenerateRequest()
@@ -237,7 +254,8 @@ class DeckCoachGenerationViewModel @Inject constructor(
 
     fun onImport(text: String) {
         val snapshot = snapshot() ?: return
-        screen.update { it.copy(importError = null, failure = null) }
+        screen.update { it.copy(importError = null) }
+        dropFailedJob()
         val parameters = session.value.parameters
         val response = CoachResponse(
             text,
@@ -246,7 +264,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
                 receivedAtMillis = clock.millis(),
                 // The copied prompt carries the notes if the form says so.
                 usedUserNotes = parameters.includeUserNotes && !uiState.value.userNotes.isNullOrBlank(),
-                usedLocalMeta = sendsLocalMeta(parameters, uiState.value.localMeta),
+                usedLocalMeta = uiState.value.sendsLocalMeta,
             ),
         )
         when (val result = evaluate(response.toAnswer(), snapshot, parameters)) {
@@ -259,7 +277,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
 
     /** Asks the user to confirm; where the request goes and what it may cost is shown first. */
     fun onGenerateRequest() {
-        if (generationJob?.isActive == true) return
+        if (isRunning()) return
         val estimate = estimate()
         screen.update { it.copy(isConfirmingSend = true, costEstimate = estimate) }
     }
@@ -278,58 +296,64 @@ class DeckCoachGenerationViewModel @Inject constructor(
     fun onSendConfirm() {
         screen.update { it.copy(isConfirmingSend = false) }
         val snapshot = snapshot() ?: return
-        if (generationJob?.isActive == true) return
+        if (isRunning()) return
         val parameters = session.value.parameters
-        val notes = uiState.value.userNotes
-        val meta = uiState.value.localMeta
-        val prompt = promptBuilder.analyzeDeck(snapshot, parameters, notes, meta)
-        screen.update { it.copy(isGenerating = true, failure = null) }
-        generationJob = viewModelScope.launch {
-            backgroundWork.keepAlive {
-                val result = generate(
-                    instructions = prompt.instructions,
-                    content = prompt.content,
-                    schema = prompt.schema,
-                    webResearch = parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
-                )
-                screen.update { it.copy(isGenerating = false) }
-                when (result) {
-                    is LLMResult.Failure -> screen.update { it.copy(failure = CoachFailure.Api(result.error)) }
-                    is LLMResult.Success -> {
-                        val answer = result.value
-                        val response = CoachResponse(
-                            answer.response.text,
-                            StoredAnswerInfo(
-                                interaction = AIInteractionMode.API,
-                                provider = answer.provider,
-                                model = answer.response.model,
-                                receivedAtMillis = clock.millis(),
-                                citations = answer.response.citations,
-                                searchPerformed = answer.response.searchPerformed,
-                                usedUserNotes = parameters.includeUserNotes && !notes.isNullOrBlank(),
-                                usedLocalMeta = sendsLocalMeta(parameters, meta),
-                                cost = answer.cost,
-                            ),
-                        )
-                        when (val checked = evaluate(response.toAnswer(), snapshot, parameters)) {
-                            is DeckAnalysisEvaluation.Unreadable ->
-                                screen.update { it.copy(failure = CoachFailure.Unreadable(checked.error)) }
-                            is DeckAnalysisEvaluation.Checked -> show(response, checked.validation)
-                        }
-                    }
-                }
-            }
+        val state = uiState.value
+        val prompt = promptBuilder.analyzeDeck(snapshot, parameters, state.userNotes, state.localMeta)
+        dropFailedJob()
+        val jobId = runner.analyze(
+            snapshot = snapshot,
+            parameters = parameters,
+            prompt = prompt,
+            usedUserNotes = parameters.includeUserNotes && !state.userNotes.isNullOrBlank(),
+            usedLocalMeta = state.sendsLocalMeta,
+        )
+        update { it.copy(jobId = jobId) }
+        // It may have ended at once.
+        takeResult()
+    }
+
+    private fun isRunning(): Boolean = jobs[session.value.jobId]?.isRunning == true
+
+    private fun dropFailedJob() {
+        val jobId = session.value.jobId ?: return
+        if (isRunning()) return
+        jobs.remove(jobId)
+        update { it.copy(jobId = null) }
+    }
+
+    /** Shows the answer of the finished request of this visit. */
+    private fun takeResult() {
+        if (isLeft) return
+        val job = jobs[session.value.jobId] ?: return
+        val result = when (val state = job.state) {
+            is AiJobState.Done -> state.payload as? CoachJobResult
+            is AiJobState.Failed -> state.payload as? CoachJobResult
+            AiJobState.Running -> null
+        } ?: return
+        val failure = (job.state as? AiJobState.Failed)?.failure
+        if (failure is GenerationFailure.Storage) screen.update { it.copy(error = failure.error) }
+        // The request has already asked the card database.
+        lookups.value = result.lookups
+        update {
+            it.copy(
+                step = CoachStep.PREVIEW,
+                response = result.response,
+                jobId = null,
+                savedReportId = result.savedReportId,
+            )
         }
+        jobs.remove(job.id)
     }
 
     /** Stops waiting. A request that has left the device may still be processed and billed. */
     fun onCancelGeneration() {
-        generationJob?.cancel()
-        screen.update { it.copy(isGenerating = false) }
+        session.value.jobId?.let { jobs.cancel(listOf(it)) }
+        update { it.copy(jobId = null) }
     }
 
     private fun show(response: CoachResponse, validation: CoachValidation) {
-        update { it.copy(step = CoachStep.PREVIEW, response = response) }
+        update { it.copy(step = CoachStep.PREVIEW, response = response, savedReportId = null) }
         verify(validation)
     }
 
@@ -340,9 +364,8 @@ class DeckCoachGenerationViewModel @Inject constructor(
         verificationJob?.cancel()
         if (ExternalCardRules.names(report).isEmpty()) return
         screen.update { it.copy(isVerifying = true) }
-        // Starts while the request is still kept alive, so the lookup of its answer is too.
         verificationJob = viewModelScope.launch {
-            backgroundWork.keepAlive { lookups.value = verifyCards.lookUp(report, lookups.value) }
+            lookups.value = verifyCards.lookUp(report, lookups.value)
             screen.update { it.copy(isVerifying = false) }
         }
     }
@@ -385,14 +408,15 @@ class DeckCoachGenerationViewModel @Inject constructor(
     fun onBack() {
         val state = uiState.value
         when {
-            state.isGenerating -> ask(CoachQuestion.STOP_REQUEST)
+            // The request goes on and saves its result.
+            state.isGenerating || state.isSaved -> close()
             session.value.step == CoachStep.FORM -> close()
             session.value.step == CoachStep.EXCHANGE -> update { it.copy(step = CoachStep.FORM) }
             else -> ask(CoachQuestion.EXIT)
         }
     }
 
-    fun onLeaveRequest() = ask(CoachQuestion.EXIT)
+    fun onLeaveRequest() = if (uiState.value.hasUnsavedResult) ask(CoachQuestion.EXIT) else close()
 
     private fun ask(question: CoachQuestion) = screen.update { it.copy(question = question) }
 
@@ -408,40 +432,29 @@ class DeckCoachGenerationViewModel @Inject constructor(
                 screen.update { it.copy(isVerifying = false) }
                 update { it.copy(step = CoachStep.FORM, response = null) }
             }
-            CoachQuestion.STOP_REQUEST -> {
-                onCancelGeneration()
-                update { it.copy(step = CoachStep.FORM) }
-            }
         }
     }
 
     private fun close() {
-        generationJob?.cancel()
         verificationJob?.cancel()
         screen.update { it.copy(isClosed = true) }
     }
+
+    /** The screen is gone for good; its request goes on and saves its result. */
+    fun leave() {
+        if (isLeft) return
+        takeResult()
+        isLeft = true
+        session.value.jobId?.let(jobs::leave)
+    }
+
+    override fun onCleared() = leave()
 
     fun onErrorShown() = screen.update { it.copy(error = null) }
 
     fun onRetry() = retryTrigger.retry()
 
     private fun snapshot(): DeckSnapshot? = (uiState.value.deck as? UiState.Success)?.data
-
-    private fun CoachResponse.toAnswer() = DeckAnalysisAnswer(
-        text = text,
-        interaction = answer.interaction,
-        provider = answer.provider,
-        model = answer.model,
-        receivedAtMillis = answer.receivedAtMillis,
-        citations = answer.citations,
-        searchPerformed = answer.searchPerformed,
-        usedUserNotes = answer.usedUserNotes,
-        usedLocalMeta = answer.usedLocalMeta,
-    )
-
-    /** Whether a request with these parameters says what the local metagame is. */
-    private fun sendsLocalMeta(parameters: DeckAnalysisParameters, formatMeta: String?): Boolean =
-        parameters.includeLocalMeta && !formatMeta.isNullOrBlank() || parameters.localMetaNotes.isNotBlank()
 
     private fun update(change: (CoachSession) -> CoachSession) {
         session.update(change)

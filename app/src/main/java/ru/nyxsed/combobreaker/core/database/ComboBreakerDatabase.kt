@@ -48,7 +48,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupCommentEntity::class,
         FormatMetagameEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.

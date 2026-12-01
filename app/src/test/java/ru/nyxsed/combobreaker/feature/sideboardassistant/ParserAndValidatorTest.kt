@@ -9,7 +9,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.PlayOrder.ON_THE_DRAW
@@ -346,6 +345,5 @@ class ParserAndValidatorTest {
             listOf(PlanError.NoCandidates),
             validator.validate(result.copy(candidates = emptyList(), deckFingerprint = AssistantFixtures.snapshot.fingerprint), AssistantFixtures.request()),
         )
-        assertTrue(AssistantFixtures.cards.any { it.board == DeckBoard.MAYBEBOARD })
     }
 }

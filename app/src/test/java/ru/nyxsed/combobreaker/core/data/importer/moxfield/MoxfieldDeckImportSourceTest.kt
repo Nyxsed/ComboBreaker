@@ -127,7 +127,6 @@ class MoxfieldDeckImportSourceTest {
             sections[DeckBoard.TOKENS],
         )
         assertTrue(importedCardNames().none { it.startsWith("Related Alchemy") })
-        assertNull(sections[DeckBoard.MAYBEBOARD])
     }
 
     @Test

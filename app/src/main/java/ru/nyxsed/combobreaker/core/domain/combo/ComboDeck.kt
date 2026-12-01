@@ -19,7 +19,7 @@ object ComboDeck {
     private val MAIN_BOARDS = setOf(DeckBoard.MAIN, DeckBoard.SIGNATURE_SPELLS)
 
     /**
-     * Commanders and the main deck with their quantities. Sideboard, maybeboard, companion, tokens
+     * Commanders and the main deck with their quantities. Sideboard, companion, tokens
      * and supplementary decks are left out. Cards are sorted, so equal decks give equal queries.
      */
     fun query(cards: List<DeckCard>): ComboQuery = ComboQuery(

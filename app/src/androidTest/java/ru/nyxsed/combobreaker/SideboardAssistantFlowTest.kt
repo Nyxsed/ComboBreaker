@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListTestTags
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.model.PlayOrder
@@ -84,6 +85,7 @@ class SideboardAssistantFlowTest {
 
     @Before
     fun setUp() {
+        allowNotifications()
         hiltRule.inject()
     }
 
@@ -143,6 +145,28 @@ class SideboardAssistantFlowTest {
         waitForTag(AssistantTestTags.OPPONENT)
         composeRule.onNodeWithTag(AssistantTestTags.OPPONENT).performTextInput("Mono Blue")
         scrollAndClick(AssistantTestTags.interaction(interaction))
+    }
+
+    /** An answer of the API is saved on its own. */
+    private fun checkSavedByItself() {
+        waitForTag(AssistantTestTags.PREVIEW)
+        composeRule.waitUntil(10_000) { savedOpponents() == listOf("Mono Blue") }
+        composeRule.onNodeWithTag(AssistantTestTags.PREVIEW)
+            .performScrollToNode(hasTestTag(AssistantTestTags.change(PlayOrder.ON_THE_PLAY, true, "Pyroblast")))
+        composeRule.onNodeWithTag(AssistantTestTags.change(PlayOrder.ON_THE_PLAY, true, "Pyroblast")).assertIsDisplayed()
+    }
+
+    /** From the preview of a direct matchup back to the deck, where the matchup is marked as made by AI. */
+    private fun checkAiBadge() {
+        val id = runBlocking { matchups.observeDeckMatchups(deckId()).first().single().matchup.id }
+        repeat(3) {
+            composeRule.waitForIdle()
+            pressBack()
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag(MatchupListTestTags.aiBadge(id), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun saveAndCheck() {
@@ -234,12 +258,15 @@ class SideboardAssistantFlowTest {
         click(AssistantTestTags.GENERATE_ALL)
         click(AssistantTestTags.SEND_CONFIRM)
         composeRule.waitUntil(10_000) { llm.requests.size == 1 }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(AssistantTestTags.PROGRESS)
-            .assertTextEquals(composeRule.activity.getString(R.string.ai_batch_progress, 1, 0, 0))
+        // The plan counts as done once it is saved, a moment after the answer.
+        val done = composeRule.activity.getString(R.string.ai_batch_progress, 1, 0, 0)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(done).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(AssistantTestTags.PROGRESS).assertTextEquals(done)
 
         click(AssistantTestTags.plan("Mono Blue"))
-        saveAndCheck()
+        checkSavedByItself()
     }
 
     @Test
@@ -291,7 +318,8 @@ class SideboardAssistantFlowTest {
         assertEquals(0, llm.requests.size)
         click(AssistantTestTags.SEND_CONFIRM)
 
-        saveAndCheck()
+        checkSavedByItself()
+        checkAiBadge()
         assertEquals(listOf("test-model"), llm.requests.map { it.model })
     }
 }

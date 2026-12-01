@@ -54,7 +54,6 @@ enum class DeckBoard {
     SIGNATURE_SPELLS,
     MAIN,
     SIDEBOARD,
-    MAYBEBOARD,
     ATTRACTIONS,
     CONTRAPTIONS,
     STICKERS,

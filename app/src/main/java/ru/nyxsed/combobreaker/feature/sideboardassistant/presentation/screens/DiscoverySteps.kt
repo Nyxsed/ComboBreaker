@@ -50,8 +50,8 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.SourceList
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.labelRes
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantSession
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.CandidateChoice
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.DiscoverySummary
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.CandidateChoice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DiscoverySummary
 import java.time.Instant
 
 internal data class CandidateActions(
@@ -60,19 +60,31 @@ internal data class CandidateActions(
     val onRemove: (Int) -> Unit,
     val onAdd: (name: String, description: String) -> Unit,
     val onConfirm: () -> Unit,
+    /** The deck already has a matchup against an opponent of this name. */
+    val isPrepared: (String) -> Boolean,
 )
 
-/** The proposed opponents: the user chooses, renames, removes and adds; nothing is created here. */
+/**
+ * The proposed opponents: the user chooses, renames, removes and adds; nothing is created here.
+ *
+ * @param candidates the candidates of the [session] that have no matchup yet; the others are only named.
+ */
 @Composable
-internal fun CandidatesStep(session: AssistantSession, actions: CandidateActions, modifier: Modifier) {
+internal fun CandidatesStep(
+    session: AssistantSession,
+    candidates: List<CandidateChoice>,
+    actions: CandidateActions,
+    modifier: Modifier,
+) {
     var renamedId by rememberSaveable { mutableStateOf<Int?>(null) }
     var isAdding by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf<CandidatePriority?>(null) }
     // The user's own opponents have no priority of the AI and are always shown.
-    val shown = session.candidates.filter {
+    val shown = candidates.filter {
         filter == null || it.candidate.isAddedByUser || it.candidate.priority == filter
     }
-    val selected = session.candidates.count { it.isSelected }
+    val selected = candidates.count { it.isSelected }
+    val hidden = (session.candidates - candidates.toSet()).joinToString(", ") { it.candidate.name }
 
     Column(modifier) {
         LazyColumn(
@@ -86,6 +98,12 @@ internal fun CandidatesStep(session: AssistantSession, actions: CandidateActions
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(stringResource(R.string.ai_candidates_intro), style = MaterialTheme.typography.bodyMedium)
                     session.discoverySummary?.let { Freshness(it) }
+                    if (hidden.isNotEmpty()) {
+                        Notice(
+                            stringResource(R.string.ai_candidates_prepared, hidden),
+                            Modifier.testTag(AssistantTestTags.PREPARED),
+                        )
+                    }
                     PriorityFilter(filter, onFilterChange = { filter = it })
                     SelectionButtons(shown, onToggle = actions.onToggle)
                 }
@@ -131,11 +149,12 @@ internal fun CandidatesStep(session: AssistantSession, actions: CandidateActions
         ) { Text(stringResource(R.string.ai_create_plans, selected)) }
     }
 
-    session.candidates.firstOrNull { it.id == renamedId }?.let { choice ->
+    candidates.firstOrNull { it.id == renamedId }?.let { choice ->
         NameDialog(
             title = stringResource(R.string.ai_rename_candidate),
             initialName = choice.candidate.name,
             withDescription = false,
+            isPrepared = actions.isPrepared,
             onConfirm = { name, _ ->
                 actions.onRename(choice.id, name)
                 renamedId = null
@@ -148,6 +167,7 @@ internal fun CandidatesStep(session: AssistantSession, actions: CandidateActions
             title = stringResource(R.string.ai_add_candidate),
             initialName = "",
             withDescription = true,
+            isPrepared = actions.isPrepared,
             onConfirm = { name, description ->
                 actions.onAdd(name, description)
                 isAdding = false
@@ -273,11 +293,13 @@ private fun NameDialog(
     title: String,
     initialName: String,
     withDescription: Boolean,
+    isPrepared: (String) -> Boolean,
     onConfirm: (name: String, description: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var description by rememberSaveable { mutableStateOf("") }
+    val isTaken = name.isNotBlank() && isPrepared(name)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -287,6 +309,12 @@ private fun NameDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.ai_opponent)) },
+                    supportingText = if (isTaken) {
+                        { Text(stringResource(R.string.ai_candidate_taken)) }
+                    } else {
+                        null
+                    },
+                    isError = isTaken,
                     singleLine = true,
                     modifier = Modifier.testTag(AssistantTestTags.DIALOG_NAME),
                 )
@@ -302,7 +330,7 @@ private fun NameDialog(
         confirmButton = {
             TertiaryButton(
                 onClick = { onConfirm(name, description) },
-                enabled = name.isNotBlank(),
+                enabled = name.isNotBlank() && !isTaken,
                 modifier = Modifier.testTag(AssistantTestTags.DIALOG_CONFIRM),
             ) { Text(stringResource(R.string.action_save)) }
         },

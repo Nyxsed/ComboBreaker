@@ -13,6 +13,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.nyxsed.combobreaker.feature.matchups.list.AiMatchupMark
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJob
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobKind
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobs
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ArchetypeNames
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.isEmpty
 import ru.nyxsed.combobreaker.core.domain.deck.CardGroup
 import ru.nyxsed.combobreaker.core.domain.deck.groupByType
 import ru.nyxsed.combobreaker.core.domain.error.AppError
@@ -44,8 +52,8 @@ data class DeckDetails(
     val matchups: List<MatchupOverview>,
     /** Pictures representing the deck. */
     val faceCards: List<DeckFaceCard> = emptyList(),
-    /** Matchups of the AI assistant: `true` if the deck changed since the recommendation. */
-    val aiMatchups: Map<Long, Boolean> = emptyMap(),
+    /** The marks of the matchups of the AI assistant, by matchup id. */
+    val aiMatchups: Map<Long, AiMatchupMark> = emptyMap(),
 )
 
 /** Tabs of the deck page. */
@@ -76,6 +84,8 @@ data class DeckDetailsUiState(
     /** The deck was deleted from this screen; the screen should close. */
     val isDeleted: Boolean = false,
     val actionError: AppError? = null,
+    /** Plans and discoveries of this deck being asked about, and those that failed. */
+    val aiJobs: List<AiJob> = emptyList(),
 )
 
 @HiltViewModel
@@ -85,6 +95,7 @@ class DeckDetailsViewModel @Inject constructor(
     private val matchupRepository: MatchupRepository,
     observeMatchupOverviews: ObserveMatchupOverviewsUseCase,
     aiMatchupRepository: AiMatchupRepository,
+    private val jobs: AiJobs,
 ) : ViewModel() {
 
     val deckId: Long = savedStateHandle.toRoute<DeckDetailsRoute>().deckId
@@ -114,7 +125,7 @@ class DeckDetailsViewModel @Inject constructor(
         combine(deckContent, aiMatchupRepository.observeDeckInfo(deckId).catch { emit(emptyMap()) }) { details, ai ->
             val cards = details.boards.flatMap { it.cards }
             val fingerprint = DeckSnapshotFactory.fingerprint(details.deck.format, cards)
-            details.copy(aiMatchups = ai.mapValues { it.value.generation.deckFingerprint != fingerprint })
+            details.copy(aiMatchups = aiMarks(details.matchups, ai, fingerprint))
         }.asUiState()
     }
 
@@ -131,7 +142,7 @@ class DeckDetailsViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<DeckDetailsUiState> =
-        combine(content, matchupsControls, dialogs) { content, controls, state ->
+        combine(content, matchupsControls, dialogs, jobs.jobs) { content, controls, state, jobs ->
             val matchups = (content as? UiState.Success)?.data?.matchups.orEmpty()
             state.copy(
                 content = content,
@@ -139,6 +150,10 @@ class DeckDetailsViewModel @Inject constructor(
                 matchupQuery = controls.query,
                 visibleMatchups = MatchupSearch.apply(matchups, controls.query),
                 matchupPendingDeletion = controls.pendingDeletion,
+                // A finished one is left only until its screen has taken the result.
+                aiJobs = jobs.filter {
+                    it.deckId == deckId && it.kind != AiJobKind.COACH && it.state !is AiJobState.Done
+                },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckDetailsUiState())
 
@@ -164,6 +179,10 @@ class DeckDetailsViewModel @Inject constructor(
     }
 
     fun onRetry() = retryTrigger.retry()
+
+    fun onAiJobCancel(id: Long) = jobs.cancel(listOf(id))
+
+    fun onAiJobHide(id: Long) = jobs.remove(id)
 
 
     fun onEditNotes() {
@@ -210,6 +229,29 @@ private data class MatchupsControls(
     val query: String = "",
     val pendingDeletion: MatchupOverview? = null,
 )
+
+private fun aiMarks(
+    matchups: List<MatchupOverview>,
+    info: Map<Long, MatchupAiInfo>,
+    fingerprint: String,
+): Map<Long, AiMatchupMark> {
+    val opponents = matchups.groupingBy { ArchetypeNames.key(it.plan.matchup.opponentName) }.eachCount()
+    return matchups.mapNotNull { overview ->
+        val own = info[overview.id] ?: return@mapNotNull null
+        val pending = own.pending
+        val mark = when {
+            // A matchup that was filled by hand since is an ordinary one.
+            pending != null -> if (overview.plan.isEmpty) AiMatchupMark.Empty(pending) else return@mapNotNull null
+            else -> AiMatchupMark.Generated(
+                isOutdated = own.generation.deckFingerprint != fingerprint,
+                // The mark has done its work once no other matchup of the opponent is left.
+                isCopy = own.isCopy &&
+                    opponents.getValue(ArchetypeNames.key(overview.plan.matchup.opponentName)) > 1,
+            )
+        }
+        overview.id to mark
+    }.toMap()
+}
 
 internal fun List<DeckCard>.toBoardSections(): List<BoardSection> {
     val byBoard = groupBy { it.board }

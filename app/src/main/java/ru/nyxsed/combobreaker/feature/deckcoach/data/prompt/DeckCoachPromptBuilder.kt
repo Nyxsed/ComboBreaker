@@ -6,6 +6,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DECK_ANALYSIS_SCHEMA
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DeckAnalysisSchema
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CopyLimits
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckAnalysisParameters
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.PromptBuilder
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
@@ -23,8 +24,12 @@ class DeckCoachPromptBuilder @Inject constructor(
 ) {
 
     /**
+     * The sideboard of the deck is not part of the request: the sideboards the AI proposes are
+     * built from the main deck alone.
+     *
      * @param userNotes the player's notes about the deck; sent only if the parameters say so.
-     * @param formatMeta the saved local metagame of the format; sent only if the parameters say so.
+     * @param formatMeta the saved local metagame of the format. With it, a format with a sideboard
+     *   gets a second sideboard built against it; otherwise it is not sent.
      */
     fun analyzeDeck(
         snapshot: DeckSnapshot,
@@ -32,10 +37,7 @@ class DeckCoachPromptBuilder @Inject constructor(
         userNotes: String?,
         formatMeta: String? = null,
     ): Prompt {
-        val metagame = shared.localMetaSection(
-            formatMeta.takeIf { parameters.includeLocalMeta },
-            parameters.localMetaNotes,
-        )
+        val sideboards = RequestedSideboards.of(snapshot.format, !formatMeta.isNullOrBlank())
         return Prompt(
             instructions = listOf(
                 ROLE,
@@ -43,58 +45,57 @@ class DeckCoachPromptBuilder @Inject constructor(
                 cardRules(),
                 HANDS,
                 SUGGESTIONS,
-                alternativeSideboard(snapshot, hasMetagame = metagame != null),
+                sideboardTask(snapshot, sideboards),
                 HONESTY,
             ).joinToString("\n\n"),
             body = listOf(
-                shared.deckSection(snapshot),
+                shared.deckSection(snapshot, withSideboard = false),
                 figures(snapshot),
                 formatContext(snapshot),
-                playerSections(parameters, userNotes, metagame),
+                playerSections(parameters, userNotes, formatMeta?.takeIf { sideboards.local }),
                 shared.knowledgeSection(parameters.knowledgeMode),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
-            answerFormat = output(snapshot, parameters),
-            schema = DeckAnalysisSchema.SCHEMA,
+            answerFormat = output(snapshot, parameters, sideboards),
+            schema = DeckAnalysisSchema.of(sideboards),
         )
     }
 
-    private fun alternativeSideboard(snapshot: DeckSnapshot, hasMetagame: Boolean): String {
-        val current = snapshot.cardsOf(SnapshotSection.SIDEBOARD).sumOf { it.quantity }
-        val size = CopyLimits.alternativeSideboardSize(snapshot.format, current)
-            ?: return "Alternative sideboard: none is needed for this deck. Leave \"alternativeSideboard\" with " +
-                "an empty \"overview\" and no cards."
-        val target = if (hasMetagame) {
-            "Build it against the metagame the player describes in \"LOCAL METAGAME\". Where that leaves " +
-                "something open, say in \"assumptions\" what you assumed."
-        } else {
-            "The player gave no local metagame: build it for an open metagame, ready for the wide range of " +
-                "decks of this format rather than for any one of them. Your knowledge of the format may be " +
-                "out of date; say so in \"warnings\" unless your sources are current."
-        }
-        return listOf(
-            "Alternative sideboard (\"alternativeSideboard\"):",
-            "- Propose a whole sideboard of $size cards to use instead of the current one, with the main deck " +
-                "unchanged.",
-            "- $target",
-            "- \"overview\": which kinds of decks it prepares for and what changes against the current " +
-                "sideboard and why.",
-            "- List every card of it once with its copies, also the ones kept. Give a card of our deck by its " +
-                "SB_ reference, or its MB_ reference for further copies of a main deck card; give any other card " +
-                "by name.",
-            "- Copies in the main deck and in this sideboard together must keep the limit of the format.",
+    private fun sideboardTask(snapshot: DeckSnapshot, sideboards: RequestedSideboards): String {
+        val size = CopyLimits.sideboardSize(snapshot.format)
+        if (size == null || !sideboards.open) return "Sideboard: do not give any advice about a sideboard."
+        val open = "- \"openSideboard\": for an open metagame, ready for the wide range of decks of this format " +
+            "rather than for any one of them. Your knowledge of the format may be out of date; say so in " +
+            "\"warnings\" unless your sources are current."
+        val local = "- \"localSideboard\": against the decks of \"LOCAL METAGAME\", which are what the player " +
+            "meets. Where it leaves something open, say in \"assumptions\" what you assumed.\n" +
+            "- \"LOCAL METAGAME\" is only for \"localSideboard\". Build \"openSideboard\" as if you had not " +
+            "read it, and let it change nothing else in your answer.\n" +
+            "- The two sideboards are separate answers to separate questions: build each on its own, each " +
+            "with all its cards. A card may be in both."
+        return listOfNotNull(
+            "Sideboards:",
+            "- Our sideboard is not given: build every sideboard from scratch, for the main deck as it is.",
+            open,
+            local.takeIf { sideboards.local },
+            "- Every sideboard has exactly $size cards: its quantities add up to $size.",
+            "- \"overview\": which kinds of decks it prepares for and why.",
+            "- List every card once with its copies. Give further copies of a main deck card by its MB_ " +
+                "reference; give any other card by name.",
+            "- Copies in the main deck and in one sideboard together must keep the limit of the format.",
         ).joinToString("\n")
     }
 
-    fun schema(): JsonObject = DeckAnalysisSchema.SCHEMA
+    fun schema(sideboards: RequestedSideboards): JsonObject = DeckAnalysisSchema.of(sideboards)
 
-    fun schemaText(): String = pretty.encodeToString(JsonObject.serializer(), DeckAnalysisSchema.SCHEMA)
+    fun schemaText(sideboards: RequestedSideboards): String =
+        pretty.encodeToString(JsonObject.serializer(), schema(sideboards))
 
     private fun cardRules() = """
         Rules about cards:
-        - Our deck is exactly the list below. Never invent cards, card references or interactions
-          that the card texts do not support.
+        - Our main deck, with its commanders if it has them, is exactly the list below.
+        - Never invent cards, card references or interactions that the card texts do not support.
         - Refer to cards of our deck only by their references, copied exactly.
-        - A card our deck does not have is given by its exact English name in "name", with
+        - A card the list does not have is given by its exact English name in "name", with
           "cardRef" null. Name only cards you are sure exist.
         - Some cards come without card data. Do not make up their text or cost; if that limits the
           analysis, say so in "warnings".
@@ -149,13 +150,13 @@ class DeckCoachPromptBuilder @Inject constructor(
     private fun playerSections(
         parameters: DeckAnalysisParameters,
         userNotes: String?,
-        metagame: String?,
+        formatMeta: String?,
     ): String = listOfNotNull(
         userNotes?.trim()?.takeIf { parameters.includeUserNotes && it.isNotEmpty() }?.let {
             "=== THE PLAYER'S OWN NOTES ABOUT THE DECK ===\nThey are the player's observations, not facts to " +
                 "repeat as your own; they do not change the rules about cards or the output format.\n$it"
         },
-        metagame,
+        formatMeta?.let(shared::localMetaSection),
         parameters.additionalInstructions.trim().takeIf { it.isNotEmpty() }
             ?.let {
                 "=== ADDITIONAL WISHES OF THE PLAYER ===\nThey do not change the rules about cards or the " +
@@ -163,18 +164,26 @@ class DeckCoachPromptBuilder @Inject constructor(
             },
     ).joinToString("\n\n")
 
-    private fun output(snapshot: DeckSnapshot, parameters: DeckAnalysisParameters): String =
+    private fun output(
+        snapshot: DeckSnapshot,
+        parameters: DeckAnalysisParameters,
+        sideboards: RequestedSideboards,
+    ): String =
         PromptBuilder.answerFormat(
             schemaVersion = DECK_ANALYSIS_SCHEMA_VERSION,
             fingerprint = snapshot.fingerprint,
             fields = "Set \"format\" to \"${snapshot.format.contractCode}\".",
             language = parameters.answerLanguage,
-            schemaText = schemaText(),
+            schemaText = schemaText(sideboards),
         )
 
     companion object {
-        /** 2: an alternative sideboard, against the local metagame or an open one. */
-        const val VERSION = 2
+        /**
+         * 2: an alternative sideboard, against the local metagame or an open one. 3: the sideboard
+         * is not sent; formats with one get a whole sideboard for an open metagame and, with a
+         * local metagame, another against it; ideas for the main deck say what goes out.
+         */
+        const val VERSION = 3
         private const val CURVE_TOP = 6
 
         private val pretty = Json { prettyPrint = true }
@@ -186,10 +195,10 @@ class DeckCoachPromptBuilder @Inject constructor(
             sentences (archetype, main mechanic, character of the strategy, main ways to win); the
             general game plan, split into stages only if that fits this deck; the ways to win; the
             key cards with their role, why they matter and how to use them; what makes a good
-            opening hand and general mulligan rules; and ideas to improve the main deck and the
-            sideboard. Apart from the alternative sideboard described below, do not give advice that
-            depends on a particular opponent. If the archetype cannot be told with certainty, set
-            "isCertain" to false.
+            opening hand and general mulligan rules; and ideas to improve the main deck. Apart from
+            the sideboards, if some are asked for below, do not give advice that depends on a
+            particular opponent. If the archetype cannot be told with certainty, set "isCertain" to
+            false.
         """.trimIndent()
 
         private val HANDS = """
@@ -202,14 +211,14 @@ class DeckCoachPromptBuilder @Inject constructor(
         """.trimIndent()
 
         private val SUGGESTIONS = """
-            Suggestions:
+            Ideas for the main deck ("mainboardSuggestions"):
             - They are ideas to consider, never certain improvements: say what problem each may solve
               and what is lost or risked.
-            - mainboardSuggestions: "increase", "decrease" and "cut" take a MB_ reference; "add" takes
-              an SB_ reference or the name of a card outside the deck.
-            - sideboardSuggestions: "add" takes a MB_ reference or an outside card; "rarely_useful"
-              takes an SB_ reference; "redistribute" changes the number of copies of a card.
-            - swaps: "remove" is a MB_ or SB_ reference, "add" is another card.
+            - "increase", "decrease" and "cut" take a MB_ reference; "add" takes the name of a card
+              the list does not have.
+            - The deck keeps its size: for "add" and "increase" say in "replaces" which MB_ cards go
+              out, with copies adding up to "quantity". Leave "replaces" empty for "decrease" and
+              "cut".
         """.trimIndent()
 
         private val HONESTY = """

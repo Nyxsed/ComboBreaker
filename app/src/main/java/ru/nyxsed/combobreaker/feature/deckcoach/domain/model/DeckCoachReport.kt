@@ -116,67 +116,64 @@ data class MulliganStrategy(
     val riskyKeeps: List<String>,
 )
 
+/** An idea about the main deck. */
 enum class SuggestionKind {
-    /** Main deck: consider adding the card. */
     ADD,
     INCREASE,
     DECREASE,
     CUT,
-
-    /** Sideboard: a kind of answer the deck lacks. */
-    MISSING_ANSWERS,
-
-    /** Sideboard: a card that is seldom useful. */
-    RARELY_USEFUL,
-
-    /** Sideboard: a different number of copies. */
-    REDISTRIBUTE,
 }
+
+/** Copies of a main deck card taken out to make room. */
+@Serializable
+data class ReplacedCard(val card: CardMention, val quantity: Int)
 
 /** An idea to consider. The deck is never changed by the app. */
 @Serializable
 data class CardSuggestion(
     val kind: SuggestionKind,
-    /** `null` only for [SuggestionKind.MISSING_ANSWERS] without a particular card. */
-    val card: SuggestedCard? = null,
+    val card: SuggestedCard,
     val quantity: Int? = null,
     val reason: String,
     val tradeoffs: String = "",
+    /** For [SuggestionKind.ADD] and [SuggestionKind.INCREASE]: what goes out instead. */
+    val replaces: List<ReplacedCard> = emptyList(),
 )
 
+/** One card of a [ProposedSideboard]. */
 @Serializable
-data class CardSwap(
-    val remove: SuggestedCard,
-    val add: SuggestedCard,
-    val quantity: Int,
-    val reason: String,
-    val benefit: String,
-    val drawbacks: String,
-)
-
-/** One card of an [AlternativeSideboard]. */
-@Serializable
-data class AlternativeCard(
+data class ProposedCard(
     val card: SuggestedCard,
     val quantity: Int,
     val reason: String,
-    /** Copies of the card in the current sideboard. */
+    /** Copies of the card in the current sideboard; counted by the app, the AI does not see it. */
     val copiesInSideboard: Int = 0,
 )
 
-/**
- * A whole sideboard proposed instead of the current one, for the same main deck: against the local
- * metagame if the request carried one ([DeckCoachGeneration.usedLocalMeta]), otherwise against an
- * open one.
- */
+/** A whole sideboard proposed instead of the current one, for the same main deck. */
 @Serializable
-data class AlternativeSideboard(
+data class ProposedSideboard(
     val overview: String,
-    val cards: List<AlternativeCard>,
+    val cards: List<ProposedCard>,
     /** The most cards this sideboard may hold; the checks may have left fewer. */
     val size: Int,
 ) {
     val cardCount: Int get() = cards.sumOf { it.quantity }
+}
+
+/** The sideboards an analysis is asked for. */
+data class RequestedSideboards(
+    /** For an open metagame: every format with a sideboard gets it. */
+    val open: Boolean,
+    /** For the local metagame: only if the player has written one for the format. */
+    val local: Boolean,
+) {
+    companion object {
+        fun of(format: DeckFormat, hasLocalMeta: Boolean): RequestedSideboards {
+            val hasSideboard = CopyLimits.sideboardSize(format) != null
+            return RequestedSideboards(open = hasSideboard, local = hasSideboard && hasLocalMeta)
+        }
+    }
 }
 
 /** How an analysis was produced. Never contains keys or other secrets. */
@@ -194,7 +191,7 @@ data class DeckCoachGeneration(
     val usedWebResearch: Boolean = false,
     /** The player's own notes about the deck were part of the request. */
     val usedUserNotes: Boolean = false,
-    /** The request said what the local metagame is: the saved one, notes typed for it, or both. */
+    /** The request carried the local metagame of the format, to build a sideboard against it. */
     val usedLocalMeta: Boolean = false,
 )
 
@@ -215,10 +212,10 @@ data class DeckCoachReport(
     val badHands: List<BadHand> = emptyList(),
     val mulligan: MulliganStrategy,
     val mainboardSuggestions: List<CardSuggestion> = emptyList(),
-    val sideboardSuggestions: List<CardSuggestion> = emptyList(),
-    val swaps: List<CardSwap> = emptyList(),
     /** `null` if the format has no sideboard, nothing passed the checks or the analysis is older. */
-    val alternativeSideboard: AlternativeSideboard? = null,
+    val openSideboard: ProposedSideboard? = null,
+    /** Like [openSideboard]; also `null` without a local metagame. */
+    val localSideboard: ProposedSideboard? = null,
     /** Further advice of the AI. The player's own notes are never part of it. */
     val notes: List<String> = emptyList(),
     val assumptions: List<String> = emptyList(),
@@ -235,9 +232,6 @@ data class SavedDeckCoachReport(val id: Long, val report: DeckCoachReport)
 @Serializable
 data class DeckAnalysisParameters(
     val knowledgeMode: KnowledgeMode = KnowledgeMode.MODEL_KNOWLEDGE,
-    val localMetaNotes: String = "",
-    /** Send the saved local metagame of the format along, if there is one. */
-    val includeLocalMeta: Boolean = true,
     val additionalInstructions: String = "",
     /** Send the player's notes about the deck along. */
     val includeUserNotes: Boolean = true,

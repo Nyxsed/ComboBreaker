@@ -474,6 +474,35 @@ class DatabaseMigrationTest {
         assertEquals(0, rows("matchups"))
     }
 
+    @Test
+    fun migrate14To15_deletesTheMaybeboardAndKeepsTheOtherCards() {
+        helper.createDatabase(testDbName, 14).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'PAUPER', 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, color_identity) VALUES (1, 'Lightning Bolt', 'R')")
+            execSQL("INSERT INTO cards (id, name, color_identity) VALUES (2, 'Fireblast', 'R')")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAIN', 4)")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAYBEBOARD', 1)")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 2, 'MAYBEBOARD', 2)")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 2, 'SIDEBOARD', 3)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 15, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_id, board, quantity FROM deck_cards ORDER BY card_id").use {
+            val rows = mutableListOf<Triple<Long, String, Int>>()
+            while (it.moveToNext()) rows += Triple(it.getLong(0), it.getString(1), it.getInt(2))
+            assertEquals(listOf(Triple(1L, "MAIN", 4), Triple(2L, "SIDEBOARD", 3)), rows)
+        }
+        db.query("SELECT updated_at FROM decks").use {
+            it.moveToFirst()
+            assertEquals(20L, it.getLong(0))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

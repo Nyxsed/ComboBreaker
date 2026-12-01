@@ -26,7 +26,7 @@ object AssistantFixtures {
         card(5, "Smash to Smithereens", 2, DeckBoard.SIDEBOARD),
         // Also in the sideboard: it gets a reference of its own there.
         card(1, "Lightning Bolt", 1, DeckBoard.SIDEBOARD, "Instant"),
-        card(9, "Fireblast", 4, DeckBoard.MAYBEBOARD),
+        card(9, "Fireblast", 4, DeckBoard.TOKENS),
     )
 
     val snapshot = DeckSnapshotFactory.create(deck, cards)

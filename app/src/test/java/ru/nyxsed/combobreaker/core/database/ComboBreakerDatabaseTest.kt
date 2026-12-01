@@ -134,7 +134,7 @@ class ComboBreakerDatabaseTest {
                         ),
                     ),
                     ImportedDeckCard("Pyroblast", 2, DeckBoard.SIDEBOARD),
-                    ImportedDeckCard("Sol Ring", 1, DeckBoard.MAYBEBOARD),
+                    ImportedDeckCard("Sol Ring", 1, DeckBoard.SIDEBOARD),
                     ImportedDeckCard("Treasure", 1, DeckBoard.TOKENS),
                 ),
             ),
@@ -183,19 +183,19 @@ class ComboBreakerDatabaseTest {
                 listOf(
                     entry("Sol Ring", 1, sourceKey = "moxfield:s", setCode = "CMM"),
                     entry("Pyroblast", 2, DeckBoard.SIDEBOARD),
-                    entry("Opt", 4, DeckBoard.MAYBEBOARD),
+                    entry("Opt", 4, DeckBoard.TOKENS),
                 ),
                 name = "Full",
             ),
         ).id()
-        val onlyMaybe = repository.createDeck(
-            content(listOf(entry("Opt", 4, DeckBoard.MAYBEBOARD)), name = "Only maybeboard"),
+        val onlyTokens = repository.createDeck(
+            content(listOf(entry("Opt", 4, DeckBoard.TOKENS)), name = "Only tokens"),
         ).id()
         val empty = insertDeck("Empty", updatedAt = 1)
 
         val lists = repository.observeDecklists(setOf(DeckBoard.MAIN, DeckBoard.SIDEBOARD)).first()
 
-        assertEquals(listOf(full, onlyMaybe, empty), lists.map { it.deckId })
+        assertEquals(listOf(full, onlyTokens, empty), lists.map { it.deckId })
         assertEquals(listOf("Pyroblast", "Sol Ring"), lists[0].cards.map { it.card.name })
         val solRing = lists[0].cards.last()
         assertEquals("moxfield:s", solRing.card.sourceKey)

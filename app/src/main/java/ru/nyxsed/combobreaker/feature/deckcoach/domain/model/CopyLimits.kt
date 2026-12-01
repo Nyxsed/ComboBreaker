@@ -27,17 +27,11 @@ object CopyLimits {
     fun isSingleton(format: DeckFormat): Boolean = format in SINGLETON
 
     /**
-     * How many cards an alternative sideboard of a deck may hold, or `null` if none is asked for.
-     * Where the app does not know the rules of a format, the current sideboard sets the size.
+     * How many cards a proposed sideboard of a deck holds, or `null` if none is asked for: only
+     * formats with a sideboard get one, whatever a deck of another format lists there.
      */
-    fun alternativeSideboardSize(format: DeckFormat, currentSideboard: Int): Int? = when {
-        isSingleton(format) -> null
-        else -> when (val rules = SideboardRules.of(format)) {
-            is SideboardRules.Constructed -> rules.maximumSideboard
-            SideboardRules.Commander -> null
-            SideboardRules.Unknown -> currentSideboard.takeIf { it > 0 }
-        }
-    }
+    fun sideboardSize(format: DeckFormat): Int? =
+        (SideboardRules.of(format) as? SideboardRules.Constructed)?.maximumSideboard
 
     /**
      * @return the most copies of the card, or `null` if there is no limit the app can rely on:

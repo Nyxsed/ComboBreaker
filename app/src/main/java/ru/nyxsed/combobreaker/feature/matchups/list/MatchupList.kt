@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import ru.nyxsed.combobreaker.core.designsystem.component.BadgeStyle
+import ru.nyxsed.combobreaker.core.designsystem.component.SparklesIcon
+import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PendingPlan
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
@@ -49,7 +54,23 @@ object MatchupListTestTags {
     const val ADD = "matchups_add"
     const val SEARCH = "matchups_search"
     fun item(matchupId: Long) = "matchup_item_$matchupId"
+    fun aiBadge(matchupId: Long) = "matchup_ai_$matchupId"
+    fun copyBadge(matchupId: Long) = "matchup_copy_$matchupId"
     fun menu(matchupId: Long) = "matchup_menu_$matchupId"
+}
+
+/** What the list says about a matchup of the AI assistant. */
+sealed interface AiMatchupMark {
+    /**
+     * Its plan was made by an AI.
+     *
+     * @param isOutdated the deck changed since.
+     * @param isCopy it was saved beside another matchup of the same opponent.
+     */
+    data class Generated(val isOutdated: Boolean = false, val isCopy: Boolean = false) : AiMatchupMark
+
+    /** Made without a plan, which can be generated later. */
+    data class Empty(val reason: PendingPlan) : AiMatchupMark
 }
 
 data class MatchupListActions(
@@ -77,8 +98,8 @@ fun LazyListScope.matchupList(
     totalCount: Int,
     query: String,
     actions: MatchupListActions,
-    /** Matchups of the AI assistant: `true` if made for an earlier version of the deck. */
-    aiMatchups: Map<Long, Boolean> = emptyMap(),
+    /** The marks of the matchups of the AI assistant, by matchup id. */
+    aiMatchups: Map<Long, AiMatchupMark> = emptyMap(),
 ) {
     item(key = "matchup_toolbar") {
         Column(
@@ -133,13 +154,35 @@ fun LazyListScope.matchupList(
 }
 
 @Composable
-private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActions, aiOutdated: Boolean?) {
+private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActions, mark: AiMatchupMark?) {
     val matchup = overview.plan.matchup
     ListItem(
         modifier = Modifier
             .clickable { actions.onOpen(overview.id) }
             .testTag(MatchupListTestTags.item(overview.id)),
-        headlineContent = { Text(matchup.opponentName) },
+        headlineContent = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(matchup.opponentName)
+                if (mark is AiMatchupMark.Generated) {
+                    StatusBadge(
+                        stringResource(R.string.ai_badge),
+                        icon = SparklesIcon,
+                        modifier = Modifier.testTag(MatchupListTestTags.aiBadge(overview.id)),
+                    )
+                    if (mark.isCopy) {
+                        StatusBadge(
+                            stringResource(R.string.matchups_copy_badge),
+                            style = BadgeStyle.WARNING,
+                            modifier = Modifier.testTag(MatchupListTestTags.copyBadge(overview.id)),
+                        )
+                    }
+                }
+            }
+        },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 val notes = stringResource(
@@ -147,9 +190,10 @@ private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActio
                 )
                 Text(stringResource(R.string.matchups_item_summary, stringResource(matchup.format.labelRes()), notes))
                 Text(playOrderCounts(overview.validation))
-                when (aiOutdated) {
-                    true -> StatusLine(R.string.ai_info_outdated_short, isError = false)
-                    false -> Text(stringResource(R.string.ai_info_title), style = MaterialTheme.typography.bodySmall)
+                when (mark) {
+                    is AiMatchupMark.Empty -> StatusLine(mark.reason.labelRes(), isError = false)
+                    is AiMatchupMark.Generated ->
+                        if (mark.isOutdated) StatusLine(R.string.ai_info_outdated_short, isError = false)
                     null -> Unit
                 }
                 when {
@@ -160,6 +204,13 @@ private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActio
         },
         trailingContent = { MatchupMenu(overview, actions) },
     )
+}
+
+private fun PendingPlan.labelRes(): Int = when (this) {
+    PendingPlan.NOT_REQUESTED -> R.string.matchups_pending_not_requested
+    PendingPlan.API_ERROR -> R.string.matchups_pending_api
+    PendingPlan.UNREADABLE -> R.string.matchups_pending_unreadable
+    PendingPlan.INVALID -> R.string.matchups_pending_invalid
 }
 
 @Composable

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ArchetypeNames
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.feature.sideboardassistant.AssistantFixtures.card
@@ -23,7 +24,7 @@ class DeckSnapshotAndPromptTest {
     private val prompts = PromptBuilder()
 
     @Test
-    fun `the snapshot has the playing sections with their data and no maybeboard`() {
+    fun `the snapshot has the playing sections with their data and nothing else`() {
         assertEquals(1L, snapshot.deckId)
         assertEquals(DeckFormat.PAUPER, snapshot.format)
         assertEquals(
@@ -70,8 +71,8 @@ class DeckSnapshotAndPromptTest {
 
         assertEquals(original, snapshot.fingerprint)
         assertEquals(original, fingerprint(cards.shuffled()))
-        // Maybeboard edits and added card data are not a new composition.
-        assertEquals(original, fingerprint(cards.filter { it.board != DeckBoard.MAYBEBOARD }))
+        // Edits of other sections and added card data are not a new composition.
+        assertEquals(original, fingerprint(cards.filter { it.board != DeckBoard.TOKENS }))
         assertEquals(original, fingerprint(cards.map { it.copy(card = it.card.copy(oracleId = "o", manaCost = "{R}")) }))
 
         assertNotEquals(original, fingerprint(cards, DeckFormat.MODERN))
@@ -95,20 +96,51 @@ class DeckSnapshotAndPromptTest {
     }
 
     @Test
-    fun `the saved metagame is sent with both scenarios unless it is switched off`() {
-        SideboardAssistantMode.entries.forEach { mode ->
-            val parameters = RequestParameters(mode = mode, opponentName = "Elves", localMetaNotes = "Tonight: flyers")
+    fun `a plan against a named opponent never gets the local metagame`() {
+        val prompt = prompts.build(
+            AssistantFixtures.request(RequestParameters(opponentName = "Elves")),
+            "Many Elves",
+            listOf("Faeries"),
+        )
 
-            val sent = prompts.build(AssistantFixtures.request(parameters), "Many Elves").content
-            val kept = prompts.build(
-                AssistantFixtures.request(parameters.copy(includeLocalMeta = false)),
-                "Many Elves",
-            ).content
+        assertFalse("Many Elves" in prompt.taskMessage)
+        assertFalse("LOCAL METAGAME" in prompt.taskMessage)
+        assertFalse("Faeries" in prompt.taskMessage)
+    }
 
-            assertTrue(sent.contains("=== LOCAL METAGAME (from the player) ===\nMany Elves\n\nTonight: flyers"))
-            assertFalse(kept.contains("Many Elves"))
-            assertTrue(kept.contains("=== LOCAL METAGAME (from the player) ===\nTonight: flyers"))
+    @Test
+    fun `discovery uses the local metagame only when told to, otherwise the metagame is open`() {
+        val parameters = RequestParameters(mode = SideboardAssistantMode.MATCHUP_DISCOVERY)
+        fun text(meta: String?, include: Boolean = true) =
+            prompts.build(AssistantFixtures.request(parameters.copy(includeLocalMeta = include)), meta).taskMessage
+
+        val local = text("Many Elves")
+        assertTrue("\nMany Elves" in local)
+        assertTrue("choose the archetypes by the decks of \"LOCAL METAGAME\"" in local)
+        assertFalse("treat it as open" in local)
+        listOf(text("Many Elves", include = false), text(null), text("  ")).forEach {
+            assertTrue("treat it as open" in it)
+            assertFalse("Many Elves" in it)
+            assertFalse("=== LOCAL METAGAME" in it)
         }
+    }
+
+    @Test
+    fun `discovery names the matchups the player already has`() {
+        val request = AssistantFixtures.request(RequestParameters(mode = SideboardAssistantMode.MATCHUP_DISCOVERY))
+
+        val text = prompts.build(request, preparedOpponents = listOf("Elves", "Tron")).taskMessage
+
+        assertTrue("=== MATCHUPS THE PLAYER ALREADY HAS ===\n- Elves\n- Tron" in text)
+        assertTrue("Do not propose these archetypes again" in text)
+        assertFalse("ALREADY HAS" in prompts.build(request).taskMessage)
+    }
+
+    @Test
+    fun `archetype names are compared without case, spaces and punctuation`() {
+        assertEquals(ArchetypeNames.key("Mono-Red  Burn"), ArchetypeNames.key(" mono red burn"))
+        assertNotEquals(ArchetypeNames.key("Mono Red"), ArchetypeNames.key("Mono Red Burn"))
+        assertNotEquals(ArchetypeNames.key("???"), ArchetypeNames.key("!!!"))
     }
 
     @Test
@@ -117,7 +149,6 @@ class DeckSnapshotAndPromptTest {
             AssistantFixtures.request(
                 RequestParameters(
                     opponentName = "Mono Blue Faeries",
-                    localMetaNotes = "Many flyers",
                     additionalInstructions = "Keep it short",
                     answerLanguage = "Russian",
                 ),
@@ -133,7 +164,7 @@ class DeckSnapshotAndPromptTest {
             "Never invent cards or card references", "\"in\" may only use references starting with SB_",
             "Format code: pauper", "main deck needs at least 60 cards",
             "Archetype or deck: Mono Blue Faeries", "do not\ninvent a specific list", "we are on the draw",
-            "Many flyers", "Keep it short", "Write the texts in Russian",
+            "Keep it short", "Write the texts in Russian",
             "why that number of copies", "Do not include your step by step reasoning",
             "Do not invent tournament results, metagame percentages or win rates",
             "do not claim to have searched", "\"deckFingerprint\" to \"${snapshot.fingerprint}\"",
@@ -142,7 +173,7 @@ class DeckSnapshotAndPromptTest {
             val normalized = text.replace(Regex("\\s+"), " ")
             assertTrue(expected, normalized.contains(expected.replace(Regex("\\s+"), " "), ignoreCase = true))
         }
-        assertFalse("maybeboard is not sent", "Fireblast" in text)
+        assertFalse("tokens are not sent", "Fireblast" in text)
     }
 
     @Test
@@ -183,14 +214,11 @@ class DeckSnapshotAndPromptTest {
 
     @Test
     fun `a discovery prompt asks for opponents, not for plans`() {
-        val request = AssistantFixtures.request(
-            RequestParameters(mode = SideboardAssistantMode.MATCHUP_DISCOVERY, localMetaNotes = "Elves are popular here"),
-        )
+        val request = AssistantFixtures.request(RequestParameters(mode = SideboardAssistantMode.MATCHUP_DISCOVERY))
         val text = prompts.build(request).text
 
         assertTrue("Do not write sideboard plans yet" in text)
         assertTrue("not a\nmeasured share of the metagame" in text)
-        assertTrue("Elves are popular here" in text)
         assertTrue("\"candidates\"" in text)
         assertTrue(SnapshotSection.MAINBOARD.name in text)
         assertFalse("=== OPPONENT ===" in text)

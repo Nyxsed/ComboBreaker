@@ -1,5 +1,12 @@
 package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,6 +83,8 @@ internal fun ApiExchangeStep(
     onGenerate: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier,
+    /** What happens to the result if the screen is left. */
+    backgroundHint: String = stringResource(R.string.ai_background_hint),
 ) {
     Column(
         modifier
@@ -92,6 +101,7 @@ internal fun ApiExchangeStep(
             )
             ApiTargetLines(target)
             Text(stringResource(R.string.ai_api_waiting), style = MaterialTheme.typography.bodyMedium)
+            Text(backgroundHint, style = MaterialTheme.typography.bodyMedium)
             SecondaryButton(onClick = onCancel, modifier = Modifier.testTag(AssistantTestTags.CANCEL_GENERATION)) {
                 Text(stringResource(R.string.ai_api_stop))
             }
@@ -147,6 +157,7 @@ internal fun SendDialog(
     /** What of the user's data the requests carry. */
     dataText: String = stringResource(R.string.ai_send_data),
 ) {
+    val askToNotify = rememberNotificationPermissionRequest()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -176,11 +187,33 @@ internal fun SendDialog(
         },
         confirmButton = {
             TertiaryButton(
-                onClick = onConfirm,
+                onClick = {
+                    // The request does not wait for the answer: without it only the notice is missing.
+                    askToNotify()
+                    onConfirm()
+                },
                 enabled = target.isReady,
                 modifier = Modifier.testTag(AssistantTestTags.SEND_CONFIRM),
             ) { Text(stringResource(R.string.ai_send)) }
         },
         dismissButton = { TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/**
+ * Asks for the permission to tell about a finished request, where the system has one and it is not
+ * given yet. The system stops showing its question once the user has refused it.
+ */
+@Composable
+private fun rememberNotificationPermissionRequest(): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }

@@ -222,7 +222,7 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
                     .imePadding()
                     .testTag(MatchupEditorTestTags.LIST),
             ) {
-                editor.aiInfo?.let { info ->
+                editor.aiInfo?.takeIf { it.pending == null }?.let { info ->
                     item(key = "ai_info") {
                         AiInfoCard(
                             info,

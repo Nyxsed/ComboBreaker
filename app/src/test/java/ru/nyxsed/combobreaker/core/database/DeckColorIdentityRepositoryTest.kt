@@ -69,7 +69,7 @@ class DeckColorIdentityRepositoryTest {
             entry("Leader", DeckBoard.COMMANDER, MtgColor.GREEN),
             entry("Spell", DeckBoard.MAIN, MtgColor.WHITE, MtgColor.GREEN),
             entry("Hate", DeckBoard.SIDEBOARD, MtgColor.BLUE),
-            entry("Maybe", DeckBoard.MAYBEBOARD, MtgColor.RED),
+            entry("Token", DeckBoard.TOKENS, MtgColor.RED),
         )
         create("Colorless", entry("Golem", DeckBoard.MAIN, type = "Artifact"))
         create("Unknown", entry("Name only", DeckBoard.MAIN, type = null))

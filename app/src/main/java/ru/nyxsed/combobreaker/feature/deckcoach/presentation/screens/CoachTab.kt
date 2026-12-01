@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.AiJobRow
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
@@ -81,6 +83,8 @@ fun CoachPanel(
                 onGenerate()
             },
             onVersionSelected = viewModel::onVersionSelected,
+            onJobCancel = viewModel::onJobCancel,
+            onJobHide = viewModel::onJobHide,
             modifier = modifier,
         )
     }
@@ -95,6 +99,8 @@ private fun CoachTabContent(
     onEditNotes: () -> Unit,
     onGenerate: () -> Unit,
     onVersionSelected: (Long) -> Unit,
+    onJobCancel: (Long) -> Unit,
+    onJobHide: (Long) -> Unit,
     modifier: Modifier,
 ) {
     val shown = state.shown
@@ -102,6 +108,14 @@ private fun CoachTabContent(
         modifier.testTag(CoachTabTestTags.LIST),
         contentPadding = PaddingValues(bottom = Spacing.l),
     ) {
+        items(state.jobs, key = { "job_${it.id}" }) { job ->
+            AiJobRow(
+                job,
+                onCancel = { onJobCancel(job.id) },
+                onHide = { onJobHide(job.id) },
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+            )
+        }
         if (shown == null) {
             item(key = "empty") {
                 EmptyState(

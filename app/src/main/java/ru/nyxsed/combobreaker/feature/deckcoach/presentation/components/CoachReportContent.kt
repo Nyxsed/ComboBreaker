@@ -31,13 +31,12 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeCard
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardMention
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSuggestion
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSwap
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckCoachReport
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ExternalCheck
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ProposedCard
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ProposedSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestedCard
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
@@ -53,7 +52,8 @@ object CoachReportTestTags {
     const val MULLIGAN = "coach_mulligan"
     const val AI_NOTES = "coach_ai_notes"
     const val GENERATION = "coach_generation"
-    const val ALTERNATIVE_SIDEBOARD = "coach_alternative_sideboard"
+    const val OPEN_SIDEBOARD = "coach_open_sideboard"
+    const val LOCAL_SIDEBOARD = "coach_local_sideboard"
     fun goodHand(index: Int) = "coach_good_hand_$index"
     fun badHand(index: Int) = "coach_bad_hand_$index"
     fun suggestion(name: String) = "coach_suggestion_$name"
@@ -178,20 +178,13 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
             }
         }
     }
-    suggestions("main", R.string.coach_main_suggestions, report.mainboardSuggestions, cards)
-    suggestions("side", R.string.coach_side_suggestions, report.sideboardSuggestions, cards)
-    if (report.swaps.isNotEmpty()) {
-        item(key = "coach_swaps_header") {
-            Column {
-                SectionHeader(stringResource(R.string.coach_swaps))
-                Hint(stringResource(R.string.coach_suggestions_hint))
-            }
-        }
-        report.swaps.forEachIndexed { index, swap ->
-            item(key = "coach_swap_$index") { SwapPanel(swap, cards) }
-        }
+    mainboardSuggestions(report.mainboardSuggestions, cards)
+    report.openSideboard?.let {
+        proposedSideboard("open", R.string.coach_sideboard_open, CoachReportTestTags.OPEN_SIDEBOARD, it, cards)
     }
-    report.alternativeSideboard?.let { alternativeSideboard(it, report.generation.usedLocalMeta, cards) }
+    report.localSideboard?.let {
+        proposedSideboard("local", R.string.coach_sideboard_local, CoachReportTestTags.LOCAL_SIDEBOARD, it, cards)
+    }
     if (report.notes.isNotEmpty()) {
         item(key = "coach_ai_notes") {
             Column(Modifier.testTag(CoachReportTestTags.AI_NOTES)) {
@@ -214,40 +207,34 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
     item(key = "coach_generation") { GenerationInfo(report) }
 }
 
-/** @param isForLocalMeta the request carried the local metagame; otherwise an open one was meant. */
-private fun LazyListScope.alternativeSideboard(
-    sideboard: AlternativeSideboard,
-    isForLocalMeta: Boolean,
+private fun LazyListScope.proposedSideboard(
+    key: String,
+    title: Int,
+    tag: String,
+    sideboard: ProposedSideboard,
     cards: CoachCards,
 ) {
-    item(key = "coach_alternative_header") {
-        Column(Modifier.testTag(CoachReportTestTags.ALTERNATIVE_SIDEBOARD)) {
-            SectionHeader(stringResource(R.string.coach_alternative_sideboard))
-            StatusBadge(
-                stringResource(
-                    if (isForLocalMeta) R.string.coach_alternative_local else R.string.coach_alternative_open,
-                ),
-                style = BadgeStyle.NEUTRAL,
-                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
-            )
-            Hint(stringResource(R.string.coach_alternative_hint))
-            Hint(stringResource(R.string.coach_alternative_count, sideboard.cardCount, sideboard.size))
+    item(key = "coach_${key}_sideboard_header") {
+        Column(Modifier.testTag(tag)) {
+            SectionHeader(stringResource(title))
+            Hint(stringResource(R.string.coach_sideboard_hint))
+            Hint(stringResource(R.string.coach_sideboard_count, sideboard.cardCount, sideboard.size))
             if (sideboard.overview.isNotBlank()) Body(sideboard.overview)
         }
     }
     sideboard.cards.forEachIndexed { index, entry ->
-        item(key = "coach_alternative_$index") { AlternativePanel(entry, cards) }
+        item(key = "coach_${key}_sideboard_$index") { ProposedCardPanel(entry, cards) }
     }
 }
 
 @Composable
-private fun AlternativePanel(entry: AlternativeCard, cards: CoachCards) {
+private fun ProposedCardPanel(entry: ProposedCard, cards: CoachCards) {
     Panel {
-        val copies = stringResource(R.string.coach_alternative_copies, entry.quantity)
+        val copies = stringResource(R.string.coach_sideboard_copies, entry.quantity)
         val now = if (entry.copiesInSideboard == 0) {
-            stringResource(R.string.coach_alternative_new)
+            stringResource(R.string.coach_sideboard_new)
         } else {
-            stringResource(R.string.coach_alternative_current, entry.copiesInSideboard)
+            stringResource(R.string.coach_sideboard_current, entry.copiesInSideboard)
         }
         StatusBadge("$copies · $now", style = BadgeStyle.NEUTRAL, modifier = Modifier.inPanel())
         SuggestedCardRow(entry.card, cards)
@@ -255,51 +242,43 @@ private fun AlternativePanel(entry: AlternativeCard, cards: CoachCards) {
     }
 }
 
-private fun LazyListScope.suggestions(
-    key: String,
-    title: Int,
-    suggestions: List<CardSuggestion>,
-    cards: CoachCards,
-) {
+private fun LazyListScope.mainboardSuggestions(suggestions: List<CardSuggestion>, cards: CoachCards) {
     if (suggestions.isEmpty()) return
-    item(key = "coach_${key}_header") {
+    item(key = "coach_main_header") {
         Column {
-            SectionHeader(stringResource(title))
+            SectionHeader(stringResource(R.string.coach_main_suggestions))
             Hint(stringResource(R.string.coach_suggestions_hint))
         }
     }
     suggestions.forEachIndexed { index, suggestion ->
-        item(key = "coach_${key}_$index") { SuggestionPanel(suggestion, cards) }
+        item(key = "coach_main_$index") { SuggestionPanel(suggestion, cards) }
     }
 }
 
 @Composable
 private fun SuggestionPanel(suggestion: CardSuggestion, cards: CoachCards) {
-    Panel(Modifier.testTag(CoachReportTestTags.suggestion(suggestion.card?.name.orEmpty()))) {
+    Panel(Modifier.testTag(CoachReportTestTags.suggestion(suggestion.card.name))) {
         val kind = stringResource(suggestion.kind.labelRes())
         StatusBadge(
             suggestion.quantity?.let { stringResource(R.string.coach_kind_with_quantity, kind, it) } ?: kind,
             style = BadgeStyle.NEUTRAL,
             modifier = Modifier.inPanel(),
         )
-        suggestion.card?.let { SuggestedCardRow(it, cards) }
+        SuggestedCardRow(suggestion.card, cards)
+        if (suggestion.replaces.isNotEmpty()) {
+            Label(stringResource(R.string.coach_replaces))
+            suggestion.replaces.forEach { replaced ->
+                MentionRow(
+                    replaced.card,
+                    cards,
+                    headline = stringResource(R.string.deck_details_card_line, replaced.quantity, replaced.card.name),
+                )
+            }
+        }
         ManaText(suggestion.reason, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.inPanel())
         if (suggestion.tradeoffs.isNotBlank()) {
             Labelled(stringResource(R.string.coach_tradeoffs), suggestion.tradeoffs)
         }
-    }
-}
-
-@Composable
-private fun SwapPanel(swap: CardSwap, cards: CoachCards) {
-    Panel {
-        Label(stringResource(R.string.coach_swap_remove, swap.quantity))
-        SuggestedCardRow(swap.remove, cards)
-        Label(stringResource(R.string.coach_swap_add, swap.quantity))
-        SuggestedCardRow(swap.add, cards)
-        ManaText(swap.reason, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.inPanel())
-        Labelled(stringResource(R.string.coach_swap_benefit), swap.benefit)
-        Labelled(stringResource(R.string.coach_swap_drawbacks), swap.drawbacks)
     }
 }
 

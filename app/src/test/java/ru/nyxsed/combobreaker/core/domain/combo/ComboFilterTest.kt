@@ -68,7 +68,7 @@ class ComboFilterTest {
     @Test
     fun `the entry of the most prominent section is used`() {
         val card = Card(1, "Fire // Ice")
-        val deck = listOf(DeckCard(card, 1, DeckBoard.MAYBEBOARD), DeckCard(card, 1, DeckBoard.MAIN))
+        val deck = listOf(DeckCard(card, 1, DeckBoard.SIDEBOARD), DeckCard(card, 1, DeckBoard.MAIN))
 
         assertEquals(DeckBoard.MAIN, ComboFilter.findInDeck(ComboCard("Fire // Ice"), deck)?.board)
     }

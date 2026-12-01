@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.SourceDto
 
 /*
@@ -17,7 +18,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.SourceDto
  * DTOs and the JSON Schema describing them. A test keeps the two in step.
  */
 
-const val DECK_ANALYSIS_SCHEMA_VERSION = 1
+const val DECK_ANALYSIS_SCHEMA_VERSION = 2
 
 @Serializable
 data class DeckAnalysisDto(
@@ -34,9 +35,10 @@ data class DeckAnalysisDto(
     val badHands: List<BadHandDto>,
     val mulligan: MulliganDto,
     val mainboardSuggestions: List<SuggestionDto>,
-    val sideboardSuggestions: List<SuggestionDto>,
-    val swaps: List<SwapDto>,
-    val alternativeSideboard: AlternativeSideboardDto,
+    /** Asked for only where the format has a sideboard. */
+    val openSideboard: ProposedSideboardDto? = null,
+    /** Asked for only where there is a local metagame too. */
+    val localSideboard: ProposedSideboardDto? = null,
     val notes: List<String>,
     val assumptions: List<String>,
     val warnings: List<String>,
@@ -87,32 +89,26 @@ data class CardPointerDto(val cardRef: String? = null, val name: String? = null)
 @Serializable
 data class SuggestionDto(
     val type: String,
-    val card: CardPointerDto? = null,
+    val card: CardPointerDto,
     val quantity: Int? = null,
     val reason: String,
     val tradeoffs: String,
+    /** What goes out for an added card; empty for the other types. */
+    val replaces: List<ReplacedCardDto> = emptyList(),
 )
 
 @Serializable
-data class SwapDto(
-    val remove: CardPointerDto,
-    val add: CardPointerDto,
-    val quantity: Int,
-    val reason: String,
-    val benefit: String,
-    val drawbacks: String,
-)
+data class ReplacedCardDto(val cardRef: String, val quantity: Int)
 
 @Serializable
-data class AlternativeSideboardDto(val overview: String, val cards: List<AlternativeCardDto>)
+data class ProposedSideboardDto(val overview: String, val cards: List<ProposedCardDto>)
 
 @Serializable
-data class AlternativeCardDto(val card: CardPointerDto, val quantity: Int, val reason: String)
+data class ProposedCardDto(val card: CardPointerDto, val quantity: Int, val reason: String)
 
 object DeckAnalysisSchema {
 
     val MAINBOARD_TYPES = listOf("add", "increase", "decrease", "cut")
-    val SIDEBOARD_TYPES = listOf("add", "missing_answers", "rarely_useful", "redistribute")
 
     private fun string(description: String? = null, required: Boolean = false) = buildJsonObject {
         put("type", "string")
@@ -167,35 +163,56 @@ object DeckAnalysisSchema {
         put("name", optional("string", "For a card our deck does not have: its exact English name; otherwise null"))
     }
 
-    private fun nullablePointer(description: String) = buildJsonObject {
-        pointer(description).forEach { (key, value) -> put(key, value) }
-        // The same object, or null.
-        putJsonArray("type") {
-            add("object")
-            add("null")
-        }
-    }
-
-    private fun suggestion(types: List<String>) = obj(required = listOf("type", "reason", "tradeoffs")) {
+    private val suggestion = obj(required = listOf("type", "card", "reason", "tradeoffs", "replaces")) {
         putJsonObject("type") {
             put("type", "string")
-            put("enum", JsonArray(types.map(::JsonPrimitive)))
+            put("enum", JsonArray(MAINBOARD_TYPES.map(::JsonPrimitive)))
         }
-        put("card", nullablePointer("The card; null only for missing_answers without a particular card"))
+        put("card", pointer("The card the idea is about"))
         put("quantity", optional("integer", "How many copies, a positive number"))
         put("reason", string("What problem this may solve", required = true))
         put("tradeoffs", string("What is lost or risked"))
+        put(
+            "replaces",
+            array(
+                obj(required = listOf("cardRef", "quantity")) {
+                    put("cardRef", string("A MB_ reference", required = true))
+                    put("quantity", positive("Copies taken out"))
+                },
+                "For add and increase: what goes out, with copies adding up to quantity; otherwise empty",
+            ),
+        )
+    }
+
+    private fun sideboard(description: String) = obj(
+        required = listOf("overview", "cards"),
+        description = description,
+    ) {
+        put("overview", string("Which decks it prepares for and why", required = true))
+        put(
+            "cards",
+            array(
+                obj(required = listOf("card", "quantity", "reason")) {
+                    put("card", pointer("A card of our main deck, or one from outside the list"))
+                    put("quantity", positive("Copies in this sideboard"))
+                    put("reason", string("What the card is there for", required = true))
+                },
+                "Every card of the sideboard, each listed once",
+            ),
+        )
     }
 
     private val refs = array(string(required = true), "References exactly as listed for our deck")
 
     private val hand = array(string(required = true), "Exactly 7 MB_ references; repeat one for each copy")
 
-    val SCHEMA: JsonObject = obj(
-        required = listOf(
+    /** The schema of an answer: it has only the sideboards that are asked for. */
+    fun of(sideboards: RequestedSideboards): JsonObject = obj(
+        required = listOfNotNull(
             "schemaVersion", "deckFingerprint", "format", "summary", "archetype", "gamePlan", "winConditions",
             "keyCards", "openingHands", "goodHands", "badHands", "mulligan", "mainboardSuggestions",
-            "sideboardSuggestions", "swaps", "alternativeSideboard", "notes", "assumptions", "warnings", "sources",
+            "openSideboard".takeIf { sideboards.open }, "localSideboard".takeIf { sideboards.local },
+            "notes", "assumptions", "warnings", "sources",
         ),
     ) {
         putJsonObject("schemaVersion") {
@@ -290,41 +307,13 @@ object DeckAnalysisSchema {
                 put("riskyKeeps", strings("When a riskier hand is acceptable"))
             },
         )
-        put("mainboardSuggestions", array(suggestion(MAINBOARD_TYPES)))
-        put("sideboardSuggestions", array(suggestion(SIDEBOARD_TYPES)))
-        put(
-            "swaps",
-            array(
-                obj(required = listOf("remove", "add", "quantity", "reason", "benefit", "drawbacks")) {
-                    put("remove", pointer("A card of our main deck or sideboard"))
-                    put("add", pointer("The card put in its place"))
-                    put("quantity", positive("Copies swapped"))
-                    put("reason", string(required = true))
-                    put("benefit", string(required = true))
-                    put("drawbacks", string(required = true))
-                },
-            ),
-        )
-        put(
-            "alternativeSideboard",
-            obj(
-                required = listOf("overview", "cards"),
-                description = "A whole sideboard instead of the current one; empty if none is asked for",
-            ) {
-                put("overview", string("Which decks it prepares for and what changes against the current one"))
-                put(
-                    "cards",
-                    array(
-                        obj(required = listOf("card", "quantity", "reason")) {
-                            put("card", pointer("A card of our sideboard or main deck, or one from outside"))
-                            put("quantity", positive("Copies in the proposed sideboard"))
-                            put("reason", string("What the card is there for", required = true))
-                        },
-                        "Every card of the proposed sideboard, each listed once",
-                    ),
-                )
-            },
-        )
+        put("mainboardSuggestions", array(suggestion))
+        if (sideboards.open) {
+            put("openSideboard", sideboard("A whole sideboard for an open metagame"))
+        }
+        if (sideboards.local) {
+            put("localSideboard", sideboard("A whole sideboard against the local metagame"))
+        }
         put("notes", strings("Further advice; may be empty"))
         put("assumptions", strings("What was assumed"))
         put("warnings", strings("Limits of this analysis"))

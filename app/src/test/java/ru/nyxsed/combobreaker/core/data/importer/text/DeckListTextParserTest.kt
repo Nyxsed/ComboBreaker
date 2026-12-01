@@ -62,13 +62,23 @@ class DeckListTextParserTest {
                 Triple("Sol Ring", 1, DeckBoard.MAIN),
                 Triple("Fire // Ice", 1, DeckBoard.MAIN),
                 Triple("Pyroblast", 2, DeckBoard.SIDEBOARD),
-                Triple("Doubling Season", 1, DeckBoard.MAYBEBOARD),
                 Triple("Spirit", 1, DeckBoard.TOKENS),
             ),
             parsed.summary(),
         )
         assertEquals(CardPrinting(setCode = "CMM", collectorNumber = "400"), parsed.cards[2].printing)
         assertEquals(CardPrinting(setCode = "2X2", collectorNumber = "190"), parsed.cards[0].printing)
+    }
+
+    @Test
+    fun `cards of a maybeboard are left out and do not fall into another section`() {
+        val parsed = DeckListTextParser.parse("4 Ponder\n\nConsidering:\n2 Opt\nSB: 1 Duress\n1 Shock\n")
+
+        assertEquals(
+            listOf(Triple("Ponder", 4, DeckBoard.MAIN), Triple("Duress", 1, DeckBoard.SIDEBOARD)),
+            parsed.summary(),
+        )
+        assertEquals(emptyList<String>(), parsed.unrecognizedLines)
     }
 
     @Test

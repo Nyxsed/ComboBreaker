@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.AiJobRow
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ArtBackdrop
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
@@ -120,6 +121,8 @@ data class DeckDetailsActions(
     val onCardClick: (Long) -> Unit = {},
     val onGeneratePlans: () -> Unit = {},
     val onPlay: () -> Unit = {},
+    val onAiJobCancel: (jobId: Long) -> Unit = {},
+    val onAiJobHide: (jobId: Long) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
 )
 
@@ -171,6 +174,8 @@ fun DeckDetailsScreen(
             onCardClick = { cardId -> onOpenCard(deckId, cardId) },
             onGeneratePlans = { onOpenAssistant(deckId) },
             onPlay = { onOpenPlayMode(deckId) },
+            onAiJobCancel = viewModel::onAiJobCancel,
+            onAiJobHide = viewModel::onAiJobHide,
             onActionErrorShown = viewModel::onActionErrorShown,
         ),
         // Created only when the tab is opened, so combos are searched only then.
@@ -282,6 +287,14 @@ fun DeckDetailsContent(
                             }
                             DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
                                 generatePlansButton(actions.onGeneratePlans)
+                                items(state.aiJobs, key = { "ai_job_${it.id}" }) { job ->
+                                    AiJobRow(
+                                        job,
+                                        onCancel = { actions.onAiJobCancel(job.id) },
+                                        onHide = { actions.onAiJobHide(job.id) },
+                                        modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                                    )
+                                }
                                 matchupList(
                                     state.visibleMatchups,
                                     content.matchups.size,

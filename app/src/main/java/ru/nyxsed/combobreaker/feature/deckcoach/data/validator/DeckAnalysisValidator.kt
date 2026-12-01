@@ -1,20 +1,16 @@
 package ru.nyxsed.combobreaker.feature.deckcoach.data.validator
 
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
-import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.AlternativeCardDto
-import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.AlternativeSideboardDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.CardPointerDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DECK_ANALYSIS_SCHEMA_VERSION
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DeckAnalysisDto
+import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.ProposedCardDto
+import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.ProposedSideboardDto
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.SuggestionDto
-import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.SwapDto
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeCard
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.AlternativeSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.Archetype
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.BadHand
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardMention
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSuggestion
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSwap
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachError
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachIssue
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachPart
@@ -29,13 +25,19 @@ import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.HandGuidelines
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.KeyCard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.MulliganStrategy
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.PlanStage
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ProposedCard
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ProposedSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RejectedItem
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ReplacedCard
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestedCard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestionKind
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.WinCondition
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.sideboardWarnings
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeckSnapshot
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardRules
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotCard
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
@@ -118,9 +120,7 @@ class DeckAnalysisValidator @Inject constructor() {
             }
         }
 
-        fun suggestions(part: CoachPart, isMain: Boolean, list: List<SuggestionDto>) = list.mapNotNull { dto ->
-            item(part, "${dto.type}: ${label(snapshot, dto.card)}") { suggestion(dto, isMain, snapshot).withNames(names) }
-        }
+        val requested = RequestedSideboards.of(snapshot.format, generation.usedLocalMeta)
 
         val report = DeckCoachReport(
             deckId = snapshot.deckId,
@@ -148,13 +148,16 @@ class DeckAnalysisValidator @Inject constructor() {
                 valuableCards = mentions(CoachPart.VALUABLE_CARD, "", answer.mulligan.valuableCardRefs),
                 riskyKeeps = answer.mulligan.riskyKeeps.texts(),
             ),
-            mainboardSuggestions = suggestions(CoachPart.MAIN_SUGGESTION, true, answer.mainboardSuggestions),
-            sideboardSuggestions = suggestions(CoachPart.SIDE_SUGGESTION, false, answer.sideboardSuggestions),
-            alternativeSideboard = alternativeSideboard(answer.alternativeSideboard, snapshot, names, rejected),
-            swaps = answer.swaps.mapNotNull { dto ->
-                item(CoachPart.SWAP, "${label(snapshot, dto.remove)} → ${label(snapshot, dto.add)}") {
-                    swap(dto, snapshot).withNames(names)
+            mainboardSuggestions = answer.mainboardSuggestions.mapNotNull { dto ->
+                item(CoachPart.MAIN_SUGGESTION, "${dto.type}: ${label(snapshot, dto.card)}") {
+                    suggestion(dto, snapshot).withNames(names)
                 }
+            },
+            openSideboard = answer.openSideboard?.takeIf { requested.open }?.let {
+                sideboard(CoachPart.OPEN_SIDEBOARD, it, snapshot, names, rejected)
+            },
+            localSideboard = answer.localSideboard?.takeIf { requested.local }?.let {
+                sideboard(CoachPart.LOCAL_SIDEBOARD, it, snapshot, names, rejected)
             },
             notes = answer.notes.texts(),
             assumptions = answer.assumptions.texts(),
@@ -194,7 +197,10 @@ class DeckAnalysisValidator @Inject constructor() {
             is OpeningHandValidator.Result.Invalid -> reject(result.issue)
         }
 
-    /** A card of the deck or one from outside it. */
+    /**
+     * A card of the deck or one from outside it. The AI does not see the sideboard, so a card of
+     * it is named like any other outside card; the app knows that the deck has it.
+     */
     private fun resolve(pointer: CardPointerDto, snapshot: DeckSnapshot): SuggestedCard {
         val ref = pointer.cardRef?.trim()?.ifEmpty { null }
         val name = pointer.name?.trim()?.ifEmpty { null }
@@ -206,8 +212,13 @@ class DeckAnalysisValidator @Inject constructor() {
                 SuggestedCard(inDeck = mention(card))
             }
             name != null -> {
-                if (snapshot.cards.any { isSameName(name, it.name) }) reject(CoachIssue.AlreadyInDeck(name))
-                SuggestedCard(external = ExternalCard(name))
+                val owned = snapshot.cards.filter { isSameName(name, it.name) }
+                when {
+                    owned.isEmpty() -> SuggestedCard(external = ExternalCard(name))
+                    owned.all { it.section == SnapshotSection.SIDEBOARD } ->
+                        SuggestedCard(inDeck = mention(owned.first()))
+                    else -> reject(CoachIssue.AlreadyInDeck(name))
+                }
             }
             else -> reject(CoachIssue.UnclearCard)
         }
@@ -216,22 +227,17 @@ class DeckAnalysisValidator @Inject constructor() {
     private fun isSameName(first: String, second: String): Boolean =
         CardNames.matchKeys(first).any { it in CardNames.matchKeys(second) }
 
-    private fun suggestion(dto: SuggestionDto, isMain: Boolean, snapshot: DeckSnapshot): CardSuggestion {
+    private fun suggestion(dto: SuggestionDto, snapshot: DeckSnapshot): CardSuggestion {
         if (dto.reason.isBlank()) reject(CoachIssue.EmptyText)
         if (dto.quantity != null && dto.quantity < 1) reject(CoachIssue.MissingQuantity)
         val kind = SuggestionKind.valueOf(dto.type.uppercase())
-        val pointer = dto.card?.takeIf { !it.cardRef.isNullOrBlank() || !it.name.isNullOrBlank() }
-        if (pointer == null) {
-            if (kind != SuggestionKind.MISSING_ANSWERS) reject(CoachIssue.UnclearCard)
-            return CardSuggestion(kind, null, dto.quantity, dto.reason.trim(), dto.tradeoffs.trim())
-        }
-        val card = resolve(pointer, snapshot)
+        val card = resolve(dto.card, snapshot)
         val inDeck = card.inDeck
         val section = inDeck?.section
         var quantity = dto.quantity
 
-        fun requireSection(vararg allowed: SnapshotSection) {
-            if (section == null || section !in allowed) reject(CoachIssue.WrongSection(card.name))
+        fun requireSection(allowed: SnapshotSection) {
+            if (section != allowed) reject(CoachIssue.WrongSection(card.name))
         }
 
         fun requireQuantity(): Int = quantity ?: reject(CoachIssue.MissingQuantity)
@@ -243,14 +249,11 @@ class DeckAnalysisValidator @Inject constructor() {
 
         when (kind) {
             SuggestionKind.ADD -> {
-                // The main deck takes cards of the sideboard or new ones; the sideboard the reverse.
-                val source = if (isMain) SnapshotSection.SIDEBOARD else SnapshotSection.MAINBOARD
-                if (section != null) requireSection(source)
-                val target = if (isMain) SnapshotSection.MAINBOARD else SnapshotSection.SIDEBOARD
-                checkRoom(card, requireQuantity(), target, snapshot)
+                // The main deck takes new cards, also those that are in the sideboard now.
+                if (section != null) requireSection(SnapshotSection.SIDEBOARD)
+                checkRoom(card, requireQuantity(), SnapshotSection.MAINBOARD, snapshot)
             }
             SuggestionKind.INCREASE -> {
-                if (!isMain) reject(CoachIssue.WrongSection(card.name))
                 requireSection(SnapshotSection.MAINBOARD)
                 checkRoom(card, requireQuantity(), SnapshotSection.MAINBOARD, snapshot)
             }
@@ -263,17 +266,41 @@ class DeckAnalysisValidator @Inject constructor() {
                 quantity = quantity ?: checkNotNull(inDeck).copies
                 requireAvailable(checkNotNull(inDeck).copies)
             }
-            SuggestionKind.RARELY_USEFUL -> {
-                requireSection(SnapshotSection.SIDEBOARD)
-                if (quantity != null) requireAvailable(checkNotNull(inDeck).copies)
-            }
-            SuggestionKind.REDISTRIBUTE -> {
-                requireSection(SnapshotSection.SIDEBOARD, SnapshotSection.MAINBOARD)
-                requireAvailable(checkNotNull(inDeck).copies)
-            }
-            SuggestionKind.MISSING_ANSWERS -> Unit
         }
-        return CardSuggestion(kind, card, quantity, dto.reason.trim(), dto.tradeoffs.trim())
+        val replaces = if (kind == SuggestionKind.ADD || kind == SuggestionKind.INCREASE) {
+            replaced(dto, card, requireQuantity(), snapshot)
+        } else {
+            emptyList()
+        }
+        return CardSuggestion(kind, card, quantity, dto.reason.trim(), dto.tradeoffs.trim(), replaces)
+    }
+
+    /**
+     * What goes out for [quantity] new copies of [card]: as many cards of the main deck. A main
+     * deck that is still too small may take cards without losing as many.
+     */
+    private fun replaced(
+        dto: SuggestionDto,
+        card: SuggestedCard,
+        quantity: Int,
+        snapshot: DeckSnapshot,
+    ): List<ReplacedCard> {
+        fun wrong(): Nothing = reject(CoachIssue.BadReplacement(card.name))
+
+        val result = dto.replaces.map { entry ->
+            val out = card(snapshot, entry.cardRef.trim())
+            if (out.section != SnapshotSection.MAINBOARD) wrong()
+            if (isSameName(out.name, card.name)) reject(CoachIssue.SameCard(out.name))
+            if (entry.quantity < 1 || entry.quantity > out.quantity) wrong()
+            ReplacedCard(mention(out), entry.quantity)
+        }
+        if (result.distinctBy { it.card.cardId }.size != result.size) wrong()
+        val total = result.sumOf { it.quantity }
+        val minimum = (SideboardRules.of(snapshot.format) as? SideboardRules.Constructed)?.minimumMainDeck
+        val isShort = minimum != null &&
+            snapshot.cardsOf(SnapshotSection.MAINBOARD).sumOf { it.quantity } < minimum
+        if (total > quantity || total < quantity && !isShort) wrong()
+        return result
     }
 
     /**
@@ -292,61 +319,37 @@ class DeckAnalysisValidator @Inject constructor() {
         if (entries.sumOf { it.quantity } + newCopies > limit) reject(CoachIssue.OverCopyLimit(card.name, limit))
     }
 
-    private fun swap(dto: SwapDto, snapshot: DeckSnapshot): CardSwap {
-        if (dto.reason.isBlank()) reject(CoachIssue.EmptyText)
-        val remove = resolve(dto.remove, snapshot)
-        val removed = remove.inDeck?.takeIf { it.section in MOVABLE } ?: reject(CoachIssue.WrongSection(remove.name))
-        val add = resolve(dto.add, snapshot)
-        if (isSameName(remove.name, add.name)) reject(CoachIssue.SameCard(add.name))
-        if (dto.quantity < 1) reject(CoachIssue.MissingQuantity)
-        if (dto.quantity > removed.copies) {
-            reject(CoachIssue.TooManyCopies(remove.name, dto.quantity, removed.copies))
-        }
-        val addedSection = add.inDeck?.section
-        if (addedSection != null && addedSection !in MOVABLE) reject(CoachIssue.WrongSection(add.name))
-        // The new card takes the place of the removed one.
-        checkRoom(add, dto.quantity, removed.section, snapshot)
-        return CardSwap(remove, add, dto.quantity, dto.reason.trim(), dto.benefit.trim(), dto.drawbacks.trim())
-    }
-
-    /**
-     * The proposed sideboard of the cards that passed. Anything the model sends for a format
-     * without one is ignored: it was not asked for.
-     */
-    private fun alternativeSideboard(
-        dto: AlternativeSideboardDto,
+    /** A proposed sideboard of the cards that passed; `null` if none of it can be shown. */
+    private fun sideboard(
+        part: CoachPart,
+        dto: ProposedSideboardDto,
         snapshot: DeckSnapshot,
         names: CardRefNames,
         rejected: MutableList<RejectedItem>,
-    ): AlternativeSideboard? {
-        val current = snapshot.cardsOf(SnapshotSection.SIDEBOARD).sumOf { it.quantity }
-        val size = CopyLimits.alternativeSideboardSize(snapshot.format, current) ?: return null
-        val cards = mutableListOf<AlternativeCard>()
+    ): ProposedSideboard? {
+        val size = CopyLimits.sideboardSize(snapshot.format) ?: return null
+        val cards = mutableListOf<ProposedCard>()
         dto.cards.forEach { entry ->
             try {
-                cards += alternativeCard(entry, cards, snapshot).let { it.copy(reason = names.apply(it.reason)) }
+                cards += proposedCard(entry, cards, snapshot).let { it.copy(reason = names.apply(it.reason)) }
             } catch (e: Rejection) {
-                rejected += RejectedItem(CoachPart.ALTERNATIVE_SIDEBOARD, label(snapshot, entry.card), e.issue)
+                rejected += RejectedItem(part, label(snapshot, entry.card), e.issue)
             }
         }
         val count = cards.sumOf { it.quantity }
         if (count > size) {
-            rejected += RejectedItem(
-                CoachPart.ALTERNATIVE_SIDEBOARD,
-                "",
-                CoachIssue.SideboardTooLarge(count, size),
-            )
+            rejected += RejectedItem(part, "", CoachIssue.SideboardTooLarge(count, size))
             return null
         }
         if (cards.isEmpty()) return null
-        return AlternativeSideboard(names.apply(dto.overview.trim()), cards, size)
+        return ProposedSideboard(names.apply(dto.overview.trim()), cards, size)
     }
 
-    private fun alternativeCard(
-        dto: AlternativeCardDto,
-        accepted: List<AlternativeCard>,
+    private fun proposedCard(
+        dto: ProposedCardDto,
+        accepted: List<ProposedCard>,
         snapshot: DeckSnapshot,
-    ): AlternativeCard {
+    ): ProposedCard {
         if (dto.reason.isBlank()) reject(CoachIssue.EmptyText)
         if (dto.quantity < 1) reject(CoachIssue.MissingQuantity)
         val card = resolve(dto.card, snapshot)
@@ -362,7 +365,7 @@ class DeckAnalysisValidator @Inject constructor() {
         val known = entries.firstOrNull()
         val limit = CopyLimits.of(snapshot.format, card.name, known?.typeLine, known?.oracleText)
         if (limit != null && outside + dto.quantity > limit) reject(CoachIssue.OverCopyLimit(card.name, limit))
-        return AlternativeCard(
+        return ProposedCard(
             card = card,
             quantity = dto.quantity,
             reason = dto.reason.trim(),
@@ -380,6 +383,7 @@ class DeckAnalysisValidator @Inject constructor() {
             add(CoachWarning.FewGoodHands(report.goodHands.size))
         }
         if (report.keyCards.isEmpty()) add(CoachWarning.NoKeyCards)
+        addAll(sideboardWarnings(report))
         val texts = listOf(report.summary, report.gamePlan) + report.notes + report.stages.map { it.text }
         if (report.sources.isEmpty() && texts.any { PERCENTAGE.containsMatchIn(it) }) {
             add(CoachWarning.UnverifiedPercentages)
@@ -394,9 +398,6 @@ class DeckAnalysisValidator @Inject constructor() {
 
     private fun CardSuggestion.withNames(names: CardRefNames) =
         copy(reason = names.apply(reason), tradeoffs = names.apply(tradeoffs))
-
-    private fun CardSwap.withNames(names: CardRefNames) =
-        copy(reason = names.apply(reason), benefit = names.apply(benefit), drawbacks = names.apply(drawbacks))
 
     private fun List<String>.clean() = map { it.trim() }.filter { it.isNotEmpty() }
 

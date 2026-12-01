@@ -16,8 +16,9 @@ data class ParsedDeckList(
  *
  * Supported:
  * - card lines `4 Lightning Bolt`, `4x Lightning Bolt`, `1 Sol Ring (CMM) 400`, `1 Card (SET) 12 *F*`;
- * - section headers `Commander`, `Companion`, `Deck`/`Main`/`Mainboard`, `Sideboard`, `Maybeboard`,
+ * - section headers `Commander`, `Companion`, `Deck`/`Main`/`Mainboard`, `Sideboard`,
  *   `Tokens` (case-insensitive, optional `//` prefix and `:` suffix);
+ * - sections the app does not keep (`Maybeboard`, `Considering`): their cards are left out;
  * - `SB: 2 Card` sideboard prefix (MTGO);
  * - MTGO layout without headers, where a blank line separates the main deck from the sideboard;
  * - Arena `About` / `Name <deck name>` block.
@@ -36,7 +37,6 @@ object DeckListTextParser {
         listOf("companion", "companions").forEach { put(it, DeckBoard.COMPANION) }
         listOf("deck", "main", "mainboard", "main deck", "maindeck").forEach { put(it, DeckBoard.MAIN) }
         listOf("sideboard", "side", "side board").forEach { put(it, DeckBoard.SIDEBOARD) }
-        listOf("maybeboard", "maybe", "considering").forEach { put(it, DeckBoard.MAYBEBOARD) }
         listOf("tokens", "token").forEach { put(it, DeckBoard.TOKENS) }
         listOf("signature spells", "signature spell", "signaturespells").forEach { put(it, DeckBoard.SIGNATURE_SPELLS) }
         listOf("attractions", "attraction").forEach { put(it, DeckBoard.ATTRACTIONS) }
@@ -47,12 +47,18 @@ object DeckListTextParser {
         put("about", null)
     }
 
+    /** Headers of sections the app does not keep. */
+    private val SKIPPED_HEADERS = setOf("maybeboard", "maybe", "considering")
+
     fun parse(text: String): ParsedDeckList {
         val lines = text.lines().map { it.trim() }
-        val hasHeaders = lines.any { headerOf(it) != null || it.equals("about", ignoreCase = true) }
+        val hasHeaders = lines.any {
+            headerOf(it) != null || headerKey(it) in SKIPPED_HEADERS || it.equals("about", ignoreCase = true)
+        }
 
         var board = DeckBoard.MAIN
         var inAbout = false
+        var isSkipping = false
         var name: String? = null
         var seenCardInCurrentBlock = false
         var switchedToSideboardByBlankLine = false
@@ -70,7 +76,14 @@ object DeckListTextParser {
                 continue
             }
             val header = headerKey(line)
+            if (header != null && header in SKIPPED_HEADERS) {
+                isSkipping = true
+                inAbout = false
+                seenCardInCurrentBlock = false
+                continue
+            }
             if (header != null && header in HEADERS) {
+                isSkipping = false
                 inAbout = header == "about"
                 HEADERS[header]?.let { board = it }
                 seenCardInCurrentBlock = false
@@ -81,6 +94,8 @@ object DeckListTextParser {
                 continue
             }
             if (line.startsWith("//") || line.startsWith("#")) continue
+            // A card marked as of the sideboard is of the sideboard wherever it stands.
+            if (isSkipping && !SIDEBOARD_PREFIX.containsMatchIn(line)) continue
 
             val sideboardPrefixed = SIDEBOARD_PREFIX.containsMatchIn(line)
             val card = parseCardLine(line.replace(SIDEBOARD_PREFIX, ""))

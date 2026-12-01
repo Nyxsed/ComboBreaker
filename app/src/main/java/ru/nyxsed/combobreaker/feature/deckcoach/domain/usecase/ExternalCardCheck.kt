@@ -3,7 +3,6 @@ package ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MtgColor
-import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CardSuggestion
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachIssue
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachPart
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachValidation
@@ -12,8 +11,10 @@ import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CopyLimits
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckCoachReport
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ExternalCard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ExternalCheck
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ProposedSideboard
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RejectedItem
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestedCard
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.sideboardWarnings
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardCatalog
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLegality
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLookup
@@ -47,7 +48,8 @@ class VerifyExternalCardsUseCase @Inject constructor(
     }
 
     private companion object {
-        const val MAX_LOOKUPS = 40
+        /** Two sideboards of mostly outside cards and the ideas for the main deck. */
+        const val MAX_LOOKUPS = 60
     }
 }
 
@@ -57,11 +59,11 @@ object ExternalCardRules {
     fun key(name: String): String = CardNames.normalize(name)
 
     /** The names of all cards from outside the deck. */
-    fun names(report: DeckCoachReport): List<String> =
-        ((report.mainboardSuggestions + report.sideboardSuggestions).mapNotNull { it.card } +
-            report.swaps.flatMap { listOf(it.remove, it.add) } +
-            report.alternativeSideboard?.cards.orEmpty().map { it.card })
-            .mapNotNull { it.external?.name }
+    fun names(report: DeckCoachReport): List<String> = cards(report).mapNotNull { it.external?.name }
+
+    private fun cards(report: DeckCoachReport): List<SuggestedCard> =
+        report.mainboardSuggestions.map { it.card } +
+            listOfNotNull(report.openSideboard, report.localSideboard).flatMap { it.cards }.map { it.card }
 
     /** @return [validation] with the cards marked, and the items about unusable cards moved to the rejected. */
     fun apply(validation: CoachValidation, snapshot: DeckSnapshot, lookups: Map<String, CardLookup>): CoachValidation {
@@ -90,52 +92,44 @@ object ExternalCardRules {
             }
         }
 
-        fun suggestions(part: CoachPart, list: List<CardSuggestion>) = list.mapNotNull { suggestion ->
-            val card = suggestion.card ?: return@mapNotNull suggestion
-            val (checked, issue) = check(card, suggestion.quantity)
+        val suggestions = report.mainboardSuggestions.mapNotNull { suggestion ->
+            val (checked, issue) = check(suggestion.card, suggestion.quantity)
             if (issue == null) {
                 suggestion.copy(card = checked)
             } else {
-                rejected += RejectedItem(part, card.name, issue)
+                rejected += RejectedItem(CoachPart.MAIN_SUGGESTION, suggestion.card.name, issue)
                 null
             }
         }
 
-        val swaps = report.swaps.mapNotNull { swap ->
-            val (added, issue) = check(swap.add, swap.quantity)
-            if (issue == null) {
-                swap.copy(add = added)
-            } else {
-                rejected += RejectedItem(CoachPart.SWAP, "${swap.remove.name} → ${swap.add.name}", issue)
-                null
-            }
-        }
-        val alternative = report.alternativeSideboard?.let { sideboard ->
+        fun sideboard(part: CoachPart, sideboard: ProposedSideboard?): ProposedSideboard? {
+            if (sideboard == null) return null
             val cards = sideboard.cards.mapNotNull { entry ->
                 val (checked, issue) = check(entry.card, entry.quantity)
                 if (issue == null) {
                     entry.copy(card = checked)
                 } else {
-                    rejected += RejectedItem(CoachPart.ALTERNATIVE_SIDEBOARD, entry.card.name, issue)
+                    rejected += RejectedItem(part, entry.card.name, issue)
                     null
                 }
             }
-            sideboard.copy(cards = cards).takeIf { cards.isNotEmpty() }
+            return sideboard.copy(cards = cards).takeIf { cards.isNotEmpty() }
         }
+
         val checkedReport = report.copy(
-            alternativeSideboard = alternative,
-            mainboardSuggestions = suggestions(CoachPart.MAIN_SUGGESTION, report.mainboardSuggestions),
-            sideboardSuggestions = suggestions(CoachPart.SIDE_SUGGESTION, report.sideboardSuggestions),
-            swaps = swaps,
+            mainboardSuggestions = suggestions,
+            openSideboard = sideboard(CoachPart.OPEN_SIDEBOARD, report.openSideboard),
+            localSideboard = sideboard(CoachPart.LOCAL_SIDEBOARD, report.localSideboard),
         )
-        val unverified = ((checkedReport.mainboardSuggestions + checkedReport.sideboardSuggestions)
-            .mapNotNull { it.card } + checkedReport.swaps.map { it.add } +
-            checkedReport.alternativeSideboard?.cards.orEmpty().map { it.card })
+        val unverified = cards(checkedReport)
             .mapNotNull { it.external }
             .filter { it.check == ExternalCheck.UNVERIFIED }
             .distinctBy { key(it.name) }
             .size
-        val warnings = validation.warnings.filterNot { it is CoachWarning.UnverifiedCards } +
+        // The cards left out may have made a sideboard incomplete.
+        val warnings = validation.warnings.filterNot {
+            it is CoachWarning.UnverifiedCards || it is CoachWarning.IncompleteSideboard
+        } + sideboardWarnings(checkedReport) +
             listOfNotNull(CoachWarning.UnverifiedCards(unverified).takeIf { unverified > 0 })
         return validation.copy(report = checkedReport, rejected = rejected, warnings = warnings)
     }

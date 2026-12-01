@@ -30,6 +30,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DeckAnalysisSchema
 import ru.nyxsed.combobreaker.feature.deckcoach.data.prompt.DeckCoachPromptBuilder
 import ru.nyxsed.combobreaker.feature.deckcoach.data.repository.OfflineDeckCoachRepository
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.DeckAnalysisParameters
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.JsonSchema
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseResult
@@ -46,7 +47,10 @@ class DeckCoachPromptAndParserTest {
         val prompt = builder.analyzeDeck(CoachFixtures.snapshot, DeckAnalysisParameters(answerLanguage = "Russian"), null)
 
         assertTrue(prompt.content.contains("MB_002"))
-        assertTrue(prompt.content.contains("SB_002"))
+        // The sideboard is not sent, neither its references nor its cards.
+        assertFalse(prompt.taskMessage.contains("SB_002"))
+        assertFalse(prompt.taskMessage.contains("Pyroblast"))
+        assertFalse(prompt.taskMessage.contains("SIDEBOARD ("))
         assertTrue(prompt.content.contains(CoachFixtures.snapshot.fingerprint))
         assertTrue(prompt.content.contains("London mulligan"))
         assertTrue(prompt.content.contains("Write the texts in Russian"))
@@ -68,34 +72,36 @@ class DeckCoachPromptAndParserTest {
     }
 
     @Test
-    fun `the saved metagame of the format is sent only when asked to`() {
-        val sent = builder.analyzeDeck(CoachFixtures.snapshot, DeckAnalysisParameters(), null, "Many Elves")
-        val kept = builder.analyzeDeck(
-            CoachFixtures.snapshot,
-            DeckAnalysisParameters(includeLocalMeta = false),
-            null,
-            "Many Elves",
-        )
+    fun `without a local metagame only the sideboard for an open one is asked for`() {
+        val prompt = builder.analyzeDeck(CoachFixtures.snapshot, DeckAnalysisParameters(), null, " ")
 
-        assertTrue(sent.content.contains("=== LOCAL METAGAME (from the player) ===\nMany Elves"))
-        assertFalse(kept.content.contains("LOCAL METAGAME"))
+        assertTrue("\"openSideboard\": for an open metagame" in prompt.instructions)
+        assertTrue("exactly 15 cards" in prompt.instructions)
+        assertFalse("localSideboard" in prompt.taskMessage + prompt.schemaMessage)
+        assertFalse("LOCAL METAGAME" in prompt.content)
     }
 
     @Test
-    fun `the alternative sideboard is asked for against the sent metagame or an open one`() {
-        fun instructions(parameters: DeckAnalysisParameters, meta: String?) =
-            builder.analyzeDeck(CoachFixtures.snapshot, parameters, null, meta).instructions
+    fun `a local metagame adds a second sideboard and is for that one only`() {
+        val prompt = builder.analyzeDeck(CoachFixtures.snapshot, DeckAnalysisParameters(), null, "Many Elves")
 
-        val saved = instructions(DeckAnalysisParameters(), "Many Elves")
-        val typed = instructions(DeckAnalysisParameters(localMetaNotes = "Many flyers"), null)
-        val switchedOff = instructions(DeckAnalysisParameters(includeLocalMeta = false), "Many Elves")
+        assertTrue("\"localSideboard\": against the decks" in prompt.instructions)
+        assertTrue("Build \"openSideboard\" as if you had not read it" in prompt.instructions)
+        assertTrue("\nMany Elves" in prompt.content)
+        assertTrue("\"localSideboard\"" in prompt.schemaMessage)
+    }
 
-        listOf(saved, typed).forEach {
-            assertTrue("whole sideboard of 15 cards" in it)
-            assertTrue("metagame the player describes" in it)
-            assertFalse("open metagame" in it)
-        }
-        assertTrue("open metagame" in switchedOff)
+    @Test
+    fun `a format without a sideboard gets no sideboard task and no metagame`() {
+        val deck = CoachFixtures.snapshot.copy(format = DeckFormat.COMMANDER)
+
+        val prompt = builder.analyzeDeck(deck, DeckAnalysisParameters(), null, "Many Elves")
+
+        assertTrue("do not give any advice about a sideboard" in prompt.instructions)
+        val text = prompt.taskMessage + prompt.schemaMessage
+        assertFalse("openSideboard" in text)
+        assertFalse("localSideboard" in text)
+        assertFalse("Many Elves" in text)
     }
 
     /** The schema and the DTOs are written separately: this keeps them in step. */
@@ -119,15 +125,20 @@ class DeckCoachPromptAndParserTest {
                 check(descriptor.getElementDescriptor(0), schema.getValue("items").jsonObject, "$path[]")
             }
         }
-        check(DeckAnalysisDto.serializer().descriptor, DeckAnalysisSchema.SCHEMA, "analysis")
+        val schema = DeckAnalysisSchema.of(RequestedSideboards(open = true, local = true))
+        check(DeckAnalysisDto.serializer().descriptor, schema, "analysis")
     }
 
     @Test
     fun `an answer inside a code block is read, and a broken or foreign one is not`() {
-        assertTrue(parser.parse("Here you go:\n```json\n${CoachFixtures.json()}\n```") is ParseResult.Success)
-        assertTrue(parser.parse("I cannot help with that.") is ParseResult.Failure)
-        assertTrue(parser.parse("""{"schemaVersion":1}""") is ParseResult.Failure)
-        assertTrue(parser.parse(CoachFixtures.json().replace("\"swaps\":[]", "\"swaps\":{}")) is ParseResult.Failure)
+        val sideboards = RequestedSideboards(open = true, local = false)
+        fun parse(text: String) = parser.parse(text, sideboards)
+
+        assertTrue(parse("Here you go:\n```json\n${CoachFixtures.json()}\n```") is ParseResult.Success)
+        assertTrue(parse("I cannot help with that.") is ParseResult.Failure)
+        assertTrue(parse("""{"schemaVersion":2}""") is ParseResult.Failure)
+        val broken = CoachFixtures.json().replace("\"mainboardSuggestions\":[]", "\"mainboardSuggestions\":{}")
+        assertTrue(parse(broken) is ParseResult.Failure)
     }
 }
 

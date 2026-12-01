@@ -15,6 +15,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ChangeExplanation
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.GenerationInfo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PendingPlan
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.AiMatchupRepository
@@ -50,7 +51,10 @@ class OfflineAiMatchupRepository @Inject constructor(
         generatedAt = generation.generatedAtMillis,
         payload = json.encodeToString(
             Payload.serializer(),
-            Payload(generation, explanations, assumptions, warnings, sources, sourceOrigin, opponentDescription),
+            Payload(
+                generation, explanations, assumptions, warnings, sources, sourceOrigin, opponentDescription,
+                isCopy, pending,
+            ),
         ),
     )
 
@@ -66,6 +70,8 @@ class OfflineAiMatchupRepository @Inject constructor(
             sources = stored.sources,
             sourceOrigin = stored.sourceOrigin,
             opponentDescription = stored.opponentDescription,
+            isCopy = stored.isCopy,
+            pending = stored.pending,
         )
     } catch (_: SerializationException) {
         null
@@ -83,5 +89,7 @@ class OfflineAiMatchupRepository @Inject constructor(
         val sources: List<ResearchSource> = emptyList(),
         val sourceOrigin: SourceOrigin = SourceOrigin.NONE,
         val opponentDescription: String = "",
+        val isCopy: Boolean = false,
+        val pending: PendingPlan? = null,
     )
 }

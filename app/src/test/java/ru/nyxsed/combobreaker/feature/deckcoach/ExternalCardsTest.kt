@@ -6,6 +6,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -23,6 +24,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.data.repository.ScryfallCardCata
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachIssue
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachWarning
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ExternalCheck
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachPart
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLegality
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLookup
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.usecase.ExternalCardRules
@@ -50,7 +52,7 @@ class ExternalCardsTest {
     ) = CardLookup.Found(name, "oracle", "Instant", colors, mapOf(format to legality), "https://scryfall.com/card/x")
 
     private fun adding(vararg cards: Pair<String, Int>) = validate(
-        json(side = cards.joinToString(",") { suggestion("add", named(it.first), it.second) }),
+        json(main = cards.joinToString(",") { suggestion("add", named(it.first), it.second) }),
     )
 
     private fun apply(vararg lookups: Pair<String, CardLookup>, cards: List<Pair<String, Int>>) =
@@ -64,7 +66,7 @@ class ExternalCardsTest {
     fun `a found card is shown as verified with its page`() {
         val result = apply("Duress" to found("Duress"), cards = listOf("Duress" to 2))
 
-        val card = result.report!!.sideboardSuggestions.single().card!!.external!!
+        val card = result.report!!.mainboardSuggestions.single().card.external!!
         assertEquals(ExternalCheck.VERIFIED, card.check)
         assertEquals("https://scryfall.com/card/x", card.pageUrl)
     }
@@ -79,7 +81,7 @@ class ExternalCardsTest {
             cards = listOf("Invented Card" to 1, "Banned" to 1, "Many" to 5, "Pyroblaster" to 1),
         )
 
-        assertEquals(emptyList<Any>(), result.report!!.sideboardSuggestions)
+        assertEquals(emptyList<Any>(), result.report!!.mainboardSuggestions)
         assertEquals(
             listOf(
                 // Five copies are already too many before the card is looked up.
@@ -93,12 +95,13 @@ class ExternalCardsTest {
     }
 
     @Test
-    fun `outside cards of the alternative sideboard are checked like any other`() {
+    fun `outside cards of the proposed sideboards are checked like any other`() {
         val validation = validate(
             json(
-                alternative = listOf(sideboardCard(named("Duress"), 2), sideboardCard(named("Banned"), 1))
-                    .joinToString(","),
+                open = sideboardCard(named("Duress"), 2),
+                local = sideboardCard(named("Banned"), 1),
             ),
+            usedLocalMeta = true,
         )
         assertEquals(listOf("Duress", "Banned"), ExternalCardRules.names(validation.report!!))
 
@@ -111,7 +114,10 @@ class ExternalCardsTest {
             ),
         )
 
-        val card = result.report!!.alternativeSideboard!!.cards.single().card.external!!
+        val card = result.report!!.openSideboard!!.cards.single().card.external!!
+        // Its only card is gone, so there is nothing left of the second sideboard.
+        assertNull(result.report!!.localSideboard)
+        assertTrue(CoachWarning.IncompleteSideboard(CoachPart.LOCAL_SIDEBOARD, 0, 15) in result.warnings)
         assertEquals("Duress" to ExternalCheck.VERIFIED, card.name to card.check)
         assertEquals(listOf(CoachIssue.NotLegal("Banned")), result.rejected.map { it.issue })
     }
@@ -120,7 +126,7 @@ class ExternalCardsTest {
     fun `a card that could not be checked stays unverified, with a warning`() {
         val result = apply("Duress" to CardLookup.Unavailable, cards = listOf("Duress" to 1))
 
-        assertEquals(ExternalCheck.UNVERIFIED, result.report!!.sideboardSuggestions.single().card!!.external!!.check)
+        assertEquals(ExternalCheck.UNVERIFIED, result.report!!.mainboardSuggestions.single().card.external!!.check)
         assertEquals(listOf(CoachWarning.UnverifiedCards(1)), result.warnings.filterIsInstance<CoachWarning.UnverifiedCards>())
     }
 
@@ -132,6 +138,7 @@ class ExternalCardsTest {
                 1,
                 DeckBoard.COMMANDER,
             ),
+            DeckCard(Card(2, "Mountain", typeLine = "Basic Land — Mountain"), 99, DeckBoard.MAIN),
         )
         val deck = DeckSnapshotFactory.create(
             TestData.deck(1, "Goblins", DeckFormat.COMMANDER),
@@ -140,7 +147,8 @@ class ExternalCardsTest {
         val validation = validate(
             json(
                 fingerprint = deck.fingerprint, format = "commander", keyCards = "", goodHands = "", badHands = "",
-                main = suggestion("add", named("Counterspell"), 1),
+                open = null,
+                main = suggestion("add", named("Counterspell"), 1, replaces = CoachFixtures.replaced("MB_001" to 1)),
             ).replace(""""cardRefs":["MB_001","MB_002"]""", """"cardRefs":[]""")
                 .replace(""""valuableCardRefs":["MB_002"]""", """"valuableCardRefs":[]"""),
             deck,

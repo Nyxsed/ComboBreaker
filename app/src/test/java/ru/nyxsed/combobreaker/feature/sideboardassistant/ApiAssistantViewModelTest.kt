@@ -23,8 +23,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.core.background.ForegroundBackgroundWork
-import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
+import ru.nyxsed.combobreaker.core.domain.background.AiNotice
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobState
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PendingPlan
+import ru.nyxsed.combobreaker.testutil.TestSideboardAi
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.PromptBuilder
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.DeepSeekProvider
@@ -44,6 +46,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMMo
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResponse
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResult
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObservePreparedOpponentsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
@@ -53,11 +56,10 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LLMProvi
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SaveAiMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantQuestion
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantStep
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantUiState
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.GenerationFailure
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.GenerationFailure
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.Generations
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.PlanStatus
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.SideboardAssistantViewModel
@@ -88,6 +90,7 @@ class ApiAssistantViewModelTest {
     private val settings = FakeAiSettingsRepository()
     private val keys = FakeApiKeyStore()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private lateinit var side: TestSideboardAi
 
     @Before
     fun setUp() {
@@ -116,6 +119,10 @@ class ApiAssistantViewModelTest {
     private fun viewModel(vararg providers: LLMProvider): SideboardAssistantViewModel {
         val validator = SideboardRecommendationValidator()
         val observeSnapshot = ObserveDeckSnapshotUseCase(decks)
+        side = TestSideboardAi(
+            scope, decks, matchups, ai,
+            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList()), TestData.CLOCK),
+        )
         val viewModel = SideboardAssistantViewModel(
             SavedStateHandle(mapOf("deckId" to 1L)),
             observeSnapshot,
@@ -123,16 +130,19 @@ class ApiAssistantViewModelTest {
             PromptBuilder(),
             AiResponseParser(),
             validator,
+            side.readPlan,
+            side.readDiscovery,
             FindSameNameMatchupsUseCase(matchups),
             FindDeckMatchupUseCase(matchups),
-            SaveAiMatchupUseCase(observeSnapshot, validator, SaveMatchupUseCase(decks, matchups), ai),
+            side.saveAiMatchup,
             PendingAiDraftStore(),
-            GenerateAiAnswerUseCase(settings, keys, LLMProviders(providers.toList()), TestData.CLOCK),
+            side.jobs,
+            side.runner,
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, FakeMatchupCommentRepository(), ai, TestData.CLOCK),
             FakeMetagameRepository(),
-            ForegroundBackgroundWork {},
+            ObservePreparedOpponentsUseCase(matchups),
         )
         viewModel.uiState.launchIn(scope)
         return viewModel
@@ -181,25 +191,23 @@ class ApiAssistantViewModelTest {
     }
 
     @Test
-    fun `a gemini answer is previewed and saved only on request`() = runBlocking {
+    fun `a gemini answer is saved as a matchup on its own`() = runBlocking {
         configure(AIProviderType.GEMINI)
         respond(200, geminiBody(AssistantFixtures.planJson()))
         val viewModel = viewModel(gemini())
 
         viewModel.askDirect()
         viewModel.onSendConfirm()
-        val preview = viewModel.await { it.session.step == AssistantStep.PREVIEW }
+        val preview = viewModel.await { it.openPlan?.status == PlanStatus.SAVED }
 
-        assertEquals(PlanStatus.READY, preview.openPlan!!.status)
+        assertEquals(AssistantStep.PREVIEW, preview.session.step)
         val generation = preview.openPlan!!.draft!!.generation!!
         assertEquals(AIInteractionMode.API, generation.interaction)
         assertEquals(AIProviderType.GEMINI, generation.provider)
         assertEquals("m-1-001", generation.model)
-        assertTrue(matchups.created.isEmpty())
-
-        viewModel.onSaveRequest()
-        viewModel.await { it.openPlan?.status == PlanStatus.SAVED }
         assertEquals(1, matchups.created.size)
+        assertEquals(listOf(AiNotice.MatchupReady("Mono Blue")), side.notifier.notices)
+        assertTrue(side.jobs.jobs.value.isEmpty())
         assertFalse("test-key" in ai.info.value.values.single().toString())
     }
 
@@ -319,7 +327,8 @@ class ApiAssistantViewModelTest {
             (it.openPlan?.failure as? GenerationFailure.Api)?.error is LLMError.UnsupportedStructuredOutput
         }
         assertEquals(3, server.requestCount)
-        assertTrue(matchups.created.isEmpty())
+        // Every failure leaves only empty matchups to generate later.
+        assertTrue(matchups.created.all { it.entries.isEmpty() && it.notes == null })
 
         // The user changes the format and asks again.
         settings.update { it.copy(outputPreference = ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.OutputPreference.PROMPT_ONLY) }
@@ -406,7 +415,7 @@ class ApiAssistantViewModelTest {
         }
 
         assertEquals(
-            listOf(PlanStatus.READY, PlanStatus.FAILED, PlanStatus.READY),
+            listOf(PlanStatus.SAVED, PlanStatus.FAILED, PlanStatus.SAVED),
             state.plans.map { it.status },
         )
         assertEquals(GenerationFailure.Api(LLMError.Server(503)), state.plans[1].failure)
@@ -417,17 +426,13 @@ class ApiAssistantViewModelTest {
         viewModel.onGenerateAllRequest()
         assertEquals(listOf(state.plans[1].item.id), viewModel.state.sendRequest!!.ids)
         viewModel.onSendConfirm()
-        state = viewModel.await { current -> current.plans.all { it.status == PlanStatus.READY } }
+        viewModel.await { current -> current.plans.all { it.status == PlanStatus.SAVED } }
         assertEquals(5, server.requestCount)
 
-        state.plans.forEach { plan ->
-            viewModel.onPlanOpen(plan.item.id)
-            viewModel.await { it.openPlan?.item?.id == plan.item.id }
-            viewModel.onSaveRequest()
-            viewModel.await { it.openPlan?.status == PlanStatus.SAVED }
-        }
-        assertEquals(listOf("Mono Blue Faeries", "Elves", "Tron"), matchups.created.map { it.opponentName })
-        assertEquals(3, ai.info.value.values.map { it.generation.generatedAtMillis }.toSet().size)
+        val saved = matchups.created.filter { it.entries.isNotEmpty() }.map { it.opponentName }
+        assertEquals(setOf("Mono Blue Faeries", "Elves", "Tron"), saved.toSet())
+        // The failure had left an empty matchup.
+        assertEquals(listOf("Elves"), matchups.created.filter { it.entries.isEmpty() }.map { it.opponentName })
     }
 
     @Test
@@ -458,32 +463,101 @@ class ApiAssistantViewModelTest {
         gates[0].complete(Unit)
         viewModel.await { it.generations.running.size == 3 }
         assertEquals(3, provider.requests.size)
-        assertEquals(PlanStatus.READY, viewModel.state.plans[0].status)
+        assertEquals(PlanStatus.SAVED, viewModel.await { it.plans[0].status == PlanStatus.SAVED }.plans[0].status)
 
         viewModel.onCancelGeneration()
         viewModel.await { it.generations == Generations() }
         gates.forEach { it.complete(Unit) }
         assertEquals(3, provider.requests.size)
-        assertEquals(1, viewModel.state.plans.count { it.status == PlanStatus.READY })
+        assertEquals(1, viewModel.state.plans.count { it.status == PlanStatus.SAVED })
         assertEquals(3, viewModel.state.plans.count { it.status == PlanStatus.AWAITING_ANSWER })
     }
 
     @Test
-    fun `going back from a running request asks before dropping its answer`() = runBlocking {
+    fun `leaving a running request keeps it, and its plan becomes a matchup`() = runBlocking {
         configure(AIProviderType.GEMINI)
-        val provider = FakeLlmProvider()
-        provider.answer = { CompletableDeferred<LLMResult<LLMResponse>>().await() }
+        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
+        val provider = FakeLlmProvider().apply { this.answer = { answer.await() } }
         val viewModel = viewModel(provider)
         viewModel.askDirect()
         viewModel.onSendConfirm()
         viewModel.await { it.openPlan?.status == PlanStatus.GENERATING }
 
         viewModel.onBack()
-        viewModel.await { it.question == AssistantQuestion.STOP_REQUEST }
-        assertEquals(AssistantStep.PLAN_EXCHANGE, viewModel.state.session.step)
-        viewModel.onQuestionConfirm()
+        assertNull(viewModel.await { it.session.step == AssistantStep.FORM }.question)
+        viewModel.leave()
+        assertTrue(side.jobs.jobs.value.single().isRunning)
 
-        viewModel.await { it.session.step == AssistantStep.FORM && it.generations == Generations() }
-        Unit
+        answer.complete(LLMResult.Success(LLMResponse(AssistantFixtures.planJson(), "m-1")))
+
+        withTimeout(10_000) { side.jobs.jobs.first { it.isEmpty() } }
+        assertTrue(matchups.created.single().entries.isNotEmpty())
+        assertEquals(listOf(AiNotice.MatchupReady("Mono Blue")), side.notifier.notices)
+    }
+
+    @Test
+    fun `a request that fails after leaving gives an empty matchup and keeps the reason`() = runBlocking {
+        configure(AIProviderType.GEMINI)
+        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
+        val provider = FakeLlmProvider().apply { this.answer = { answer.await() } }
+        val viewModel = viewModel(provider)
+        viewModel.askDirect()
+        viewModel.onSendConfirm()
+        viewModel.await { it.openPlan?.status == PlanStatus.GENERATING }
+        viewModel.leave()
+
+        answer.complete(LLMResult.Failure(LLMError.NoNetwork))
+
+        val failed = withTimeout(10_000) { side.jobs.jobs.first { jobs -> jobs.none { it.isRunning } } }.single()
+        assertEquals(GenerationFailure.Api(LLMError.NoNetwork), (failed.state as AiJobState.Failed).failure)
+        assertTrue(matchups.created.single().entries.isEmpty())
+        assertEquals(PendingPlan.API_ERROR, ai.info.value.values.single().pending)
+        assertEquals(listOf(AiNotice.MatchupFailed("Mono Blue", isEmptyCreated = true)), side.notifier.notices)
+    }
+
+    @Test
+    fun `leaving a running discovery turns its proposals into empty matchups`() = runBlocking {
+        configure(AIProviderType.GEMINI)
+        val answer = CompletableDeferred<LLMResult<LLMResponse>>()
+        val provider = FakeLlmProvider().apply { this.answer = { answer.await() } }
+        val viewModel = viewModel(provider)
+        viewModel.onModeChosen(SideboardAssistantMode.MATCHUP_DISCOVERY)
+        viewModel.onInteractionChange(AIInteractionMode.API)
+        viewModel.onFormSubmit()
+        viewModel.onSendConfirm()
+        viewModel.await { Generations.DISCOVERY in it.generations.running }
+        viewModel.leave()
+        assertTrue(matchups.created.isEmpty())
+
+        answer.complete(LLMResult.Success(LLMResponse(AssistantFixtures.discoveryJson(), "m-1")))
+
+        withTimeout(10_000) { side.jobs.jobs.first { it.isEmpty() } }
+        assertEquals(listOf("Mono Blue Faeries", "Elves"), matchups.created.map { it.opponentName })
+        assertTrue(matchups.created.all { it.entries.isEmpty() })
+        assertEquals(
+            listOf("Counters and flyers Tough", "Go wide Fast"),
+            ai.info.value.values.map { it.opponentDescription },
+        )
+        assertEquals(setOf(PendingPlan.NOT_REQUESTED), ai.info.value.values.map { it.pending }.toSet())
+        assertEquals(listOf(AiNotice.EmptyMatchupsCreated(2)), side.notifier.notices)
+    }
+
+    @Test
+    fun `leaving the proposals makes empty matchups of the marked ones, after asking`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.onModeChosen(SideboardAssistantMode.MATCHUP_DISCOVERY)
+        viewModel.onFormSubmit()
+        viewModel.onImport(AssistantFixtures.discoveryJson())
+        viewModel.onCandidateToggle(viewModel.await { it.candidates.size == 2 }.candidates.last().id)
+        viewModel.await { it.emptyOnLeave.size == 1 }
+
+        viewModel.onLeaveRequest()
+        assertEquals(AssistantQuestion.EXIT_WITH_EMPTY, viewModel.await { it.question != null }.question)
+        viewModel.onQuestionConfirm()
+        viewModel.await { it.isClosed }
+        assertTrue(matchups.created.isEmpty())
+        viewModel.leave()
+
+        assertEquals(listOf("Elves"), matchups.created.map { it.opponentName })
     }
 }

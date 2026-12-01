@@ -14,8 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import ru.nyxsed.combobreaker.core.background.ForegroundBackgroundWork
-import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
+import ru.nyxsed.combobreaker.testutil.TestSideboardAi
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.PromptBuilder
@@ -23,6 +22,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.data.validator.Sideboar
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SourceOrigin
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObservePreparedOpponentsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
@@ -33,7 +33,6 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LLMProvi
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveApiTargetUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveDeckSnapshotUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
-import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.SaveAiMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantQuestion
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.AssistantStep
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.ImportProblem
@@ -72,6 +71,11 @@ class ManualAssistantViewModelTest {
     private fun TestScope.viewModel(handle: SavedStateHandle = savedState): SideboardAssistantViewModel {
         val validator = SideboardRecommendationValidator()
         val observeSnapshot = ObserveDeckSnapshotUseCase(decks)
+        // The manual mode needs no provider, key or setting.
+        val side = TestSideboardAi(
+            backgroundScope, decks, matchups, ai,
+            GenerateAiAnswerUseCase(FakeAiSettingsRepository(), FakeApiKeyStore(), LLMProviders(emptyList()), TestData.CLOCK),
+        )
         val viewModel = SideboardAssistantViewModel(
             handle,
             observeSnapshot,
@@ -79,22 +83,19 @@ class ManualAssistantViewModelTest {
             PromptBuilder(),
             AiResponseParser(),
             validator,
+            side.readPlan,
+            side.readDiscovery,
             FindSameNameMatchupsUseCase(matchups),
             FindDeckMatchupUseCase(matchups),
-            SaveAiMatchupUseCase(observeSnapshot, validator, SaveMatchupUseCase(decks, matchups), ai),
+            side.saveAiMatchup,
             pending,
-            // The manual mode needs no provider, key or setting.
-            GenerateAiAnswerUseCase(
-                FakeAiSettingsRepository(),
-                FakeApiKeyStore(),
-                LLMProviders(emptyList()),
-                TestData.CLOCK,
-            ),
+            side.jobs,
+            side.runner,
             ObserveApiTargetUseCase(FakeAiSettingsRepository(), FakeApiKeyStore()),
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, comments, ai, TestData.CLOCK),
             metagames,
-            ForegroundBackgroundWork {},
+            ObservePreparedOpponentsUseCase(matchups),
         )
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         return viewModel
@@ -129,10 +130,11 @@ class ManualAssistantViewModelTest {
     }
 
     @Test
-    fun `the prompt carries the metagame of the deck's format until it is switched off`() = runTest {
+    fun `discovery carries the metagame of the deck's format until it is switched off`() = runTest {
         metagames.saveMetagame(AssistantFixtures.deck.format, "Many Elves")
         val viewModel = viewModel()
-        viewModel.startDirect()
+        viewModel.onModeChosen(SideboardAssistantMode.MATCHUP_DISCOVERY)
+        viewModel.onFormSubmit()
         assertEquals("Many Elves", viewModel.state.localMeta)
         assertTrue("Many Elves" in viewModel.state.prompt!!.text)
 
@@ -141,6 +143,27 @@ class ManualAssistantViewModelTest {
         viewModel.onFormSubmit()
 
         assertFalse("Many Elves" in viewModel.state.prompt!!.text)
+    }
+
+    @Test
+    fun `opponents that already have a matchup are not proposed again`() = runTest {
+        matchups.plans.value = listOf(TestData.plan(7, deckId = 1, opponent = "mono-blue faeries"))
+        val viewModel = viewModel()
+        viewModel.onModeChosen(SideboardAssistantMode.MATCHUP_DISCOVERY)
+        viewModel.onFormSubmit()
+        assertTrue("- mono-blue faeries" in viewModel.state.prompt!!.text)
+
+        viewModel.onImport(AssistantFixtures.discoveryJson())
+
+        assertEquals(listOf("Elves"), viewModel.state.candidates.map { it.candidate.name })
+        // Neither by hand nor by renaming does the same opponent come back.
+        viewModel.onCandidateAdd("Mono Blue Faeries", "")
+        viewModel.onCandidateRename(viewModel.state.candidates.single().id, "MONO BLUE FAERIES")
+        assertEquals(listOf("Elves"), viewModel.state.candidates.map { it.candidate.name })
+
+        viewModel.onCandidateToggle(viewModel.state.candidates.single().id)
+        viewModel.onCandidatesConfirm()
+        assertEquals(listOf("Elves"), viewModel.state.plans.map { it.item.parameters.opponentName })
     }
 
     @Test

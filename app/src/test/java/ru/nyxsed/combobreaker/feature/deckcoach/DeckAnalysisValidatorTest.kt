@@ -14,7 +14,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.ref
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.refs
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.sideboardCard
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.suggestion
-import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.swap
+import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.replaced
 import ru.nyxsed.combobreaker.feature.deckcoach.CoachFixtures.validate
 import ru.nyxsed.combobreaker.feature.deckcoach.data.parser.DeckAnalysisParser
 import ru.nyxsed.combobreaker.feature.deckcoach.data.validator.DeckAnalysisValidator
@@ -25,6 +25,7 @@ import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachPart
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachWarning
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CopyLimits
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.ExternalCheck
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.RequestedSideboards
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SuggestionKind
 import ru.nyxsed.combobreaker.feature.sideboardassistant.AssistantFixtures
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
@@ -34,6 +35,8 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnap
 import ru.nyxsed.combobreaker.testutil.TestData
 
 class DeckAnalysisValidatorTest {
+
+    private val openOnly = RequestedSideboards(open = true, local = false)
 
     @Test
     fun `a good answer becomes a report bound to the version of the deck`() {
@@ -69,18 +72,18 @@ class DeckAnalysisValidatorTest {
     fun `another schema version or an empty description does not pass the schema`() {
         val parser = DeckAnalysisParser(AiResponseParser())
 
-        listOf(json(schemaVersion = 2), json(summary = " "), json(gamePlan = "")).forEach {
-            assertTrue(parser.parse(it) is ParseResult.Failure)
+        listOf(json(schemaVersion = 1), json(summary = " "), json(gamePlan = "")).forEach {
+            assertTrue(parser.parse(it, openOnly) is ParseResult.Failure)
         }
     }
 
     /** The checks behind the schema, should an answer ever get past it. */
     @Test
     fun `the validator itself also blocks a wrong version and empty texts`() {
-        val dto = (DeckAnalysisParser(AiResponseParser()).parse(json()) as ParseResult.Success).value
+        val dto = (DeckAnalysisParser(AiResponseParser()).parse(json(), openOnly) as ParseResult.Success).value
 
         val validation = DeckAnalysisValidator().validate(
-            dto.copy(schemaVersion = 2, summary = " ", gamePlan = dto.gamePlan.copy(overview = "")),
+            dto.copy(schemaVersion = 1, summary = " ", gamePlan = dto.gamePlan.copy(overview = "")),
             CoachFixtures.snapshot,
             CoachFixtures.generation,
             emptyList(),
@@ -88,7 +91,7 @@ class DeckAnalysisValidatorTest {
         )
 
         assertEquals(
-            listOf(CoachError.UnsupportedSchemaVersion(2), CoachError.EmptySummary, CoachError.EmptyGamePlan),
+            listOf(CoachError.UnsupportedSchemaVersion(1), CoachError.EmptySummary, CoachError.EmptyGamePlan),
             validation.errors,
         )
     }
@@ -185,57 +188,65 @@ class DeckAnalysisValidatorTest {
     }
 
     @Test
-    fun `sideboard ideas and cards from outside the deck are told apart`() {
+    fun `an added card says which main deck cards make room for it`() {
+        val duress = named("Duress")
+
         val validation = validate(
             json(
-                side = listOf(
-                    suggestion("add", named("Red Elemental Blast"), 2),
-                    suggestion("missing_answers", null, null, "No graveyard hate."),
-                    suggestion("rarely_useful", ref("SB_003"), null),
-                    suggestion("rarely_useful", ref("MB_001"), null),
-                    suggestion("add", null, 1),
+                main = listOf(
+                    suggestion("add", duress, 2, replaces = replaced("MB_001" to 1, "MB_003" to 1)),
+                    suggestion("add", duress, 2, replaces = "[]"),
+                    suggestion("add", duress, 2, replaces = replaced("MB_003" to 1)),
+                    suggestion("add", duress, 2, replaces = replaced("SB_002" to 2)),
+                    suggestion("add", duress, 5, replaces = replaced("MB_001" to 5)),
+                    suggestion("increase", ref("MB_002"), 1, replaces = replaced("MB_002" to 1)),
                 ).joinToString(","),
             ),
         )
 
-        val kept = validation.report!!.sideboardSuggestions
-        assertEquals(3, kept.size)
-        val external = kept.first().card!!
-        assertNull(external.inDeck)
-        // Nothing is verified before the card database is asked.
-        assertEquals(ExternalCheck.UNVERIFIED, external.external!!.check)
-        assertNull(kept[1].card)
+        val kept = validation.report!!.mainboardSuggestions.single()
+        assertEquals(listOf("Lava Spike" to 1, "Mountain" to 1), kept.replaces.map { it.card.name to it.quantity })
+        // A card that is in neither list of the deck is not verified before the database is asked.
+        assertEquals(ExternalCheck.UNVERIFIED, kept.card.external!!.check)
         assertEquals(
-            listOf(CoachIssue.WrongSection("Lava Spike"), CoachIssue.UnclearCard),
+            listOf(
+                CoachIssue.BadReplacement("Duress"),
+                CoachIssue.BadReplacement("Duress"),
+                CoachIssue.BadReplacement("Duress"),
+                CoachIssue.OverCopyLimit("Duress", 4),
+                CoachIssue.SameCard("Lightning Bolt"),
+            ),
             validation.rejected.map { it.issue },
         )
+        assertTrue(validation.rejected.all { it.part == CoachPart.MAIN_SUGGESTION })
     }
 
     @Test
-    fun `swaps take out cards of the deck and keep the copy limit`() {
-        val validation = validate(
-            json(
-                swaps = listOf(
-                    swap(ref("MB_001"), ref("SB_002"), 2),
-                    swap(ref("MB_001"), ref("MB_001"), 1),
-                    swap(named("Fireblast"), ref("SB_002"), 1),
-                    swap(ref("MB_001"), ref("SB_002"), 5),
-                    // One Bolt can come from the sideboard; the second would be a new sixth copy.
-                    swap(ref("MB_001"), ref("MB_002"), 2),
-                ).joinToString(","),
-            ),
+    fun `a main deck that is too small may take a card without losing one`() {
+        val small = DeckSnapshotFactory.create(
+            TestData.deck(1, "Small", DeckFormat.PAUPER),
+            listOf(AssistantFixtures.card(1, "Lava Spike", 3, DeckBoard.MAIN)),
         )
 
-        assertEquals(1, validation.report!!.swaps.size)
-        assertEquals(
-            listOf(
-                CoachIssue.SameCard("Lava Spike"),
-                CoachIssue.WrongSection("Fireblast"),
-                CoachIssue.TooManyCopies("Lava Spike", 5, 4),
-                CoachIssue.OverCopyLimit("Lightning Bolt", 4),
+        val validation = validate(
+            json(
+                fingerprint = small.fingerprint, keyCards = "", goodHands = "", badHands = "", open = "",
+                main = suggestion("increase", ref("MB_001"), 1, replaces = "[]"),
             ),
-            validation.rejected.map { it.issue },
+            small,
         )
+
+        assertEquals(1, validation.report!!.mainboardSuggestions.size)
+    }
+
+    @Test
+    fun `a card of the unsent sideboard named by the AI is recognised as the deck's own`() {
+        val sideboard = validate(json()).report!!.openSideboard!!
+
+        val pyroblast = sideboard.cards.first()
+        assertEquals("SB_002", pyroblast.card.inDeck!!.ref)
+        assertNull(pyroblast.card.external)
+        assertEquals(listOf(3, 2, 0), sideboard.cards.map { it.copiesInSideboard })
     }
 
     @Test
@@ -263,14 +274,14 @@ class DeckAnalysisValidatorTest {
         assertTrue(validation.warnings.none { it is CoachWarning.FewGoodHands })
     }
 
-    private fun alternative(vararg cards: Pair<String, Int>) =
-        json(alternative = cards.joinToString(",") { sideboardCard(it.first, it.second) })
+    private fun sideboard(vararg cards: Pair<String, Int>) =
+        json(open = cards.joinToString(",") { sideboardCard(it.first, it.second) })
 
     @Test
-    fun `an alternative sideboard keeps the limits with the unchanged main deck`() {
+    fun `a proposed sideboard keeps the limits with the unchanged main deck`() {
         // The main deck has four Lava Spikes and four Lightning Bolts; Mountain has no limit.
         val validation = validate(
-            alternative(
+            sideboard(
                 ref("SB_002") to 4,
                 named("Duress") to 3,
                 ref("MB_003") to 2,
@@ -281,7 +292,7 @@ class DeckAnalysisValidatorTest {
             ),
         )
 
-        val sideboard = validation.report!!.alternativeSideboard!!
+        val sideboard = validation.report!!.openSideboard!!
         assertEquals(
             listOf("Pyroblast" to 4, "Duress" to 3, "Mountain" to 2),
             sideboard.cards.map { it.card.name to it.quantity },
@@ -298,26 +309,56 @@ class DeckAnalysisValidatorTest {
             ),
             validation.rejected.map { it.issue },
         )
-        assertTrue(validation.rejected.all { it.part == CoachPart.ALTERNATIVE_SIDEBOARD })
+        assertTrue(validation.rejected.all { it.part == CoachPart.OPEN_SIDEBOARD })
+        assertTrue(CoachWarning.IncompleteSideboard(CoachPart.OPEN_SIDEBOARD, 9, 15) in validation.warnings)
     }
 
     @Test
-    fun `a too large alternative sideboard is left out as a whole`() {
-        val validation = validate(alternative(ref("MB_003") to 13, ref("SB_002") to 3))
+    fun `a too large proposed sideboard is left out as a whole`() {
+        val validation = validate(sideboard(ref("MB_003") to 13, ref("SB_002") to 3))
 
-        assertNull(validation.report!!.alternativeSideboard)
+        assertNull(validation.report!!.openSideboard)
         assertEquals(listOf(CoachIssue.SideboardTooLarge(16, 15)), validation.rejected.map { it.issue })
+        assertTrue(CoachWarning.IncompleteSideboard(CoachPart.OPEN_SIDEBOARD, 0, 15) in validation.warnings)
         assertTrue(validation.isValid)
     }
 
     @Test
-    fun `an alternative sideboard is sized by the format and none is made for singleton ones`() {
-        assertEquals(15, CopyLimits.alternativeSideboardSize(DeckFormat.MODERN, 0))
-        assertNull(CopyLimits.alternativeSideboardSize(DeckFormat.COMMANDER, 10))
-        assertNull(CopyLimits.alternativeSideboardSize(DeckFormat.DUEL_COMMANDER, 10))
-        // The rules of other formats are unknown: the sideboard of the deck sets the size.
-        assertEquals(7, CopyLimits.alternativeSideboardSize(DeckFormat.HISTORIC, 7))
-        assertNull(CopyLimits.alternativeSideboardSize(DeckFormat.HISTORIC, 0))
+    fun `with a local metagame there are two sideboards, checked each on its own`() {
+        val answer = json(local = CoachFixtures.fullSideboard)
+
+        val both = validate(answer, usedLocalMeta = true)
+        // A sideboard that was not asked for is not shown.
+        val openOnlyReport = validate(answer).report!!
+
+        assertEquals(emptyList<Any>(), both.warnings)
+        assertEquals(15, both.report!!.openSideboard!!.cardCount)
+        assertEquals(15, both.report!!.localSideboard!!.cardCount)
+        assertNull(openOnlyReport.localSideboard)
+    }
+
+    @Test
+    fun `an answer without a sideboard that was asked for is not read`() {
+        val parser = DeckAnalysisParser(AiResponseParser())
+
+        assertTrue(parser.parse(json(open = null), openOnly) is ParseResult.Failure)
+        assertTrue(parser.parse(json(), RequestedSideboards(open = true, local = true)) is ParseResult.Failure)
+    }
+
+    @Test
+    fun `only formats with a sideboard get proposed sideboards`() {
+        listOf(
+            DeckFormat.STANDARD, DeckFormat.PIONEER, DeckFormat.MODERN, DeckFormat.LEGACY, DeckFormat.VINTAGE,
+            DeckFormat.PAUPER, DeckFormat.HISTORIC, DeckFormat.TIMELESS, DeckFormat.ALCHEMY, DeckFormat.EXPLORER,
+            DeckFormat.PREMODERN, DeckFormat.OLD_SCHOOL, DeckFormat.PENNY_DREADFUL,
+        ).forEach { assertEquals(it.name, 15, CopyLimits.sideboardSize(it)) }
+        listOf(
+            DeckFormat.COMMANDER, DeckFormat.PAUPER_COMMANDER, DeckFormat.DUEL_COMMANDER, DeckFormat.OATHBREAKER,
+            DeckFormat.PREDH, DeckFormat.BRAWL, DeckFormat.STANDARD_BRAWL, DeckFormat.GLADIATOR, DeckFormat.OTHER,
+        ).forEach {
+            assertNull(it.name, CopyLimits.sideboardSize(it))
+            assertEquals(RequestedSideboards(open = false, local = false), RequestedSideboards.of(it, true))
+        }
     }
 
     @Test

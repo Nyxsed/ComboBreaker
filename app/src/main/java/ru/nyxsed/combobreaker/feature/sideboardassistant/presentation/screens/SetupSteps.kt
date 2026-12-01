@@ -123,18 +123,12 @@ internal fun FormStep(
                 hint = stringResource(R.string.ai_opponent_decklist_hint),
             )
         }
-        if (hasLocalMeta) {
+        if (!isDirect && hasLocalMeta) {
             LocalMetaChoice(
                 checked = form.includeLocalMeta,
                 onCheckedChange = { value -> onFormChange { it.copy(includeLocalMeta = value) } },
             )
         }
-        FormTextField(
-            value = form.localMetaNotes,
-            onValueChange = { value -> onFormChange { it.copy(localMetaNotes = value) } },
-            label = stringResource(R.string.ai_local_meta),
-            tag = AssistantTestTags.LOCAL_META,
-        )
         FormTextField(
             value = form.additionalInstructions,
             onValueChange = { value -> onFormChange { it.copy(additionalInstructions = value) } },

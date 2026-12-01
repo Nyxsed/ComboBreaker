@@ -9,6 +9,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import ru.nyxsed.combobreaker.core.background.SystemAiNotifier
+import ru.nyxsed.combobreaker.core.domain.background.AiNotifier
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobScope
 import ru.nyxsed.combobreaker.core.background.ForegroundBackgroundWork
 import ru.nyxsed.combobreaker.core.background.RequestForegroundService
 import ru.nyxsed.combobreaker.core.domain.background.BackgroundWork
@@ -31,4 +37,12 @@ object BackgroundWorkModule {
 
     @Provides
     fun provideBackgroundWork(work: ForegroundBackgroundWork): BackgroundWork = work
+
+    @Provides
+    @Singleton
+    @AiJobScope
+    fun provideAiJobScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Provides
+    fun provideAiNotifier(notifier: SystemAiNotifier): AiNotifier = notifier
 }

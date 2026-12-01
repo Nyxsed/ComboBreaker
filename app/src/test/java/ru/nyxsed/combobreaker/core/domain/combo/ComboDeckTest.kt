@@ -32,7 +32,6 @@ class ComboDeckTest {
                 Triple("Island", 7, DeckBoard.MAIN),
                 Triple("Signature", 1, DeckBoard.SIGNATURE_SPELLS),
                 Triple("Side", 2, DeckBoard.SIDEBOARD),
-                Triple("Maybe", 1, DeckBoard.MAYBEBOARD),
                 Triple("Companion", 1, DeckBoard.COMPANION),
                 Triple("Token", 1, DeckBoard.TOKENS),
                 Triple("Attraction", 1, DeckBoard.ATTRACTIONS),

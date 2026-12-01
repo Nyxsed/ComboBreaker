@@ -64,7 +64,7 @@ data class CardLocation(
  */
 object DeckCardFinder {
 
-    /** Sections that hold the cards of a deck; maybeboard and extra decks are not counted. */
+    /** Sections that hold the cards of a deck; extra decks are not counted. */
     val COUNTED_BOARDS: Set<DeckBoard> =
         setOf(DeckBoard.COMMANDER, DeckBoard.COMPANION, DeckBoard.MAIN, DeckBoard.SIDEBOARD)
 

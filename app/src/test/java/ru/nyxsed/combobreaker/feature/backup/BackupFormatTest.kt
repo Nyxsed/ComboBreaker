@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.feature.backup
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.feature.backup.data.BackupChange
@@ -34,6 +35,18 @@ class BackupFormatTest {
             },
             matchup.changes,
         )
+    }
+
+    @Test
+    fun `the maybeboard of an older file is left out and the rest is read`() {
+        val withMaybeboard = versionOne.replace(
+            """{"cardId":2,"board":"MAIN","quantity":4}""",
+            """{"cardId":2,"board":"MAIN","quantity":4},{"cardId":2,"board":"MAYBEBOARD","quantity":1}""",
+        )
+
+        val deck = (BackupFormat.read(withMaybeboard) as BackupResult.Success<BackupFile>).value.decks.single()
+
+        assertEquals(listOf(DeckBoard.SIDEBOARD to 3, DeckBoard.MAIN to 4), deck.cards.map { it.board to it.quantity })
     }
 
     @Test

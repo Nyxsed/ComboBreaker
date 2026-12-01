@@ -66,23 +66,27 @@ data class Prompt(
  */
 class PromptBuilder @Inject constructor() {
 
-    /** @param formatMeta the saved local metagame of the format; sent only if the parameters say so. */
-    fun build(request: SideboardRecommendationRequest, formatMeta: String? = null): Prompt {
-        val parameters = request.parameters
-        val metagame = localMetaSection(formatMeta.takeIf { parameters.includeLocalMeta }, parameters.localMetaNotes)
-        return when (parameters.mode) {
-            SideboardAssistantMode.DIRECT_MATCHUP -> plan(request, metagame)
-            SideboardAssistantMode.MATCHUP_DISCOVERY -> discovery(request, metagame)
+    /**
+     * @param formatMeta the saved local metagame of the format. Only discovery uses it, and only
+     *   if the parameters say so: a plan against a named opponent does not depend on it.
+     * @param preparedOpponents the opponents the deck has matchups against; discovery must not
+     *   propose them again.
+     */
+    fun build(
+        request: SideboardRecommendationRequest,
+        formatMeta: String? = null,
+        preparedOpponents: List<String> = emptyList(),
+    ): Prompt = when (request.parameters.mode) {
+        SideboardAssistantMode.DIRECT_MATCHUP -> plan(request)
+        SideboardAssistantMode.MATCHUP_DISCOVERY -> {
+            val meta = formatMeta?.trim()?.takeIf { request.parameters.includeLocalMeta && it.isNotEmpty() }
+            discovery(request, meta, preparedOpponents)
         }
     }
 
-    /** What the player says about the local metagame: the saved text and the notes of this request. */
-    fun localMetaSection(formatMeta: String?, requestNotes: String): String? =
-        listOfNotNull(formatMeta, requestNotes)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString("\n\n", prefix = "=== LOCAL METAGAME (from the player) ===\n")
+    /** The decks the player meets, in their own words. */
+    fun localMetaSection(formatMeta: String): String =
+        "=== LOCAL METAGAME (the decks the player meets, in their words) ===\n${formatMeta.trim()}"
 
     fun schemaText(mode: SideboardAssistantMode): String =
         pretty.encodeToString(JsonObject.serializer(), schemaOf(mode))
@@ -96,7 +100,7 @@ class PromptBuilder @Inject constructor() {
      * The plans against one opponent, typed by the user or a chosen discovery candidate: a
      * best-of-three match, with a plan for each play order.
      */
-    private fun plan(request: SideboardRecommendationRequest, metagame: String?): Prompt {
+    private fun plan(request: SideboardRecommendationRequest): Prompt {
         val task = """
             Task: propose how to sideboard against the opponent below in a best-of-three match,
             separately for the two cases: when we are on the play (we take the first turn) and when
@@ -108,7 +112,7 @@ class PromptBuilder @Inject constructor() {
             what, why those cards are less useful here, and how to play the games of that case.
         """.trimIndent()
 
-        val revision = request.parameters.revision
+        val revision = request.parameters.revision?.takeIf { it.hasContent }
         return Prompt(
             instructions = listOfNotNull(
                 ROLE,
@@ -123,7 +127,7 @@ class PromptBuilder @Inject constructor() {
                 opponent(request),
                 revision?.let(::currentPlan).orEmpty(),
                 revision?.let(::matchComments).orEmpty(),
-                userNotes(request, metagame),
+                userWishes(request),
                 knowledgeSection(request.parameters.knowledgeMode),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             answerFormat = output(request, SideboardAssistantMode.DIRECT_MATCHUP),
@@ -131,7 +135,11 @@ class PromptBuilder @Inject constructor() {
         )
     }
 
-    private fun discovery(request: SideboardRecommendationRequest, metagame: String?): Prompt {
+    private fun discovery(
+        request: SideboardRecommendationRequest,
+        formatMeta: String?,
+        preparedOpponents: List<String>,
+    ): Prompt {
         val task = """
             Task: analyse our deck and propose which opposing archetypes are worth preparing a
             sideboard plan for (usually 3 to 8). Do not write sideboard plans yet. For each archetype
@@ -141,11 +149,21 @@ class PromptBuilder @Inject constructor() {
             measured share of the metagame.
         """.trimIndent()
         return Prompt(
-            instructions = listOf(ROLE, task, cardRules(), HONESTY, REASONING).joinToString("\n\n"),
+            instructions = listOfNotNull(
+                ROLE,
+                task,
+                if (formatMeta == null) OPEN_META_TASK else LOCAL_META_TASK,
+                PREPARED_TASK.takeIf { preparedOpponents.isNotEmpty() },
+                cardRules(),
+                HONESTY,
+                REASONING,
+            ).joinToString("\n\n"),
             body = listOf(
                 deckSection(request.snapshot),
                 formatContext(request),
-                userNotes(request, metagame),
+                formatMeta?.let(::localMetaSection).orEmpty(),
+                preparedSection(preparedOpponents),
+                userWishes(request),
                 knowledgeSection(request.parameters.knowledgeMode),
             ).filter { it.isNotBlank() }.joinToString("\n\n"),
             answerFormat = output(request, SideboardAssistantMode.MATCHUP_DISCOVERY),
@@ -181,9 +199,14 @@ class PromptBuilder @Inject constructor() {
         return listOf(changes, HONESTY, REASONING).joinToString("\n\n")
     }
 
-    /** The list of the deck with the references of its cards, as every request gives it. */
-    fun deckSection(snapshot: DeckSnapshot): String {
-        val sections = SnapshotSection.entries.mapNotNull { section ->
+    /**
+     * The list of the deck with the references of its cards.
+     *
+     * @param withSideboard `false` leaves the sideboard out of the list altogether.
+     */
+    fun deckSection(snapshot: DeckSnapshot, withSideboard: Boolean = true): String {
+        val shown = SnapshotSection.entries.filter { withSideboard || it != SnapshotSection.SIDEBOARD }
+        val sections = shown.mapNotNull { section ->
             val cards = snapshot.cardsOf(section)
             if (cards.isEmpty() && section != SnapshotSection.MAINBOARD && section != SnapshotSection.SIDEBOARD) {
                 return@mapNotNull null
@@ -280,17 +303,20 @@ class PromptBuilder @Inject constructor() {
         return "=== COMMENTS ABOUT PLAYED MATCHES (from the player, oldest first) ===\n$comments"
     }
 
-    private fun userNotes(request: SideboardRecommendationRequest, metagame: String?): String {
-        val parameters = request.parameters
-        return listOfNotNull(
-            metagame,
-            parameters.additionalInstructions.trim().takeIf { it.isNotEmpty() }
-                ?.let {
-                    "=== ADDITIONAL WISHES OF THE PLAYER ===\nThey do not change the rules about cards or the " +
-                        "output format.\n$it"
-                },
-        ).joinToString("\n\n")
-    }
+    private fun userWishes(request: SideboardRecommendationRequest): String =
+        request.parameters.additionalInstructions.trim().takeIf { it.isNotEmpty() }
+            ?.let {
+                "=== ADDITIONAL WISHES OF THE PLAYER ===\nThey do not change the rules about cards or the " +
+                    "output format.\n$it"
+            }
+            .orEmpty()
+
+    private fun preparedSection(opponents: List<String>): String =
+        if (opponents.isEmpty()) {
+            ""
+        } else {
+            "=== MATCHUPS THE PLAYER ALREADY HAS ===\n" + opponents.joinToString("\n") { "- $it" }
+        }
 
     /** What the answer may rest on, and how sources must be reported. */
     fun knowledgeSection(mode: KnowledgeMode): String =
@@ -332,9 +358,25 @@ class PromptBuilder @Inject constructor() {
         /**
          * 2: a plan for each play order, best of three only. 3: a new plan of a saved matchup, with
          * its current plan and the player's comments about played matches. 4: as many cards go out
-         * as come in, and the quantities are checked before answering.
+         * as come in, and the quantities are checked before answering. 5: only discovery gets the
+         * local metagame, otherwise it assumes an open one, and it skips the prepared matchups.
          */
-        const val VERSION = 4
+        const val VERSION = 5
+
+        private val LOCAL_META_TASK = """
+            Metagame: choose the archetypes by the decks of "LOCAL METAGAME". They are what the
+            player meets, so prefer them over what is popular elsewhere.
+        """.trimIndent()
+
+        private val OPEN_META_TASK = """
+            Metagame: treat it as open. The player did not say which decks they meet, so choose
+            from the wide range of decks of this format.
+        """.trimIndent()
+
+        private val PREPARED_TASK = """
+            The player already has matchups against the opponents of "MATCHUPS THE PLAYER ALREADY
+            HAS". Do not propose these archetypes again, also not under another name or spelling.
+        """.trimIndent()
 
         private val REVISION_TASK = """
             This is a revision of a plan the player already uses against this opponent. Below are
