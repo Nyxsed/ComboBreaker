@@ -30,7 +30,15 @@ import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
+import ru.nyxsed.combobreaker.core.domain.repository.SideboardEntry
 import ru.nyxsed.combobreaker.core.model.CardPrinting
+import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.feature.cardsearch.CardSearchTestTags
+import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsTab
+import ru.nyxsed.combobreaker.feature.matchups.list.MatchupListTestTags
+import ru.nyxsed.combobreaker.feature.settings.SettingsTestTags
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -63,6 +71,9 @@ class DeckEditorFlowTest {
 
     @Inject
     lateinit var cards: CardRepository
+
+    @Inject
+    lateinit var matchups: MatchupRepository
 
     @Inject
     lateinit var scryfall: TestCardDataSource
@@ -116,7 +127,7 @@ class DeckEditorFlowTest {
 
     private fun openEditor(deckId: Long) {
         openDeck(deckId)
-        menu(R.string.deck_action_edit)
+        composeRule.onNodeWithTag(DeckDetailsTestTags.EDIT).performClick()
         waitForTag(DeckEditorTestTags.SAVE)
     }
 
@@ -163,7 +174,7 @@ class DeckEditorFlowTest {
             composeRule.onAllNodesWithText(string(R.string.validation_errors, 1), substring = true)
                 .fetchSemanticsNodes().isEmpty(),
         )
-        menu(R.string.deck_action_edit)
+        composeRule.onNodeWithTag(DeckDetailsTestTags.EDIT).performClick()
         waitForTag(DeckEditorTestTags.SAVE)
 
         search("mental", legalIn("Mental Misstep", Legality.BANNED))
@@ -194,7 +205,7 @@ class DeckEditorFlowTest {
     }
 
     @Test
-    fun updatingCardDataLoadsTheRulingsShownOnTheCardPage() {
+    fun theCardPageLoadsItsRulingsWhenItIsOpened() {
         val deckId = createDeck("Burn", entries = arrayOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN)))
         scryfall.known["Opt"] = legalIn("Opt", Legality.LEGAL)
         scryfall.rulingsOf["test-Opt"] = listOf(CardRuling("wotc", "2024-01-02", "Scry before you draw."))
@@ -202,16 +213,108 @@ class DeckEditorFlowTest {
         openDeck(deckId)
 
         composeRule.onNodeWithTag(DeckDetailsTestTags.card(DeckBoard.MAIN, cardId)).performClick()
-        waitForTag(CardDetailsTestTags.RULINGS_HINT)
-        composeRule.onNodeWithText(string(R.string.card_details_rulings_not_loaded)).assertExists()
-        pressBack()
 
-        menu(R.string.deck_action_refresh_cards)
-        waitForText(string(R.string.card_refresh_done, 1))
-
-        composeRule.onNodeWithTag(DeckDetailsTestTags.card(DeckBoard.MAIN, cardId)).performClick()
         waitForText("Scry before you draw.")
         assertEquals(listOf("Scry before you draw."), runBlocking { cards.observeRulings(cardId).first() }.map { it.comment })
+        assertTrue(runBlocking { decks.observeDeckCards(deckId).first() }.single().card.rulingsSyncedAt != null)
+    }
+
+    @Test
+    fun theSettingsUpdateTheDataOfAllCards() {
+        val deckId = createDeck("Burn", entries = arrayOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN)))
+        scryfall.known["Opt"] = legalIn("Opt", Legality.LEGAL)
+        scryfall.rulingsOf["test-Opt"] = listOf(CardRuling("wotc", "2024-01-02", "Scry."))
+        waitForTag(DeckLibraryTestTags.deckItem(deckId))
+        // The deck page has no such command any more.
+        composeRule.onNodeWithTag(DeckLibraryTestTags.deckItem(deckId), useUnmergedTree = true).performClick()
+        waitForTag(DeckDetailsTestTags.MENU)
+        composeRule.onNodeWithTag(DeckDetailsTestTags.MENU).performClick()
+        assertTrue(composeRule.onAllNodesWithText(string(R.string.settings_update_cards)).fetchSemanticsNodes().isEmpty())
+        pressBack()
+        pressBack()
+
+        waitForTag(DeckLibraryTestTags.SETTINGS)
+        composeRule.onNodeWithTag(DeckLibraryTestTags.SETTINGS).performClick()
+        waitForTag(SettingsTestTags.UPDATE_CARDS)
+        composeRule.onNodeWithTag(SettingsTestTags.UPDATE_CARDS).performClick()
+
+        waitForText(string(R.string.card_refresh_done, 1))
+        val card = runBlocking { decks.observeDeckCards(deckId).first() }.single().card
+        assertEquals(Legality.LEGAL, card.legalities[DeckFormat.PAUPER])
+        assertEquals(listOf("Scry."), runBlocking { cards.observeRulings(card.id).first() }.map { it.comment })
+    }
+
+    @Test
+    fun aCardFoundInTheEditorOpensLikeAnyOther() {
+        val deckId = createDeck("Burn", entries = arrayOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN)))
+        val shock = legalIn("Shock", Legality.LEGAL)
+        scryfall.rulingsOf[shock.id] = listOf(CardRuling("wotc", "2024-01-02", "Two damage."))
+        openEditor(deckId)
+        search("shock", shock)
+
+        composeRule.onNodeWithTag(DeckEditorTestTags.result("Shock")).performClick()
+
+        waitForTag(CardDetailsTestTags.IMAGE)
+        waitForText("Two damage.")
+        // Nothing is added by looking at it.
+        pressBack()
+        composeRule.onNodeWithTag(DeckEditorTestTags.tab(EditorTab.DECK)).performClick()
+        assertTrue(!exists(DeckEditorTestTags.entry("shock|MAIN")))
+    }
+
+    @Test
+    fun theSearchOfTheMainScreenOnlyReadsCards() {
+        val deckId = createDeck("Burn", entries = arrayOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN)))
+        val shock = legalIn("Shock", Legality.LEGAL)
+        scryfall.searchResults = listOf(shock)
+        scryfall.rulingsOf[shock.id] = listOf(CardRuling("wotc", "2024-01-02", "Two damage."))
+        waitForTag(DeckLibraryTestTags.CARD_SEARCH)
+
+        composeRule.onNodeWithTag(DeckLibraryTestTags.CARD_SEARCH).performClick()
+        waitForTag(CardSearchTestTags.FIELD)
+        composeRule.onNodeWithTag(CardSearchTestTags.FIELD).performTextInput("shock")
+        waitForTag(CardSearchTestTags.result("Shock"))
+        // The syntax of the search is one tap away.
+        composeRule.onNodeWithText(string(R.string.search_syntax_link)).assertExists()
+        composeRule.onNodeWithTag(CardSearchTestTags.result("Shock")).performClick()
+
+        waitForText("Two damage.")
+        assertEquals(listOf("Opt"), runBlocking { decks.observeDeckCards(deckId).first() }.map { it.card.name })
+    }
+
+    @Test
+    fun aMatchupWhoseCardsAreGoneFromTheDeckGetsARedBadge() {
+        val deckId = createDeck(
+            "Burn",
+            entries = arrayOf(
+                ImportedDeckCard("Opt", 4, DeckBoard.MAIN),
+                ImportedDeckCard("Duress", 2, DeckBoard.SIDEBOARD),
+            ),
+        )
+        val duress = runBlocking { decks.observeDeckCards(deckId).first() }.first { it.card.name == "Duress" }.card.id
+        fun matchup(name: String, copies: Int) = runBlocking {
+            (
+                matchups.createMatchup(
+                    MatchupContent(deckId, name, DeckFormat.PAUPER, null, listOf(SideboardEntry(duress, SideboardAction.IN, copies))),
+                ) as AppResult.Success
+                ).data
+        }
+        val fine = matchup("Fine", 1)
+        val broken = matchup("Broken", 2)
+        // The deck changes: one copy of the card is left in the sideboard.
+        runBlocking {
+            decks.updateDeckCards(
+                deckId,
+                listOf(ImportedDeckCard("Opt", 4, DeckBoard.MAIN), ImportedDeckCard("Duress", 1, DeckBoard.SIDEBOARD)),
+                setOf(DeckBoard.MAIN, DeckBoard.SIDEBOARD),
+            )
+        }
+        openDeck(deckId)
+
+        composeRule.onNodeWithTag(DeckDetailsTestTags.tab(DeckDetailsTab.MATCHUPS)).performClick()
+
+        waitForTag(MatchupListTestTags.brokenBadge(broken))
+        assertTrue(!exists(MatchupListTestTags.brokenBadge(fine)))
     }
 
     private fun moxfieldDeck(): Long = createDeck(

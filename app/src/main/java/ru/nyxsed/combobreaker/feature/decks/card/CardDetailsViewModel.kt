@@ -7,6 +7,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -14,6 +16,8 @@ import kotlinx.coroutines.flow.stateIn
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
+import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardUsage
 import ru.nyxsed.combobreaker.core.domain.matchup.sideboardUsage
@@ -46,6 +50,10 @@ data class CardDetails(
      * not in the deck's sideboard (or the matchups cannot be read): nothing is shown then.
      */
     val sideboardUsage: SideboardUsage? = null,
+    /** The printing of a card read from Scryfall; a deck card has the ones of its entries. */
+    val printing: CardPrinting = CardPrinting.Unknown,
+    /** A card read from Scryfall outside any deck, for reading only. */
+    val isPreview: Boolean = false,
 )
 
 /**
@@ -68,6 +76,7 @@ class CardDetailsViewModel @Inject constructor(
     private val comboRepository: ComboRepository,
     private val cardRepository: CardRepository,
     private val matchupRepository: MatchupRepository,
+    private val refreshCardData: RefreshCardDataUseCase,
 ) : ViewModel() {
 
     private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
@@ -77,6 +86,28 @@ class CardDetailsViewModel @Inject constructor(
     private val oracleId: String? = savedStateHandle[CardDetailsArguments.ORACLE_ID]
 
     private val retryTrigger = RetryTrigger()
+
+    init {
+        refreshWhatIsMissing()
+    }
+
+    /**
+     * Data and rulings of a card of the deck are loaded from Scryfall when the page opens, if they
+     * never were. Failures are silent: the page shows what is stored.
+     */
+    private fun refreshWhatIsMissing() {
+        if (cardId <= 0) return
+        viewModelScope.launch {
+            val entries = try {
+                deckRepository.observeDeckCards(deckId).first().filter { it.card.id == cardId }
+            } catch (e: AppException) {
+                return@launch
+            }
+            // Tokens are not looked up: their names are not unique.
+            val card = entries.firstOrNull { it.board != DeckBoard.TOKENS }?.card ?: return@launch
+            if (card.scryfallSyncedAt == null || card.rulingsSyncedAt == null) refreshCardData.refreshCard(card)
+        }
+    }
 
     val uiState: StateFlow<UiState<CardDetails>> =
         retryTrigger.restartable { observeDetails().asUiState() }

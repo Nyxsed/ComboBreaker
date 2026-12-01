@@ -101,7 +101,7 @@ fun CardDetailsContent(
             .padding(padding)
         UiStateContent(state = state, modifier = modifier, onRetry = onRetry) { details ->
             val printing = details.entries.map { it.printing }.firstOrNull { !it.isUnknown }
-                ?: CardPrinting.Unknown
+                ?: details.printing
             val sourceUrls = rememberCardImageUrls(details.card.name, printing)
             // A card outside the deck: the combo database's picture is of that very card.
             val urls = listOfNotNull(details.comboImageUrl) + sourceUrls
@@ -231,15 +231,19 @@ private val TYPES_WITH_FIGURES = listOf("Creature", "Vehicle")
 /** The official rulings of a card of the deck. Without them the card says how to load them. */
 @Composable
 private fun Rulings(details: CardDetails) {
-    // A card outside the deck is not in the library, so there is nothing to load for it.
-    if (details.entries.isEmpty()) return
+    // A card outside the deck is not in the library; one read from Scryfall has its rulings loaded.
+    if (details.entries.isEmpty() && !details.isPreview) return
     val tokens = MaterialTheme.tokens
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text(stringResource(R.string.card_details_rulings), style = MaterialTheme.typography.titleSmall)
         if (details.rulings.isEmpty()) {
             Text(
                 stringResource(
-                    if (details.card.rulingsSyncedAt == null) R.string.card_details_rulings_not_loaded else R.string.card_details_rulings_none,
+                    if (details.card.rulingsSyncedAt == null && !details.isPreview) {
+                        R.string.card_details_rulings_not_loaded
+                    } else {
+                        R.string.card_details_rulings_none
+                    },
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textSecondary,
@@ -258,6 +262,7 @@ private fun Rulings(details: CardDetails) {
 /** Where the deck has the card, and which printing: one line for each section. */
 @Composable
 private fun DeckPlaces(details: CardDetails) {
+    if (details.isPreview) return
     if (details.entries.isEmpty()) {
         Text(stringResource(R.string.card_details_not_in_deck), style = MaterialTheme.typography.bodyMedium)
         return

@@ -101,6 +101,7 @@ import ru.nyxsed.combobreaker.feature.matchups.list.matchupList
 
 object DeckDetailsTestTags {
     const val MENU = "deck_details_menu"
+    const val EDIT = "deck_details_edit"
     const val CARD_LIST = "deck_details_cards"
     const val HERO = "deck_details_hero"
     const val PLAY = "deck_details_play"
@@ -134,8 +135,6 @@ data class DeckDetailsActions(
     val onAiJobHide: (jobId: Long) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
     val onEdit: () -> Unit = {},
-    val onRefreshCardData: () -> Unit = {},
-    val onRefreshOutcomeShown: () -> Unit = {},
     val onBusyCancel: () -> Unit = {},
     val onCompare: () -> Unit = {},
     val onComparisonApply: () -> Unit = {},
@@ -150,6 +149,7 @@ fun DeckDetailsScreen(
     onOpenCard: (deckId: Long, cardId: Long) -> Unit,
     onReimport: (deckId: Long) -> Unit,
     onEdit: (deckId: Long) -> Unit,
+    onBulkUpdate: (deckId: Long, matchupIds: List<Long>) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
@@ -186,6 +186,14 @@ fun DeckDetailsScreen(
                     viewModel.onCopyMatchup(matchup, name)
                 },
                 onDelete = viewModel::onDeleteMatchupRequest,
+                onToggleSelect = viewModel::onMatchupToggleSelect,
+                onSelectAll = viewModel::onMatchupSelectAll,
+                onClearSelection = viewModel::onMatchupClearSelection,
+                onBulkUpdate = {
+                    val ids = state.selectedMatchups.toList()
+                    viewModel.onMatchupClearSelection()
+                    onBulkUpdate(deckId, ids)
+                },
             ),
             onDeleteMatchupConfirm = viewModel::onDeleteMatchupConfirm,
             onDeleteMatchupDismiss = viewModel::onDeleteMatchupDismiss,
@@ -196,8 +204,6 @@ fun DeckDetailsScreen(
             onAiJobHide = viewModel::onAiJobHide,
             onActionErrorShown = viewModel::onActionErrorShown,
             onEdit = { onEdit(deckId) },
-            onRefreshCardData = viewModel::onRefreshCardData,
-            onRefreshOutcomeShown = viewModel::onRefreshOutcomeShown,
             onBusyCancel = viewModel::onBusyCancel,
             onCompare = viewModel::onCompareWithSource,
             onComparisonApply = viewModel::onComparisonApply,
@@ -234,22 +240,6 @@ fun DeckDetailsContent(
         if (errorMessage != null) {
             snackbarHostState.showSnackbar(errorMessage)
             actions.onActionErrorShown()
-        }
-    }
-    val outcome = state.refreshOutcome
-    val outcomeMessage = outcome?.let {
-        buildString {
-            append(stringResource(R.string.card_refresh_done, it.updated))
-            if (it.notFound.isNotEmpty()) {
-                append(' ').append(stringResource(R.string.card_refresh_not_found, it.notFound.size, it.notFound.take(3).joinToString(", ")))
-            }
-            if (it.rulingsFailed > 0) append(' ').append(stringResource(R.string.card_refresh_rulings_failed, it.rulingsFailed))
-        }
-    }
-    LaunchedEffect(outcomeMessage) {
-        if (outcomeMessage != null) {
-            snackbarHostState.showSnackbar(outcomeMessage)
-            actions.onRefreshOutcomeShown()
         }
     }
     val details = (state.content as? UiState.Success)?.data
@@ -329,7 +319,7 @@ fun DeckDetailsContent(
                                 // The last card can be scrolled out from under the button.
                                 contentPadding = PaddingValues(bottom = 88.dp),
                             ) {
-                                deckHeader(content, onHeroHeight = { heroHeight = it })
+                                deckHeader(content, actions.onEdit, onHeroHeight = { heroHeight = it })
                                 deckStatus(state.busy, actions)
                                 cardSections(content.boards, content.sideboardUsage, actions)
                             }
@@ -349,6 +339,7 @@ fun DeckDetailsContent(
                                     state.matchupQuery,
                                     actions.matchups,
                                     content.aiMatchups,
+                                    state.selectedMatchups,
                                 )
                             }
                             DeckDetailsTab.COMBOS -> combosTab()
@@ -453,10 +444,6 @@ private fun TopBarActions(actions: DeckDetailsActions, canCompare: Boolean) {
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.deck_action_edit)) },
-                onClick = { expanded = false; actions.onEdit() },
-            )
-            DropdownMenuItem(
                 text = { Text(stringResource(R.string.deck_action_reimport)) },
                 onClick = { expanded = false; actions.onReimport() },
             )
@@ -467,10 +454,6 @@ private fun TopBarActions(actions: DeckDetailsActions, canCompare: Boolean) {
                 )
             }
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.deck_action_refresh_cards)) },
-                onClick = { expanded = false; actions.onRefreshCardData() },
-            )
-            DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_delete)) },
                 onClick = { expanded = false; actions.onDeleteRequest() },
             )
@@ -478,10 +461,11 @@ private fun TopBarActions(actions: DeckDetailsActions, canCompare: Boolean) {
     }
 }
 
-private fun LazyListScope.deckHeader(details: DeckDetails, onHeroHeight: (Int) -> Unit) {
+private fun LazyListScope.deckHeader(details: DeckDetails, onEdit: () -> Unit, onHeroHeight: (Int) -> Unit) {
     item(key = "header") {
         val deck = details.deck
         DeckHero(
+            onEdit = onEdit,
             deck = deck,
             faceCards = details.faceCards,
             colorIdentity = remember(details.boards) { details.colorIdentity() },
@@ -513,13 +497,10 @@ private fun LazyListScope.deckStatus(busy: DeckBusy?, actions: DeckDetailsAction
 
 @Composable
 private fun BusyRow(busy: DeckBusy, onCancel: () -> Unit) {
-    val progress = (busy as? DeckBusy.RefreshingCards)?.progress?.takeIf { it.total > 0 }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
-                    progress != null -> stringResource(R.string.busy_refreshing, progress.done, progress.total)
-                    busy is DeckBusy.RefreshingCards -> stringResource(R.string.busy_refreshing_start)
                     busy is DeckBusy.Comparing -> stringResource(R.string.busy_comparing)
                     else -> stringResource(R.string.busy_applying)
                 },
@@ -530,11 +511,7 @@ private fun BusyRow(busy: DeckBusy, onCancel: () -> Unit) {
                 TertiaryButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
             }
         }
-        if (progress != null) {
-            LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     }
 }
 

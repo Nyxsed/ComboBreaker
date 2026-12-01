@@ -14,6 +14,10 @@ data class ScryfallCard(
     val data: ImportedCardData,
     /** The printing the database chose for the answer. */
     val printing: CardPrinting,
+    /** A small picture, for lists. The database's own address: it is not limited like the API. */
+    val smallImageUrl: String? = null,
+    /** A picture for the page of the card. */
+    val imageUrl: String? = null,
 )
 
 /** The answer to a lookup by names. */
@@ -41,6 +45,9 @@ interface CardDataSource {
      * one per card name, [page] counted from 1. A query that matches nothing is an empty page.
      */
     suspend fun search(query: String, page: Int = 1): AppResult<CardSearchPage>
+
+    /** The card with this database id; [ru.nyxsed.combobreaker.core.domain.error.AppError.NotFound] if there is none. */
+    suspend fun card(scryfallId: String): AppResult<ScryfallCard>
 
     /** The rulings of the card with this database id (the printing does not matter). */
     suspend fun rulings(scryfallId: String): AppResult<List<CardRuling>>

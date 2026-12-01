@@ -1,11 +1,14 @@
 package ru.nyxsed.combobreaker.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +24,9 @@ import ru.nyxsed.combobreaker.BuildConfig
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
+import ru.nyxsed.combobreaker.core.ui.message
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -29,6 +35,7 @@ object SettingsTestTags {
     const val APPEARANCE = "settings_appearance"
     const val AI_SETTINGS = "settings_ai"
     const val BACKUP = "settings_backup"
+    const val UPDATE_CARDS = "settings_update_cards"
 }
 
 @Composable
@@ -38,14 +45,19 @@ fun SettingsScreen(
     onOpenAiSettings: () -> Unit,
     onOpenBackup: () -> Unit,
     viewModel: AppearanceViewModel = hiltViewModel(),
+    cardUpdateViewModel: CardUpdateViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cardUpdate by cardUpdateViewModel.uiState.collectAsStateWithLifecycle()
     SettingsContent(
         theme = (state.settings as? UiState.Success)?.data?.theme,
         onNavigateBack = onNavigateBack,
         onOpenAppearance = onOpenAppearance,
         onOpenAiSettings = onOpenAiSettings,
         onOpenBackup = onOpenBackup,
+        cardUpdate = cardUpdate,
+        onUpdateCards = cardUpdateViewModel::onUpdate,
+        onCancelCardUpdate = cardUpdateViewModel::onCancel,
     )
 }
 
@@ -57,6 +69,9 @@ fun SettingsContent(
     onOpenAppearance: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenBackup: () -> Unit,
+    cardUpdate: CardUpdateUiState = CardUpdateUiState(),
+    onUpdateCards: () -> Unit = {},
+    onCancelCardUpdate: () -> Unit = {},
 ) {
     ScreenScaffold(
         title = stringResource(R.string.settings_title),
@@ -89,6 +104,7 @@ fun SettingsContent(
                 onClick = onOpenBackup,
                 tag = SettingsTestTags.BACKUP,
             )
+            CardUpdateEntry(cardUpdate, onUpdateCards, onCancelCardUpdate)
             SectionHeader(stringResource(R.string.settings_section_about))
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_local_data)) },
@@ -96,6 +112,54 @@ fun SettingsContent(
             )
         }
     }
+}
+
+/** Asks Scryfall about all cards of the decks: their data, legality and rulings. */
+@Composable
+private fun CardUpdateEntry(state: CardUpdateUiState, onUpdate: () -> Unit, onCancel: () -> Unit) {
+    val outcome = state.outcome
+    ListItem(
+        modifier = Modifier
+            .clickable(enabled = !state.isRunning, role = Role.Button, onClick = onUpdate)
+            .testTag(SettingsTestTags.UPDATE_CARDS),
+        headlineContent = { Text(stringResource(R.string.settings_update_cards)) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                val progress = state.progress?.takeIf { it.total > 0 }
+                Text(
+                    when {
+                        progress != null -> stringResource(R.string.busy_refreshing, progress.done, progress.total)
+                        state.isRunning -> stringResource(R.string.busy_refreshing_start)
+                        state.error != null -> state.error.message()
+                        outcome != null -> buildString {
+                            append(stringResource(R.string.card_refresh_done, outcome.updated))
+                            if (outcome.notFound.isNotEmpty()) {
+                                append(' ').append(
+                                    stringResource(R.string.card_refresh_not_found, outcome.notFound.size, outcome.notFound.take(3).joinToString(", ")),
+                                )
+                            }
+                            if (outcome.rulingsFailed > 0) {
+                                append(' ').append(stringResource(R.string.card_refresh_rulings_failed, outcome.rulingsFailed))
+                            }
+                        }
+                        else -> stringResource(R.string.settings_update_cards_description)
+                    },
+                )
+                if (state.isRunning) {
+                    if (progress != null) {
+                        LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        },
+        trailingContent = {
+            if (state.isRunning) {
+                TertiaryButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
 }
 
 /** A row that opens another screen. */

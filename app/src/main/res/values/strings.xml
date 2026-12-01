@@ -865,9 +865,8 @@
     <string name="import_warning_card_data">The deck is saved, but Scryfall could not be reached for the data of its cards. Load it later from the deck menu.</string>
 
     <!-- Deck page -->
-    <string name="deck_action_edit">Edit cards</string>
+    <string name="deck_action_edit">Edit deck</string>
     <string name="deck_action_compare">Compare with source</string>
-    <string name="deck_action_refresh_cards">Update card data (Scryfall)</string>
     <string name="card_refresh_done">Card data updated: %1$d.</string>
     <string name="card_refresh_not_found">Not found on Scryfall (%1$d): %2$s.</string>
     <string name="card_refresh_rulings_failed">Rulings of %1$d cards could not be loaded.</string>
@@ -889,7 +888,6 @@
     <string name="validation_ok_details">Nothing breaks the rules of the format.</string>
     <string name="validation_errors">Issues: %1$d</string>
     <string name="validation_unchecked">Not fully checked</string>
-    <string name="validation_load_data">Load card data</string>
     <string name="issue_too_few_cards">The main deck has %1$d cards, the format needs at least %2$d.</string>
     <string name="issue_wrong_size">The deck has %1$d cards, the format needs exactly %2$d (commanders included).</string>
     <string name="issue_sideboard_too_large">The sideboard (with the companion) has %1$d cards, at most %2$d are allowed.</string>
@@ -913,10 +911,8 @@
     <string name="editor_tab_search">Search</string>
     <string name="editor_empty">There are no cards yet. Find some on the Search tab.</string>
     <string name="editor_more_copies">One more copy</string>
-    <string name="editor_move_to">Move to: %1$s</string>
     <string name="editor_search_label">Search cards on Scryfall</string>
     <string name="editor_search_placeholder">Name, rules text, type…</string>
-    <string name="editor_search_hint">Scryfall syntax, in English: o:\"draw a card\" t:creature c:g</string>
     <string name="editor_only_legal">Only cards legal in: %1$s</string>
     <string name="editor_add_to">Add to</string>
     <string name="editor_add">Add to the deck</string>
@@ -928,7 +924,20 @@
     <string name="editor_save_errors_message">The deck has %1$d issues with the rules of its format. Save it anyway?</string>
     <string name="editor_save_anyway">Save anyway</string>
     <string name="editor_keep_editing">Keep editing</string>
-    <string name="editor_discard_title">Discard the changes?</string>
+    <string name="editor_discard_title">Reset the changes?</string>
     <string name="editor_discard_message">The changes to the cards are not saved.</string>
-    <string name="editor_discard">Discard</string>
+    <string name="editor_discard">Reset</string>
+
+    <string name="matchups_broken_badge">Cards missing</string>
+    <string name="search_syntax_link">Scryfall search syntax</string>
+    <string name="card_search_title">Card search</string>
+    <string name="settings_update_cards">Update data of all cards</string>
+    <string name="settings_update_cards_description">Data, legality and rulings of the cards of all decks, from Scryfall.</string>
+
+    <string name="matchups_selected">Selected: %1$d</string>
+    <string name="matchups_select_all">Select all</string>
+    <string name="matchups_bulk_update">Update with AI</string>
+    <string name="bulk_title">Update plans</string>
+    <string name="bulk_intro">New plans of these matchups (%1$d) will be asked from the AI with the same rules. Each request carries the current plan and the match comments of its own matchup.</string>
+    <string name="bulk_send">Ask for %1$d plans</string>
 </resources>

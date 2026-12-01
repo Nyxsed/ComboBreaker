@@ -52,7 +52,11 @@ private data class CardDto(
     val rarity: String? = null,
     @SerialName("flavor_text") val flavorText: String? = null,
     @SerialName("card_faces") val faces: List<FaceDto> = emptyList(),
+    @SerialName("image_uris") val imageUris: ImageUrisDto? = null,
 )
+
+@Serializable
+private data class ImageUrisDto(val small: String? = null, val normal: String? = null)
 
 /** A face of a card with several: the fields the card's own level lacks. */
 @Serializable
@@ -64,6 +68,7 @@ private data class FaceDto(
     val colors: List<String>? = null,
     val power: String? = null,
     val toughness: String? = null,
+    @SerialName("image_uris") val imageUris: ImageUrisDto? = null,
 )
 
 @Serializable
@@ -126,6 +131,14 @@ class ScryfallCardDataSource(
         CardSearchPage(cards, list.totalCards ?: cards.size, list.hasMore)
     }
 
+    override suspend fun card(scryfallId: String): AppResult<ScryfallCard> = remoteCall {
+        val url = baseUrl.newBuilder().addPathSegments("cards").addPathSegment(scryfallId).build()
+        val card = call(Request.Builder().url(url).get()) { response ->
+            json.decodeFromString(CardDto.serializer(), response.body.string())
+        } ?: throw AppException(AppError.NotFound)
+        card.toCard()
+    }
+
     override suspend fun rulings(scryfallId: String): AppResult<List<CardRuling>> = remoteCall {
         val url = baseUrl.newBuilder().addPathSegments("cards").addPathSegment(scryfallId).addPathSegment("rulings").build()
         val list = call(Request.Builder().url(url).get()) { response ->
@@ -182,6 +195,9 @@ class ScryfallCardDataSource(
                 rarity = rarity,
                 flavorText = flavorText?.trim()?.ifEmpty { null },
             ),
+            // A card with two faces has a picture on each face; the front one stands for it.
+            smallImageUrl = (imageUris ?: faces.firstNotNullOfOrNull { it.imageUris })?.small,
+            imageUrl = (imageUris ?: faces.firstNotNullOfOrNull { it.imageUris })?.normal,
         )
     }
 

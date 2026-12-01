@@ -14,6 +14,7 @@ import ru.nyxsed.combobreaker.core.database.entity.CardRulingEntity
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
+import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import java.time.Clock
 import java.time.Instant
@@ -31,6 +32,10 @@ class OfflineCardRepository @Inject constructor(
         cardDao.observeRulings(cardId)
             .map { rows -> rows.map { it.toModel() } }
             .mapLocalErrors()
+
+    override suspend fun getCardsInDecks(): AppResult<List<Card>> = localCall {
+        cardDao.getCardsInDecks().map { it.toModel() }
+    }
 
     override suspend fun saveCardData(data: Map<Long, ImportedCardData>): AppResult<Unit> = localCall {
         db.withTransaction {

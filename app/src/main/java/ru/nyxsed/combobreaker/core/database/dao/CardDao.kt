@@ -63,6 +63,16 @@ interface CardDao {
         scryfallSyncedAt: Instant?,
     )
 
+    @Query(
+        """
+        SELECT DISTINCT c.* FROM cards AS c
+        INNER JOIN deck_cards AS dc ON dc.card_id = c.id
+        WHERE dc.board != 'TOKENS'
+        ORDER BY c.name COLLATE NOCASE
+        """,
+    )
+    suspend fun getCardsInDecks(): List<CardEntity>
+
     @Query("SELECT * FROM card_rulings WHERE card_id = :cardId ORDER BY published_at DESC, id")
     fun observeRulings(cardId: Long): Flow<List<CardRulingEntity>>
 

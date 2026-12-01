@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
+import ru.nyxsed.combobreaker.feature.matchups.bulk.BulkPlansScreen
 import ru.nyxsed.combobreaker.feature.matchups.editor.MatchupEditorScreen
 
 /**
@@ -12,6 +13,19 @@ import ru.nyxsed.combobreaker.feature.matchups.editor.MatchupEditorScreen
  */
 @Serializable
 data class MatchupEditorRoute(val deckId: Long, val matchupId: Long? = null, val aiDraft: String? = null)
+
+/** New plans of several saved matchups of a deck, asked from the API with the same rules. */
+@Serializable
+data class BulkPlansRoute(val deckId: Long, val matchupIds: List<Long>)
+
+fun NavController.navigateToBulkPlans(deckId: Long, matchupIds: List<Long>) =
+    navigate(BulkPlansRoute(deckId, matchupIds))
+
+fun NavGraphBuilder.bulkPlansScreen(navController: NavController, onOpenAiSettings: () -> Unit) {
+    composable<BulkPlansRoute> {
+        BulkPlansScreen(onNavigateBack = { navController.popBackStack() }, onOpenAiSettings = onOpenAiSettings)
+    }
+}
 
 fun NavController.navigateToMatchupEditor(deckId: Long, matchupId: Long?) =
     navigate(MatchupEditorRoute(deckId, matchupId))

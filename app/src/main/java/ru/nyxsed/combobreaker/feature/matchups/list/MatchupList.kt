@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.matchups.list
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +43,10 @@ import ru.nyxsed.combobreaker.core.designsystem.component.SparklesIcon
 import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.PendingPlan
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedCheckbox
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
@@ -53,8 +57,11 @@ import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 object MatchupListTestTags {
     const val ADD = "matchups_add"
     const val SEARCH = "matchups_search"
+    const val SELECTED = "matchups_selected"
+    const val BULK_UPDATE = "matchups_bulk_update"
     fun item(matchupId: Long) = "matchup_item_$matchupId"
     fun aiBadge(matchupId: Long) = "matchup_ai_$matchupId"
+    fun brokenBadge(matchupId: Long) = "matchup_broken_$matchupId"
     fun copyBadge(matchupId: Long) = "matchup_copy_$matchupId"
     fun menu(matchupId: Long) = "matchup_menu_$matchupId"
 }
@@ -79,6 +86,12 @@ data class MatchupListActions(
     val onOpen: (matchupId: Long) -> Unit = {},
     val onCopy: (MatchupOverview) -> Unit = {},
     val onDelete: (MatchupOverview) -> Unit = {},
+    /** Chooses or unchooses a matchup; a long press starts the choice. */
+    val onToggleSelect: (matchupId: Long) -> Unit = {},
+    val onSelectAll: () -> Unit = {},
+    val onClearSelection: () -> Unit = {},
+    /** Asks the AI for new plans of the chosen matchups with the same rules. */
+    val onBulkUpdate: () -> Unit = {},
 )
 
 /** The one gap between the controls above the matchup list. */
@@ -100,7 +113,14 @@ fun LazyListScope.matchupList(
     actions: MatchupListActions,
     /** The marks of the matchups of the AI assistant, by matchup id. */
     aiMatchups: Map<Long, AiMatchupMark> = emptyMap(),
+    /** The matchups chosen for a common update; while any is chosen, a tap chooses instead of opening. */
+    selected: Set<Long> = emptySet(),
 ) {
+    if (selected.isNotEmpty()) {
+        item(key = "matchup_selection") {
+            SelectionBar(selected.size, matchups.size, actions)
+        }
+    }
     item(key = "matchup_toolbar") {
         Column(
             Modifier.padding(horizontal = Spacing.m, vertical = MatchupControlGap),
@@ -148,18 +168,32 @@ fun LazyListScope.matchupList(
         }
     }
     items(matchups, key = { "matchup_${it.id}" }) { overview ->
-        MatchupListItem(overview, actions, aiMatchups[overview.id])
+        MatchupListItem(overview, actions, aiMatchups[overview.id], selected.isNotEmpty(), overview.id in selected)
         HorizontalDivider()
     }
 }
 
 @Composable
-private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActions, mark: AiMatchupMark?) {
+private fun MatchupListItem(
+    overview: MatchupOverview,
+    actions: MatchupListActions,
+    mark: AiMatchupMark?,
+    isSelecting: Boolean,
+    isSelected: Boolean,
+) {
     val matchup = overview.plan.matchup
     ListItem(
         modifier = Modifier
-            .clickable { actions.onOpen(overview.id) }
+            .combinedClickable(
+                onClick = { if (isSelecting) actions.onToggleSelect(overview.id) else actions.onOpen(overview.id) },
+                onLongClick = { actions.onToggleSelect(overview.id) },
+            )
             .testTag(MatchupListTestTags.item(overview.id)),
+        leadingContent = if (isSelecting) {
+            { ThemedCheckbox(checked = isSelected, onCheckedChange = null) }
+        } else {
+            null
+        },
         headlineContent = {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -167,6 +201,15 @@ private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActio
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(matchup.opponentName)
+                if (overview.needsReview) {
+                    // The deck changed and no longer has the cards of the plan.
+                    StatusBadge(
+                        stringResource(R.string.matchups_broken_badge),
+                        style = BadgeStyle.ERROR,
+                        icon = Icons.Filled.Warning,
+                        modifier = Modifier.testTag(MatchupListTestTags.brokenBadge(overview.id)),
+                    )
+                }
                 if (mark is AiMatchupMark.Generated) {
                     StatusBadge(
                         stringResource(R.string.ai_badge),
@@ -202,8 +245,34 @@ private fun MatchupListItem(overview: MatchupOverview, actions: MatchupListActio
                 }
             }
         },
-        trailingContent = { MatchupMenu(overview, actions) },
+        trailingContent = if (isSelecting) null else ({ MatchupMenu(overview, actions) }),
     )
+}
+
+/** What is chosen, and what can be done with it. */
+@Composable
+private fun SelectionBar(count: Int, total: Int, actions: MatchupListActions) {
+    Column(
+        Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(
+            stringResource(R.string.matchups_selected, count),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.testTag(MatchupListTestTags.SELECTED),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            PrimaryButton(onClick = actions.onBulkUpdate, modifier = Modifier.testTag(MatchupListTestTags.BULK_UPDATE)) {
+                Icon(SparklesIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(Spacing.s))
+                Text(stringResource(R.string.matchups_bulk_update))
+            }
+            if (count < total) {
+                TertiaryButton(onClick = actions.onSelectAll) { Text(stringResource(R.string.matchups_select_all)) }
+            }
+            TertiaryButton(onClick = actions.onClearSelection) { Text(stringResource(R.string.action_cancel)) }
+        }
+    }
 }
 
 private fun PendingPlan.labelRes(): Int = when (this) {

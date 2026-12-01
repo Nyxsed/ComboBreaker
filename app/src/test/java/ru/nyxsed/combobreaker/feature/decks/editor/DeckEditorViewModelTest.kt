@@ -88,17 +88,6 @@ class DeckEditorViewModelTest {
     }
 
     @Test
-    fun `a card moved to the sideboard joins the line it has there`() = runTest {
-        val viewModel = editorFor(card(1, "Duress", 2), card(1, "Duress", 1, DeckBoard.SIDEBOARD))
-        val main = viewModel.uiState.value.entries.first { it.board == DeckBoard.MAIN }
-
-        viewModel.onMove(main.key, DeckBoard.SIDEBOARD)
-
-        val entries = viewModel.uiState.value.entries
-        assertEquals(listOf(DeckBoard.SIDEBOARD to 3), entries.map { it.board to it.quantity })
-    }
-
-    @Test
     fun `a card found by search is added to the chosen section with its data`() = runTest {
         val shock = source.add("Shock", mapOf(DeckFormat.MODERN to Legality.LEGAL))
         val viewModel = editorFor(card(1, "Opt", 4))

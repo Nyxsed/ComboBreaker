@@ -12,6 +12,7 @@ import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
+import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -56,6 +57,12 @@ class FakeCardDataSource : CardDataSource {
         return AppResult.Success(CardSearchPage(cards, searchPages.sumOf { it.size }, hasMore = page < searchPages.size))
     }
 
+    override suspend fun card(scryfallId: String): AppResult<ScryfallCard> {
+        failure?.let { return AppResult.Failure(it) }
+        return cards.values.firstOrNull { it.id == scryfallId }?.let { AppResult.Success(it) }
+            ?: AppResult.Failure(AppError.NotFound)
+    }
+
     override suspend fun rulings(scryfallId: String): AppResult<List<CardRuling>> {
         rulingsFailure?.let { return AppResult.Failure(it) }
         return AppResult.Success(rulingsOf[scryfallId].orEmpty())
@@ -68,6 +75,10 @@ class FakeCardRepository : CardRepository {
     private val rulings = MutableStateFlow<Map<Long, List<CardRuling>>>(emptyMap())
 
     override fun observeRulings(cardId: Long): Flow<List<CardRuling>> = rulings.map { it[cardId].orEmpty() }
+
+    var inDecks: List<Card> = emptyList()
+
+    override suspend fun getCardsInDecks(): AppResult<List<Card>> = AppResult.Success(inDecks)
 
     override suspend fun saveCardData(data: Map<Long, ImportedCardData>): AppResult<Unit> {
         savedData += data

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -63,6 +64,7 @@ object DeckLibraryTestTags {
     const val ADD_DECK = "deck_library_add"
     const val SEARCH = "deck_library_search"
     const val METAGAME = "deck_library_metagame"
+    const val CARD_SEARCH = "deck_library_card_search"
     const val SETTINGS = "deck_library_settings"
     fun deckItem(deckId: Long) = "deck_item_$deckId"
     fun deckMenu(deckId: Long) = "deck_menu_$deckId"
@@ -74,6 +76,7 @@ fun DeckLibraryScreen(
     onAddDeck: (clipboardLink: String?) -> Unit,
     onReimport: (deckId: Long) -> Unit,
     onOpenMetagame: () -> Unit,
+    onOpenCardSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: DeckLibraryViewModel = hiltViewModel(),
 ) {
@@ -92,6 +95,7 @@ fun DeckLibraryScreen(
             onAddDeck = { viewModel.onAddDeck(context.clipboardText()) },
             onReimport = onReimport,
             onOpenMetagame = onOpenMetagame,
+            onOpenCardSearch = onOpenCardSearch,
             onOpenSettings = onOpenSettings,
             onQueryChange = viewModel::onQueryChange,
             onFormatFilterChange = viewModel::onFormatFilterChange,
@@ -109,6 +113,7 @@ data class DeckLibraryActions(
     val onAddDeck: () -> Unit = {},
     val onReimport: (Long) -> Unit = {},
     val onOpenMetagame: () -> Unit = {},
+    val onOpenCardSearch: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onFormatFilterChange: (DeckFormat?) -> Unit = {},
@@ -133,6 +138,12 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
     ScreenScaffold(
         title = stringResource(R.string.deck_library_title),
         actions = {
+            ThemedIconButton(
+                onClick = actions.onOpenCardSearch,
+                modifier = Modifier.testTag(DeckLibraryTestTags.CARD_SEARCH),
+            ) {
+                Icon(Icons.Filled.Search, stringResource(R.string.card_search_title))
+            }
             ThemedIconButton(
                 onClick = actions.onOpenMetagame,
                 modifier = Modifier.testTag(DeckLibraryTestTags.METAGAME),

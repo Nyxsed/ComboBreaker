@@ -21,6 +21,9 @@ import ru.nyxsed.combobreaker.feature.deckcoach.presentation.navigateToDeckCoach
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
+import ru.nyxsed.combobreaker.feature.settings.AiSettingsRoute
+import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToBulkPlans
+import ru.nyxsed.combobreaker.feature.matchups.navigation.bulkPlansScreen
 import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToMatchupEditor
 import ru.nyxsed.combobreaker.feature.metagame.metagameScreens
 import ru.nyxsed.combobreaker.feature.metagame.navigateToMetagame
@@ -54,6 +57,7 @@ fun ComboBreakerApp(
             decksGraph(
                 navController = navController,
                 onOpenMatchup = navController::navigateToMatchupEditor,
+                onOpenBulkPlans = navController::navigateToBulkPlans,
                 onOpenCombo = navController::navigateToComboDetails,
                 onOpenAssistant = navController::navigateToSideboardAssistant,
                 onOpenCoach = navController::navigateToDeckCoach,
@@ -64,6 +68,7 @@ fun ComboBreakerApp(
                     sideboardAssistantScreen(navController)
                     deckCoachScreen(navController)
                     matchupEditorScreen(navController, onRegenerate = navController::navigateToMatchupRegeneration)
+                    bulkPlansScreen(navController, onOpenAiSettings = { navController.navigate(AiSettingsRoute) { launchSingleTop = true } })
                     playModeScreens(navController, onOpenCombo = navController::navigateToComboDetails)
                     comboDetailsScreen(navController)
                     metagameScreens(navController)

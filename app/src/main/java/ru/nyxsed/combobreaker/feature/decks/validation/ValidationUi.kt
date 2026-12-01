@@ -68,16 +68,11 @@ fun ValidationBadge(
     StatusBadge(text, modifier.clickable(onClick = onClick), style)
 }
 
-/**
- * The details of a validation. [actionText] offers the one remedy the app has for cards it could
- * not check: asking Scryfall about them.
- */
+/** The details of a validation. */
 @Composable
 fun ValidationDialog(
     validation: DeckValidation,
     onDismiss: () -> Unit,
-    actionText: String? = null,
-    onAction: () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -104,16 +99,7 @@ fun ValidationDialog(
             }
         },
         confirmButton = {
-            if (actionText != null && validation.issues.any { it is DeckIssue.UnverifiedCards }) {
-                TertiaryButton(onClick = { onDismiss(); onAction() }) { Text(actionText) }
-            } else {
-                TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.diff_close)) }
-            }
-        },
-        dismissButton = {
-            if (actionText != null && validation.issues.any { it is DeckIssue.UnverifiedCards }) {
-                TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.diff_close)) }
-            }
+            TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.diff_close)) }
         },
     )
 }

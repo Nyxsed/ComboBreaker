@@ -55,6 +55,7 @@ fun CardListItem(
     supportingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     containerColor: Color = Color.Transparent,
+    headlineMaxLines: Int = 3,
 ) {
     val tokens = MaterialTheme.tokens
     Row(
@@ -81,7 +82,7 @@ fun CardListItem(
                 headline,
                 style = MaterialTheme.typography.bodyLarge,
                 color = tokens.colors.textPrimary,
-                maxLines = 3,
+                maxLines = headlineMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
             if (supportingContent != null) {

@@ -48,6 +48,7 @@ internal fun DeckHero(
     faceCards: List<DeckFaceCard>,
     colorIdentity: Set<MtgColor>?,
     stats: DeckStats,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.tokens
@@ -99,9 +100,14 @@ internal fun DeckHero(
                     )
                 }
             }
-            deck.source.externalUrl?.let { url ->
-                TertiaryButton(onClick = { uriHandler.openUri(url) }) {
-                    Text(stringResource(R.string.deck_details_open_source))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                deck.source.externalUrl?.let { url ->
+                    TertiaryButton(onClick = { uriHandler.openUri(url) }) {
+                        Text(stringResource(R.string.deck_details_open_source))
+                    }
+                }
+                TertiaryButton(onClick = onEdit, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT)) {
+                    Text(stringResource(R.string.deck_action_edit))
                 }
             }
         }

@@ -26,13 +26,11 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.isEmpty
 import ru.nyxsed.combobreaker.core.domain.deck.CardGroup
 import ru.nyxsed.combobreaker.core.domain.deck.DeckDiff
 import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
-import ru.nyxsed.combobreaker.core.domain.usecase.CardRefreshOutcome
-import ru.nyxsed.combobreaker.core.domain.usecase.CardRefreshProgress
 import ru.nyxsed.combobreaker.core.domain.usecase.CardRefreshScope
 import ru.nyxsed.combobreaker.core.domain.usecase.DeckImportRequest
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.PreparedImport
-import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.feature.decks.validation.DeckValidation
 import ru.nyxsed.combobreaker.feature.decks.validation.DeckValidator
@@ -77,9 +75,6 @@ data class DeckDetails(
 
 /** What the deck page is waiting for. Only one thing at a time. */
 sealed interface DeckBusy {
-    /** Loading the data of the cards from Scryfall; [progress] counts requests. */
-    data class RefreshingCards(val progress: CardRefreshProgress) : DeckBusy
-
     /** Reading the deck from its source, to compare it with the saved one. */
     data object Comparing : DeckBusy
 
@@ -110,6 +105,8 @@ data class DeckDetailsUiState(
     /** Matchups of the deck matching [matchupQuery]. */
     val visibleMatchups: List<MatchupOverview> = emptyList(),
     val matchupPendingDeletion: MatchupOverview? = null,
+    /** Matchups chosen for a common update of their plans; only those the deck still has. */
+    val selectedMatchups: Set<Long> = emptySet(),
     val notesDraft: NotesDraft? = null,
     val isConfirmingDelete: Boolean = false,
     /** The deck was deleted from this screen; the screen should close. */
@@ -118,8 +115,6 @@ data class DeckDetailsUiState(
     /** Plans and discoveries of this deck being asked about, and those that failed. */
     val aiJobs: List<AiJob> = emptyList(),
     val busy: DeckBusy? = null,
-    /** The result of the last update of card data; shown once. */
-    val refreshOutcome: CardRefreshOutcome? = null,
     /** How the saved deck differs from its source; shown in a dialog. */
     val comparison: DeckDiff? = null,
     /** What the deck breaks in its format after an update from the source; shown once, only if it breaks something. */
@@ -128,7 +123,6 @@ data class DeckDetailsUiState(
 
 private data class Pending(
     val busy: DeckBusy?,
-    val outcome: CardRefreshOutcome?,
     val comparison: DeckDiff?,
     val updateIssues: DeckValidation?,
 )
@@ -142,7 +136,7 @@ class DeckDetailsViewModel @Inject constructor(
     aiMatchupRepository: AiMatchupRepository,
     private val jobs: AiJobs,
     private val importDeck: ImportDeckUseCase,
-    private val refreshCardData: RefreshDeckCardDataUseCase,
+    private val refreshCardData: RefreshCardDataUseCase,
 ) : ViewModel() {
 
     val deckId: Long = savedStateHandle.toRoute<DeckDetailsRoute>().deckId
@@ -153,7 +147,6 @@ class DeckDetailsViewModel @Inject constructor(
     private val isDeleted = MutableStateFlow(false)
     private val actionError = MutableStateFlow<AppError?>(null)
     private val busy = MutableStateFlow<DeckBusy?>(null)
-    private val refreshOutcome = MutableStateFlow<CardRefreshOutcome?>(null)
     private val comparison = MutableStateFlow<DeckDiff?>(null)
     private val updateIssues = MutableStateFlow<DeckValidation?>(null)
     private var busyJob: Job? = null
@@ -196,8 +189,8 @@ class DeckDetailsViewModel @Inject constructor(
             )
         }
 
-    private val pending = combine(busy, refreshOutcome, comparison, updateIssues) { busy, outcome, comparison, issues ->
-        Pending(busy, outcome, comparison, issues)
+    private val pending = combine(busy, comparison, updateIssues) { busy, comparison, issues ->
+        Pending(busy, comparison, issues)
     }
 
     val uiState: StateFlow<DeckDetailsUiState> =
@@ -209,18 +202,27 @@ class DeckDetailsViewModel @Inject constructor(
                 matchupQuery = controls.query,
                 visibleMatchups = MatchupSearch.apply(matchups, controls.query),
                 matchupPendingDeletion = controls.pendingDeletion,
+                selectedMatchups = controls.selected intersect matchups.map { it.id }.toSet(),
                 // A finished one is left only until its screen has taken the result.
                 aiJobs = jobs.filter {
                     it.deckId == deckId && it.kind != AiJobKind.COACH && it.state !is AiJobState.Done
                 },
                 busy = pending.busy,
-                refreshOutcome = pending.outcome,
                 comparison = pending.comparison,
                 updateIssues = pending.updateIssues,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckDetailsUiState())
 
     fun onTabSelected(tab: DeckDetailsTab) = matchupsControls.update { it.copy(tab = tab) }
+
+    fun onMatchupToggleSelect(matchupId: Long) = matchupsControls.update {
+        it.copy(selected = if (matchupId in it.selected) it.selected - matchupId else it.selected + matchupId)
+    }
+
+    /** All the matchups the search shows. */
+    fun onMatchupSelectAll() = matchupsControls.update { it.copy(selected = uiState.value.visibleMatchups.map { m -> m.id }.toSet()) }
+
+    fun onMatchupClearSelection() = matchupsControls.update { it.copy(selected = emptySet()) }
 
     fun onMatchupQueryChange(query: String) = matchupsControls.update { it.copy(query = query) }
 
@@ -278,21 +280,6 @@ class DeckDetailsViewModel @Inject constructor(
     }
 
     fun onActionErrorShown() = actionError.update { null }
-
-    /** Asks Scryfall about every card of the deck: its data, its legality and its rulings. */
-    fun onRefreshCardData() {
-        runBusy(DeckBusy.RefreshingCards(CardRefreshProgress(0, 0))) {
-            val result = refreshCardData(deckId, CardRefreshScope.EVERYTHING) { progress ->
-                busy.value = DeckBusy.RefreshingCards(progress)
-            }
-            when (result) {
-                is AppResult.Success -> refreshOutcome.value = result.data
-                is AppResult.Failure -> actionError.value = result.error
-            }
-        }
-    }
-
-    fun onRefreshOutcomeShown() = refreshOutcome.update { null }
 
     fun onBusyCancel() {
         busyJob?.cancel()
@@ -370,6 +357,7 @@ private data class MatchupsControls(
     val tab: DeckDetailsTab = DeckDetailsTab.CARDS,
     val query: String = "",
     val pendingDeletion: MatchupOverview? = null,
+    val selected: Set<Long> = emptySet(),
 )
 
 private fun aiMarks(

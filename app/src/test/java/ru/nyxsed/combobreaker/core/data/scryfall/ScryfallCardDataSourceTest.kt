@@ -143,6 +143,35 @@ class ScryfallCardDataSourceTest {
     }
 
     @Test
+    fun `pictures come from the card's own addresses, a two faced card's from its front face`() = runBlocking {
+        respond(
+            200,
+            """{"object":"list","data":[
+                {"id":"a","name":"Sol Ring","image_uris":{"small":"https://cards.scryfall.io/small/a.jpg","normal":"https://cards.scryfall.io/normal/a.jpg"}},
+                {"id":"b","name":"Fire // Ice","card_faces":[
+                    {"name":"Fire","image_uris":{"small":"https://cards.scryfall.io/small/f.jpg","normal":"https://cards.scryfall.io/normal/f.jpg"}},
+                    {"name":"Ice","image_uris":{"small":"https://cards.scryfall.io/small/i.jpg","normal":"https://cards.scryfall.io/normal/i.jpg"}}]}]}""",
+        )
+
+        val cards = (source().search("x") as AppResult.Success).data.cards
+
+        assertEquals("https://cards.scryfall.io/small/a.jpg", cards[0].smallImageUrl)
+        assertEquals("https://cards.scryfall.io/normal/a.jpg", cards[0].imageUrl)
+        assertEquals("https://cards.scryfall.io/small/f.jpg", cards[1].smallImageUrl)
+    }
+
+    @Test
+    fun `a card is read by its id, an unknown id is NotFound`() = runBlocking {
+        respond(200, solRing)
+        val card = (source().card("fc817e07-c1f3-469f-9cf7-0945dea7400f") as AppResult.Success).data
+        assertEquals("/cards/fc817e07-c1f3-469f-9cf7-0945dea7400f", server.takeRequest().url.encodedPath)
+        assertEquals("Sol Ring", card.name)
+
+        respond(404, """{"object":"error","status":404}""")
+        assertEquals(AppResult.Failure(AppError.NotFound), source().card("zzz"))
+    }
+
+    @Test
     fun `rulings are read for a card id`() = runBlocking {
         respond(
             200,

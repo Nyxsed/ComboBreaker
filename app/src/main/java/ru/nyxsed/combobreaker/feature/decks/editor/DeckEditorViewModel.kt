@@ -155,12 +155,6 @@ class DeckEditorViewModel @Inject constructor(
 
     fun onRemove(key: String) = changeEntries { entries -> entries.filterNot { it.key == key } }
 
-    /** Moves all copies of a card to another section, joining the line the card has there. */
-    fun onMove(key: String, board: DeckBoard) = changeEntries { entries ->
-        val moved = entries.firstOrNull { it.key == key }?.copy(board = board) ?: return@changeEntries entries
-        merge(entries.filterNot { it.key == key }, moved)
-    }
-
     fun onAdd(card: ScryfallCard) = changeEntries { entries ->
         val board = _uiState.value.targetBoard
         merge(

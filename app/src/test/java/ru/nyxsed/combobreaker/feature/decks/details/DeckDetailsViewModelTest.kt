@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
-import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -51,7 +51,7 @@ class DeckDetailsViewModelTest {
             deckRepository,
             ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
         ),
-        refreshCardData = RefreshDeckCardDataUseCase(deckRepository, FakeCardRepository(), FakeCardDataSource()),
+        refreshCardData = RefreshCardDataUseCase(deckRepository, FakeCardRepository(), FakeCardDataSource()),
     )
 
     @Test

@@ -25,6 +25,9 @@ enum class BadgeStyle {
     NEUTRAL,
 
     WARNING,
+
+    /** Something is broken and needs fixing, e.g. a plan the deck can no longer serve. */
+    ERROR,
 }
 
 /** A small label in the shape of the theme, with an optional icon. */
@@ -41,6 +44,8 @@ fun StatusBadge(
         BadgeStyle.NEUTRAL -> Triple(tokens.colors.surfaceVariant, tokens.colors.textPrimary, tokens.colors.border)
         BadgeStyle.WARNING ->
             Triple(tokens.colors.warningContainer, tokens.colors.onWarningContainer, tokens.colors.warning)
+        BadgeStyle.ERROR ->
+            Triple(tokens.colors.errorContainer, tokens.colors.onErrorContainer, tokens.colors.error)
     }
     Surface(
         modifier = modifier,

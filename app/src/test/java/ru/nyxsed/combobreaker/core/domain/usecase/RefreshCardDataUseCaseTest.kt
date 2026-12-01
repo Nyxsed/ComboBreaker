@@ -19,12 +19,12 @@ import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.TestData
 
 /** Loading what Scryfall knows about the cards of a deck. */
-class RefreshDeckCardDataUseCaseTest {
+class RefreshCardDataUseCaseTest {
 
     private val decks = FakeDeckRepository()
     private val cards = FakeCardRepository()
     private val source = FakeCardDataSource()
-    private val useCase = RefreshDeckCardDataUseCase(decks, cards, source)
+    private val useCase = RefreshCardDataUseCase(decks, cards, source)
 
     private fun deckWith(vararg entries: DeckCard) {
         decks.cards.value = mapOf(1L to entries.toList())
@@ -119,7 +119,7 @@ class RefreshDeckCardDataUseCaseTest {
                 if (names.size < 75) AppResult.Failure(AppError.Network) else source.findByNames(names)
         }
 
-        val result = RefreshDeckCardDataUseCase(decks, cards, failing)(1, CardRefreshScope.MISSING_DATA)
+        val result = RefreshCardDataUseCase(decks, cards, failing)(1, CardRefreshScope.MISSING_DATA)
 
         assertEquals(AppResult.Failure(AppError.Network), result)
         assertEquals(75, cards.savedData.size)
@@ -136,6 +136,31 @@ class RefreshDeckCardDataUseCaseTest {
         val outcome = (useCase(1, CardRefreshScope.EVERYTHING) as AppResult.Success).data
         assertEquals(1, outcome.rulingsFailed)
         assertEquals(1, outcome.updated)
+    }
+
+    @Test
+    fun `one card is refreshed with its data and rulings`() = runTest {
+        val opt = source.add("Opt")
+        source.rulingsOf[opt.id] = listOf(CardRuling("wotc", "2020-01-01", "Scry."))
+        val card = Card(1, "Opt")
+
+        val outcome = (useCase.refreshCard(card) as AppResult.Success).data
+
+        assertEquals(1, outcome.updated)
+        assertEquals(setOf(1L), cards.savedData.keys)
+        assertEquals(listOf("Scry."), cards.observeRulings(1).first().map { it.comment })
+    }
+
+    @Test
+    fun `the whole library is refreshed from the cards its decks use`() = runTest {
+        source.add("Opt")
+        source.add("Duress")
+        cards.inDecks = listOf(Card(1, "Opt", scryfallSyncedAt = TestData.NOW), Card(2, "Duress"))
+
+        val outcome = (useCase.refreshLibrary() as AppResult.Success).data
+
+        assertEquals(listOf(listOf("Opt", "Duress")), source.lookups)
+        assertEquals(2, outcome.updated)
     }
 
     @Test

@@ -5,7 +5,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
+import ru.nyxsed.combobreaker.feature.cardsearch.CardSearchScreen
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetailsScreen
+import ru.nyxsed.combobreaker.feature.decks.card.ScryfallCardDetailsScreen
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsScreen
 import ru.nyxsed.combobreaker.feature.decks.editor.DeckEditorScreen
 import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckScreen
@@ -20,6 +22,14 @@ data object DeckLibraryRoute
 
 @Serializable
 data class DeckDetailsRoute(val deckId: Long)
+
+/** A card read from Scryfall, outside any deck, for reading only. */
+@Serializable
+data class ScryfallCardRoute(val scryfallId: String)
+
+/** A search of all cards in Scryfall, for reading. */
+@Serializable
+data object CardSearchRoute
 
 /** Editing the cards of a deck by hand. */
 @Serializable
@@ -70,6 +80,7 @@ fun NavController.onImportFinished(deckId: Long, isUpdate: Boolean) {
 fun NavGraphBuilder.decksGraph(
     navController: NavController,
     onOpenMatchup: (deckId: Long, matchupId: Long?) -> Unit,
+    onOpenBulkPlans: (deckId: Long, matchupIds: List<Long>) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
@@ -85,6 +96,7 @@ fun NavGraphBuilder.decksGraph(
                 onAddDeck = { link -> navController.navigateToImport(null, link) },
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
                 onOpenMetagame = onOpenMetagame,
+                onOpenCardSearch = { navController.navigate(CardSearchRoute) { launchSingleTop = true } },
                 onOpenSettings = onOpenSettings,
             )
         }
@@ -100,10 +112,23 @@ fun NavGraphBuilder.decksGraph(
                 onOpenCard = navController::navigateToCardDetails,
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
                 onEdit = { deckId -> navController.navigate(DeckEditorRoute(deckId)) },
+                onBulkUpdate = onOpenBulkPlans,
             )
         }
         composable<DeckEditorRoute> {
-            DeckEditorScreen(onNavigateBack = navController::popBackStack)
+            DeckEditorScreen(
+                onNavigateBack = navController::popBackStack,
+                onOpenCard = { id -> navController.navigate(ScryfallCardRoute(id)) },
+            )
+        }
+        composable<ScryfallCardRoute> {
+            ScryfallCardDetailsScreen(onNavigateBack = navController::popBackStack)
+        }
+        composable<CardSearchRoute> {
+            CardSearchScreen(
+                onNavigateBack = navController::popBackStack,
+                onOpenCard = { id -> navController.navigate(ScryfallCardRoute(id)) },
+            )
         }
         composable<ImportDeckRoute> {
             ImportDeckScreen(

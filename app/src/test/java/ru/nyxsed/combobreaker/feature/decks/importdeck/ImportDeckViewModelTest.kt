@@ -16,7 +16,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
 import ru.nyxsed.combobreaker.core.domain.integration.ImportWarning
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
-import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
@@ -46,7 +46,7 @@ class ImportDeckViewModelTest {
     )
 
     private val cardData = FakeCardDataSource()
-    private val refresh = RefreshDeckCardDataUseCase(repository, FakeCardRepository(), cardData)
+    private val refresh = RefreshCardDataUseCase(repository, FakeCardRepository(), cardData)
 
     private fun createViewModel(deckId: Long? = null) =
         ImportDeckViewModel(SavedStateHandle(route = ImportDeckRoute(deckId)), useCase, refresh, repository)

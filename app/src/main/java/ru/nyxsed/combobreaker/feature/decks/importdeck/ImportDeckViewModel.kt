@@ -23,7 +23,7 @@ import ru.nyxsed.combobreaker.core.domain.usecase.DeckImportOutcome
 import ru.nyxsed.combobreaker.core.domain.usecase.DeckImportRequest
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.PreparedImport
-import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.feature.decks.navigation.ImportDeckRoute
@@ -74,7 +74,7 @@ data class ImportResult(
 class ImportDeckViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val importDeck: ImportDeckUseCase,
-    private val refreshCardData: RefreshDeckCardDataUseCase,
+    private val refreshCardData: RefreshCardDataUseCase,
     private val deckRepository: DeckRepository,
 ) : ViewModel() {
 

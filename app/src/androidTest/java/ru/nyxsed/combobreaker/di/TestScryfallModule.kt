@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import ru.nyxsed.combobreaker.core.data.di.ScryfallModule
+import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardBatch
 import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
@@ -41,6 +42,10 @@ class TestCardDataSource : CardDataSource {
 
     override suspend fun search(query: String, page: Int): AppResult<CardSearchPage> =
         AppResult.Success(CardSearchPage(searchResults, searchResults.size, hasMore = false))
+
+    override suspend fun card(scryfallId: String): AppResult<ScryfallCard> =
+        (known.values + searchResults).firstOrNull { it.id == scryfallId }?.let { AppResult.Success(it) }
+            ?: AppResult.Failure(AppError.NotFound)
 
     override suspend fun rulings(scryfallId: String): AppResult<List<CardRuling>> =
         AppResult.Success(rulingsOf[scryfallId].orEmpty())

@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.decks.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +62,7 @@ import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.message
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
+import ru.nyxsed.combobreaker.feature.decks.search.ScryfallSearchField
 import ru.nyxsed.combobreaker.feature.decks.validation.DeckIssue
 import ru.nyxsed.combobreaker.feature.decks.validation.ValidationBadge
 import ru.nyxsed.combobreaker.feature.decks.validation.ValidationDialog
@@ -77,6 +79,7 @@ object DeckEditorTestTags {
 @Composable
 fun DeckEditorScreen(
     onNavigateBack: () -> Unit,
+    onOpenCard: (scryfallId: String) -> Unit,
     viewModel: DeckEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -93,8 +96,8 @@ fun DeckEditorScreen(
             onTabSelected = viewModel::onTabSelected,
             onQuantityChange = viewModel::onQuantityChange,
             onRemove = viewModel::onRemove,
-            onMove = viewModel::onMove,
             onAdd = viewModel::onAdd,
+            onOpenCard = onOpenCard,
             onQueryChange = viewModel::onQueryChange,
             onSearchNow = viewModel::onSearchNow,
             onOnlyLegalChange = viewModel::onOnlyLegalChange,
@@ -116,7 +119,7 @@ data class DeckEditorActions(
     val onTabSelected: (EditorTab) -> Unit = {},
     val onQuantityChange: (key: String, delta: Int) -> Unit = { _, _ -> },
     val onRemove: (key: String) -> Unit = {},
-    val onMove: (key: String, board: DeckBoard) -> Unit = { _, _ -> },
+    val onOpenCard: (scryfallId: String) -> Unit = {},
     val onAdd: (ScryfallCard) -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onSearchNow: () -> Unit = {},
@@ -250,6 +253,7 @@ private fun EntryRow(entry: EditorEntry, state: DeckEditorUiState, actions: Deck
         cardName = entry.card.name,
         imageUrls = rememberCardImageUrls(entry.card.name, entry.printing),
         headline = entry.card.name,
+        headlineMaxLines = 2,
         manaCost = entry.card.manaCost,
         modifier = Modifier.testTag(DeckEditorTestTags.entry(entry.key)),
         supportingContent = if (issues.isEmpty()) {
@@ -266,39 +270,22 @@ private fun EntryRow(entry: EditorEntry, state: DeckEditorUiState, actions: Deck
                 ThemedIconButton(onClick = { actions.onQuantityChange(entry.key, 1) }) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.editor_more_copies))
                 }
-                EntryMenu(entry, state, actions)
             }
         },
     )
-}
-
-@Composable
-private fun EntryMenu(entry: EditorEntry, state: DeckEditorUiState, actions: DeckEditorActions) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        ThemedIconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            state.boardOptions.filter { it != entry.board }.forEach { board ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.editor_move_to, stringResource(board.labelRes()))) },
-                    onClick = { expanded = false; actions.onMove(entry.key, board) },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_delete)) },
-                onClick = { expanded = false; actions.onRemove(entry.key) },
-            )
-        }
-    }
 }
 
 /** What is wrong with a card, in the color of an error; the details are in the validation. */
 @Composable
 private fun IssueLines(issues: List<DeckIssue>) {
     issues.forEach { issue ->
-        Text(issue.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.tokens.colors.error)
+        Text(
+            issue.text(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.tokens.colors.error,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -310,25 +297,11 @@ private fun SearchTab(state: DeckEditorUiState, actions: DeckEditorActions) {
                 Modifier.padding(horizontal = Spacing.m),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                ThemedTextField(
-                    value = state.query,
-                    onValueChange = actions.onQueryChange,
-                    label = { Text(stringResource(R.string.editor_search_label)) },
-                    placeholder = { Text(stringResource(R.string.editor_search_placeholder)) },
-                    supportingText = { Text(stringResource(R.string.editor_search_hint)) },
-                    singleLine = true,
-                    trailingIcon = {
-                        if (state.query.isNotEmpty()) {
-                            ThemedIconButton(onClick = { actions.onQueryChange("") }) {
-                                Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { actions.onSearchNow() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(DeckEditorTestTags.SEARCH_FIELD),
+                ScryfallSearchField(
+                    query = state.query,
+                    onQueryChange = actions.onQueryChange,
+                    onSearch = actions.onSearchNow,
+                    fieldModifier = Modifier.testTag(DeckEditorTestTags.SEARCH_FIELD),
                 )
                 Row(
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -404,12 +377,14 @@ private fun ResultRow(card: ScryfallCard, state: DeckEditorUiState, actions: Dec
     val inDeck = state.quantityOf(card)
     CardListItem(
         cardName = card.name,
-        imageUrls = rememberCardImageUrls(card.name, card.printing),
+        imageUrls = listOfNotNull(card.smallImageUrl) + rememberCardImageUrls(card.name, card.printing),
         headline = card.name,
+        headlineMaxLines = 2,
         manaCost = card.data.manaCost,
-        modifier = Modifier.testTag(DeckEditorTestTags.result(card.name)),
+        modifier = Modifier
+            .clickable { actions.onOpenCard(card.id) }
+            .testTag(DeckEditorTestTags.result(card.name)),
         supportingContent = {
-            card.data.typeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             if (legality != null && legality != Legality.LEGAL) {
                 Text(
                     stringResource(legality.labelRes()),

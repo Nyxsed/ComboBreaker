@@ -9,6 +9,7 @@ import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import javax.inject.Inject
 
@@ -39,7 +40,7 @@ data class CardRefreshOutcome(
  *
  * Tokens are skipped: their names are not unique, so a lookup by name could pick the wrong card.
  */
-class RefreshDeckCardDataUseCase @Inject constructor(
+class RefreshCardDataUseCase @Inject constructor(
     private val deckRepository: DeckRepository,
     private val cardRepository: CardRepository,
     private val cardDataSource: CardDataSource,
@@ -60,6 +61,27 @@ class RefreshDeckCardDataUseCase @Inject constructor(
             .map { it.card }
             .distinctBy { it.id }
             .filter { scope == CardRefreshScope.EVERYTHING || it.scryfallSyncedAt == null }
+        return refresh(cards, scope, onProgress)
+    }
+
+    /** Every card the library's decks use (not their tokens): data, legality and rulings. */
+    suspend fun refreshLibrary(onProgress: (CardRefreshProgress) -> Unit = {}): AppResult<CardRefreshOutcome> {
+        val cards = when (val result = cardRepository.getCardsInDecks()) {
+            is AppResult.Failure -> return result
+            is AppResult.Success -> result.data
+        }
+        return refresh(cards, CardRefreshScope.EVERYTHING, onProgress)
+    }
+
+    /** One card: data, legality and rulings. */
+    suspend fun refreshCard(card: Card): AppResult<CardRefreshOutcome> =
+        refresh(listOf(card), CardRefreshScope.EVERYTHING, {})
+
+    private suspend fun refresh(
+        cards: List<Card>,
+        scope: CardRefreshScope,
+        onProgress: (CardRefreshProgress) -> Unit,
+    ): AppResult<CardRefreshOutcome> {
         if (cards.isEmpty()) return AppResult.Success(CardRefreshOutcome(updated = 0, notFound = emptyList()))
 
         val steps = cards.size * (if (scope == CardRefreshScope.EVERYTHING) 2 else 1)
