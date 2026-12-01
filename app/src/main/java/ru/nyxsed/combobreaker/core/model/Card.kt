@@ -1,5 +1,7 @@
 package ru.nyxsed.combobreaker.core.model
 
+import java.time.Instant
+
 /**
  * A Magic: The Gathering card known to the app (one row per card name, i.e. printing-independent data).
  *
@@ -30,6 +32,12 @@ data class Card(
     /** Of a creature or vehicle, as printed: may be `*`. For several faces, joined by ` // `. */
     val power: String? = null,
     val toughness: String? = null,
+    /** Legality in the formats Scryfall knows; empty until the card's data was loaded from Scryfall. */
+    val legalities: Map<DeckFormat, Legality> = emptyMap(),
+    /** When Scryfall last gave the data of this card; `null` if it never did. */
+    val scryfallSyncedAt: Instant? = null,
+    /** When the rulings of the card were last loaded; `null` if never (no rulings is not the same). */
+    val rulingsSyncedAt: Instant? = null,
 )
 
 /** The five colors of Magic. [symbol] is the standard single-letter mana symbol. */

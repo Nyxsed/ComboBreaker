@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.time.Instant
 
 /**
  * Card shared by all decks. The name is unique (case-insensitive): deck lists reference
@@ -42,4 +43,10 @@ data class CardEntity(
     val layout: String? = null,
     val power: String? = null,
     val toughness: String? = null,
+    /** Legality by format as `FORMAT=STATUS` pairs joined by commas; `null` until Scryfall gave it. */
+    val legalities: String? = null,
+    @ColumnInfo(name = "scryfall_synced_at")
+    val scryfallSyncedAt: Instant? = null,
+    @ColumnInfo(name = "rulings_synced_at")
+    val rulingsSyncedAt: Instant? = null,
 )

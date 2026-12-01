@@ -10,7 +10,8 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.domain.card.ScryfallFormats
+import ru.nyxsed.combobreaker.core.model.Legality
 import ru.nyxsed.combobreaker.core.model.MtgColor
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardCatalog
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.repository.CardLegality
@@ -70,14 +71,13 @@ class ScryfallCardCatalog(
                 oracleId = card.oracleId,
                 typeLine = card.typeLine,
                 colorIdentity = card.colorIdentity.mapNotNull { it.singleOrNull()?.let(MtgColor::fromSymbol) }.toSet(),
-                legalities = FORMAT_KEYS.mapNotNull { (format, key) ->
-                    when (card.legalities[key]) {
-                        "legal" -> format to CardLegality.LEGAL
-                        "restricted" -> format to CardLegality.RESTRICTED
-                        "not_legal", "banned" -> format to CardLegality.ILLEGAL
-                        else -> null
+                legalities = ScryfallFormats.legalities(card.legalities).mapValues { (_, legality) ->
+                    when (legality) {
+                        Legality.LEGAL -> CardLegality.LEGAL
+                        Legality.RESTRICTED -> CardLegality.RESTRICTED
+                        Legality.BANNED, Legality.NOT_LEGAL -> CardLegality.ILLEGAL
                     }
-                }.toMap(),
+                },
                 pageUrl = card.pageUrl?.substringBefore('?'),
             )
         }
@@ -90,28 +90,5 @@ class ScryfallCardCatalog(
     companion object {
         const val BASE_URL = "https://api.scryfall.com/"
 
-        /** The keys of `legalities`; a format without a key is not checked. */
-        private val FORMAT_KEYS = mapOf(
-            DeckFormat.STANDARD to "standard",
-            DeckFormat.PIONEER to "pioneer",
-            DeckFormat.MODERN to "modern",
-            DeckFormat.LEGACY to "legacy",
-            DeckFormat.VINTAGE to "vintage",
-            DeckFormat.PAUPER to "pauper",
-            DeckFormat.COMMANDER to "commander",
-            DeckFormat.PAUPER_COMMANDER to "paupercommander",
-            DeckFormat.DUEL_COMMANDER to "duel",
-            DeckFormat.OATHBREAKER to "oathbreaker",
-            DeckFormat.PREDH to "predh",
-            DeckFormat.BRAWL to "brawl",
-            DeckFormat.STANDARD_BRAWL to "standardbrawl",
-            DeckFormat.HISTORIC to "historic",
-            DeckFormat.TIMELESS to "timeless",
-            DeckFormat.ALCHEMY to "alchemy",
-            DeckFormat.GLADIATOR to "gladiator",
-            DeckFormat.PREMODERN to "premodern",
-            DeckFormat.OLD_SCHOOL to "oldschool",
-            DeckFormat.PENNY_DREADFUL to "penny",
-        )
     }
 }

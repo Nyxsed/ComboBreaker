@@ -5,6 +5,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -500,6 +501,33 @@ class DatabaseMigrationTest {
         db.query("SELECT updated_at FROM decks").use {
             it.moveToFirst()
             assertEquals(20L, it.getLong(0))
+        }
+    }
+
+    @Test
+    fun migrate15To16_addsLegalitiesAndRulingsAndKeepsCards() {
+        helper.createDatabase(testDbName, 15).apply {
+            execSQL(
+                "INSERT INTO cards (id, name, color_identity, type_line) VALUES (1, 'Lightning Bolt', 'R', 'Instant')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 16, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT type_line, legalities, scryfall_synced_at, rulings_synced_at FROM cards").use {
+            it.moveToFirst()
+            assertEquals("Instant", it.getString(0))
+            assertTrue(it.isNull(1))
+            assertTrue(it.isNull(2))
+            assertTrue(it.isNull(3))
+        }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO card_rulings (card_id, source, published_at, comment) VALUES (1, 'wotc', '2024-01-01', 'Text')")
+        db.execSQL("DELETE FROM cards WHERE id = 1")
+        db.query("SELECT COUNT(*) FROM card_rulings").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
         }
     }
 

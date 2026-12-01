@@ -1,0 +1,205 @@
+package ru.nyxsed.combobreaker.core.data.scryfall
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import ru.nyxsed.combobreaker.core.data.error.remoteCall
+import ru.nyxsed.combobreaker.core.domain.card.CardNames
+import ru.nyxsed.combobreaker.core.domain.card.ScryfallFormats
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.integration.CardBatch
+import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
+import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
+import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
+import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
+import ru.nyxsed.combobreaker.core.model.CardPrinting
+import ru.nyxsed.combobreaker.core.model.CardRuling
+import ru.nyxsed.combobreaker.core.model.MtgColor
+
+/** The fields of a card the app reads, named as in the answers of the Scryfall API. */
+@Serializable
+private data class CardDto(
+    val id: String,
+    @SerialName("oracle_id") val oracleId: String? = null,
+    val name: String,
+    val layout: String? = null,
+    @SerialName("mana_cost") val manaCost: String? = null,
+    val cmc: Double? = null,
+    @SerialName("type_line") val typeLine: String? = null,
+    @SerialName("oracle_text") val oracleText: String? = null,
+    val colors: List<String>? = null,
+    @SerialName("color_identity") val colorIdentity: List<String> = emptyList(),
+    val power: String? = null,
+    val toughness: String? = null,
+    val legalities: Map<String, String> = emptyMap(),
+    val set: String? = null,
+    @SerialName("set_name") val setName: String? = null,
+    @SerialName("collector_number") val collectorNumber: String? = null,
+    val rarity: String? = null,
+    @SerialName("flavor_text") val flavorText: String? = null,
+    @SerialName("card_faces") val faces: List<FaceDto> = emptyList(),
+)
+
+/** A face of a card with several: the fields the card's own level lacks. */
+@Serializable
+private data class FaceDto(
+    val name: String? = null,
+    @SerialName("oracle_id") val oracleId: String? = null,
+    @SerialName("mana_cost") val manaCost: String? = null,
+    @SerialName("oracle_text") val oracleText: String? = null,
+    val colors: List<String>? = null,
+    val power: String? = null,
+    val toughness: String? = null,
+)
+
+@Serializable
+private data class ListDto<T>(
+    val data: List<T> = emptyList(),
+    @SerialName("total_cards") val totalCards: Int? = null,
+    @SerialName("has_more") val hasMore: Boolean = false,
+)
+
+@Serializable
+private data class RulingDto(
+    val source: String = "",
+    @SerialName("published_at") val publishedAt: String = "",
+    val comment: String = "",
+)
+
+/**
+ * The Scryfall API: `POST /cards/collection` (cards by name), `GET /cards/search` (search by the
+ * text of cards) and `GET /cards/{id}/rulings`. The fields were checked against real answers;
+ * unknown ones are ignored. Requests are spaced by the client. A request carries card names or
+ * the user's own search text and nothing else.
+ */
+class ScryfallCardDataSource(
+    private val client: OkHttpClient,
+    private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
+    private val json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true },
+) : CardDataSource {
+
+    override suspend fun findByNames(names: List<String>): AppResult<CardBatch> = remoteCall {
+        require(names.size <= CardDataSource.MAX_NAMES)
+        if (names.isEmpty()) return@remoteCall CardBatch(emptyList(), emptyList())
+        // The collection endpoint knows a card by its full name or by the front face's, but not
+        // by `A // B` written out, so the front face is what is asked for.
+        val identifiers = JsonArray(names.map { JsonObject(mapOf("name" to JsonPrimitive(frontFace(it)))) })
+        val body = JsonObject(mapOf("identifiers" to identifiers)).toString()
+            .toRequestBody("application/json".toMediaType())
+        val url = baseUrl.newBuilder().addPathSegments("cards/collection").build()
+        val list = call(Request.Builder().url(url).post(body)) { response ->
+            json.decodeFromString(ListDto.serializer(CardDto.serializer()), response.body.string())
+        } ?: throw AppException(AppError.InvalidData)
+        val cards = list.data.map { it.toCard() }
+        val foundKeys = cards.mapTo(mutableSetOf()) { CardNames.identityKey(it.name) }
+        CardBatch(found = cards, notFound = names.filter { CardNames.identityKey(it) !in foundKeys })
+    }
+
+    override suspend fun search(query: String, page: Int): AppResult<CardSearchPage> = remoteCall {
+        val url = baseUrl.newBuilder()
+            .addPathSegments("cards/search")
+            .addQueryParameter("q", query)
+            .addQueryParameter("unique", "cards")
+            .addQueryParameter("order", "name")
+            .addQueryParameter("page", page.toString())
+            .build()
+        val list = call(Request.Builder().url(url).get()) { response ->
+            json.decodeFromString(ListDto.serializer(CardDto.serializer()), response.body.string())
+        }
+        // A query that matches nothing is not an error.
+            ?: return@remoteCall CardSearchPage(emptyList(), 0, hasMore = false)
+        val cards = list.data.map { it.toCard() }
+        CardSearchPage(cards, list.totalCards ?: cards.size, list.hasMore)
+    }
+
+    override suspend fun rulings(scryfallId: String): AppResult<List<CardRuling>> = remoteCall {
+        val url = baseUrl.newBuilder().addPathSegments("cards").addPathSegment(scryfallId).addPathSegment("rulings").build()
+        val list = call(Request.Builder().url(url).get()) { response ->
+            json.decodeFromString(ListDto.serializer(RulingDto.serializer()), response.body.string())
+        } ?: return@remoteCall emptyList()
+        list.data.filter { it.comment.isNotBlank() }.map { CardRuling(it.source, it.publishedAt, it.comment) }
+    }
+
+    /**
+     * Runs the request and reads a successful answer; `null` for 404. A query Scryfall cannot
+     * parse (400) is [AppError.InvalidQuery]; the others are [AppError.Remote], 429 [AppError.RateLimited].
+     */
+    private suspend fun <T> call(builder: Request.Builder, read: (Response) -> T): T? = withContext(Dispatchers.IO) {
+        // Scryfall asks API clients for an explicit Accept header.
+        val request = builder.header("Accept", "application/json").build()
+        client.newCall(request).execute().use { response ->
+            when {
+                response.isSuccessful -> read(response)
+                response.code == 404 -> null
+                response.code == 400 -> throw AppException(AppError.InvalidQuery)
+                response.code == 429 -> throw AppException(
+                    AppError.RateLimited(response.header("Retry-After")?.toLongOrNull() ?: DEFAULT_RETRY_SECONDS),
+                )
+                else -> throw AppException(AppError.Remote(response.code))
+            }
+        }
+    }
+
+    private fun frontFace(name: String): String = name.substringBefore(" // ").trim()
+
+    private fun CardDto.toCard(): ScryfallCard {
+        val facesColors = faces.flatMap { it.colors.orEmpty() }
+        return ScryfallCard(
+            id = id,
+            name = name,
+            data = ImportedCardData(
+                oracleId = oracleId ?: faces.firstNotNullOfOrNull { it.oracleId },
+                manaCost = manaCost?.ifBlank { null } ?: joinFaces(" // ") { it.manaCost },
+                manaValue = cmc,
+                typeLine = typeLine?.ifBlank { null },
+                oracleText = oracleText?.ifBlank { null } ?: facesText(),
+                colors = (colors ?: facesColors).toColorSet(),
+                colorIdentity = colorIdentity.toColorSet(),
+                layout = layout,
+                power = power?.ifBlank { null } ?: joinFaces(" // ") { it.power },
+                toughness = toughness?.ifBlank { null } ?: joinFaces(" // ") { it.toughness },
+                legalities = ScryfallFormats.legalities(legalities),
+            ),
+            printing = CardPrinting(
+                printingId = id,
+                setCode = set?.uppercase(),
+                setName = setName,
+                collectorNumber = collectorNumber,
+                rarity = rarity,
+                flavorText = flavorText?.trim()?.ifEmpty { null },
+            ),
+        )
+    }
+
+    private fun CardDto.joinFaces(separator: String, field: (FaceDto) -> String?): String? =
+        faces.mapNotNull { field(it)?.ifBlank { null } }.takeIf { it.isNotEmpty() }?.joinToString(separator)
+
+    /** For multi-faced cards the rules text lives on the faces; the same layout as the Moxfield import writes. */
+    private fun CardDto.facesText(): String? =
+        faces.mapNotNull { face ->
+            val text = face.oracleText?.ifBlank { null } ?: return@mapNotNull null
+            listOfNotNull(face.name, text).joinToString("\n")
+        }.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+
+    private fun List<String>.toColorSet(): Set<MtgColor> =
+        mapNotNull { symbol -> symbol.firstOrNull()?.let(MtgColor::fromSymbol) }.toSet()
+
+    companion object {
+        const val BASE_URL = "https://api.scryfall.com/"
+        private const val DEFAULT_RETRY_SECONDS = 10L
+    }
+}

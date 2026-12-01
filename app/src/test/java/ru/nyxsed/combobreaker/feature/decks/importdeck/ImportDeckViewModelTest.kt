@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.decks.importdeck
 
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.invoke
 import kotlinx.coroutines.test.runTest
@@ -15,6 +16,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
 import ru.nyxsed.combobreaker.core.domain.integration.ImportWarning
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
@@ -22,6 +24,8 @@ import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.feature.decks.navigation.ImportDeckRoute
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeLinkImportSource
+import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
+import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
@@ -41,8 +45,11 @@ class ImportDeckViewModelTest {
         ObserveMatchupOverviewsUseCase(repository, FakeMatchupRepository()),
     )
 
+    private val cardData = FakeCardDataSource()
+    private val refresh = RefreshDeckCardDataUseCase(repository, FakeCardRepository(), cardData)
+
     private fun createViewModel(deckId: Long? = null) =
-        ImportDeckViewModel(SavedStateHandle(route = ImportDeckRoute(deckId)), useCase, repository)
+        ImportDeckViewModel(SavedStateHandle(route = ImportDeckRoute(deckId)), useCase, refresh, repository)
 
     @Test
     fun `text import creates a deck and exposes warnings`() = runTest {
@@ -115,14 +122,14 @@ class ImportDeckViewModelTest {
     fun `a link from the clipboard is imported by itself, only once`() = runTest {
         val handle = SavedStateHandle(route = ImportDeckRoute(clipboardLink = "https://moxfield.com/decks/abc"))
 
-        val state = ImportDeckViewModel(handle, useCase, repository).uiState.value
+        val state = ImportDeckViewModel(handle, useCase, refresh, repository).uiState.value
 
         assertTrue(state.isFromClipboard)
         assertEquals("From a link", repository.created.single().name)
         assertEquals(100L, state.result?.deckId)
 
         // The screen restored after the process died shows the link and imports nothing.
-        val restored = ImportDeckViewModel(handle, useCase, repository).uiState.value
+        val restored = ImportDeckViewModel(handle, useCase, refresh, repository).uiState.value
         assertFalse(restored.isFromClipboard)
         assertEquals("https://moxfield.com/decks/abc", restored.link)
         assertEquals(1, linkSource.imported.size)
@@ -134,10 +141,89 @@ class ImportDeckViewModelTest {
         linkSource.failure = AppError.Network
         val handle = SavedStateHandle(route = ImportDeckRoute(clipboardLink = "https://moxfield.com/decks/abc"))
 
-        val viewModel = ImportDeckViewModel(handle, useCase, repository)
+        val viewModel = ImportDeckViewModel(handle, useCase, refresh, repository)
 
         assertEquals(AppError.Network, viewModel.uiState.value.error)
         assertTrue(viewModel.uiState.value.canSubmit)
         assertTrue(repository.created.isEmpty())
+    }
+
+    private fun moxfieldDeck(id: Long) = TestData.deck(id, "Burn", DeckFormat.PAUPER).copy(
+        source = DeckSource(DeckSourceType.MOXFIELD, externalUrl = "https://moxfield.com/decks/abc"),
+    )
+
+    @Test
+    fun `an update is saved only after the user has seen what it changes`() = runTest {
+        repository.decks.value = mapOf(5L to moxfieldDeck(5))
+        repository.cards.value = mapOf(5L to listOf(TestData.deckCard(1, "Island", 20, DeckBoard.MAIN)))
+        val viewModel = createViewModel(deckId = 5)
+
+        viewModel.onSubmit()
+
+        val diff = viewModel.uiState.value.pendingDiff!!
+        assertEquals(listOf("Opt"), diff.added.map { it.cardName })
+        assertEquals(listOf("Island"), diff.removed.map { it.cardName })
+        assertTrue(repository.updated.isEmpty())
+        assertEquals(null, viewModel.uiState.value.result)
+        assertFalse(viewModel.uiState.value.isImporting)
+
+        viewModel.onUpdateConfirm()
+
+        assertEquals(5L, repository.updated.single().first)
+        assertEquals(5L, viewModel.uiState.value.result?.deckId)
+        assertEquals(null, viewModel.uiState.value.pendingDiff)
+    }
+
+    @Test
+    fun `declining the update leaves the deck as it was`() = runTest {
+        repository.decks.value = mapOf(5L to moxfieldDeck(5))
+        repository.cards.value = mapOf(5L to listOf(TestData.deckCard(1, "Island", 20, DeckBoard.MAIN)))
+        val viewModel = createViewModel(deckId = 5)
+        viewModel.onSubmit()
+
+        viewModel.onUpdateDismiss()
+
+        assertEquals(null, viewModel.uiState.value.pendingDiff)
+        assertTrue(repository.updated.isEmpty())
+        assertTrue(viewModel.uiState.value.canSubmit)
+    }
+
+    @Test
+    fun `an update that changes no card is saved at once and says so`() = runTest {
+        repository.decks.value = mapOf(5L to moxfieldDeck(5).copy(name = "From a link"))
+        repository.cards.value = mapOf(5L to listOf(TestData.deckCard(1, "Opt", 4, DeckBoard.MAIN)))
+        val viewModel = createViewModel(deckId = 5)
+
+        viewModel.onSubmit()
+
+        assertEquals(null, viewModel.uiState.value.pendingDiff)
+        assertEquals(5L, repository.updated.single().first)
+        assertTrue(viewModel.uiState.value.result!!.isUnchanged)
+    }
+
+    @Test
+    fun `cards Scryfall does not know are reported after the import`() = runTest {
+        repository.cards.value = mapOf(100L to listOf(TestData.deckCard(1, "Optt", 4, DeckBoard.MAIN)))
+        val viewModel = createViewModel()
+        viewModel.onLinkChange("https://moxfield.com/decks/abc")
+
+        viewModel.onSubmit()
+
+        assertEquals(listOf(ImportWarning.CardsNotFound(listOf("Optt"))), viewModel.uiState.value.result?.warnings)
+        assertTrue(viewModel.uiState.value.result!!.needsAttention)
+    }
+
+    @Test
+    fun `an import without Scryfall still succeeds and tells that the data is missing`() = runTest {
+        repository.cards.value = mapOf(100L to listOf(TestData.deckCard(1, "Opt", 4, DeckBoard.MAIN)))
+        cardData.failure = AppError.Network
+        val viewModel = createViewModel()
+        viewModel.onLinkChange("https://moxfield.com/decks/abc")
+
+        viewModel.onSubmit()
+
+        assertEquals(100L, viewModel.uiState.value.result?.deckId)
+        assertEquals(listOf(ImportWarning.CardDataUnavailable), viewModel.uiState.value.result?.warnings)
+        assertEquals("From a link", repository.created.single().name)
     }
 }

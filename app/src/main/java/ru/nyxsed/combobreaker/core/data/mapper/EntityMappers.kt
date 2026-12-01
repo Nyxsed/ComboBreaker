@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.core.data.mapper
 
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.database.entity.CardRulingEntity
 import ru.nyxsed.combobreaker.core.domain.deck.DeckColorIdentity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardRow
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
@@ -13,6 +14,9 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupWithChanges
 import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.SideboardChangeWithCard
 import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.CardRuling
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.Legality
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -86,7 +90,24 @@ fun CardEntity.toModel(): Card = Card(
     layout = layout,
     power = power,
     toughness = toughness,
+    legalities = legalities.toLegalities(),
+    scryfallSyncedAt = scryfallSyncedAt,
+    rulingsSyncedAt = rulingsSyncedAt,
 )
+
+fun CardRulingEntity.toModel(): CardRuling = CardRuling(source = source, publishedAt = publishedAt, comment = comment)
+
+/** `"MODERN=LEGAL,VINTAGE=RESTRICTED"` -> map; entries the app does not know are ignored. */
+fun String?.toLegalities(): Map<DeckFormat, Legality> =
+    this.orEmpty().split(',').mapNotNull { pair ->
+        val format = pair.substringBefore('=').let { name -> DeckFormat.entries.firstOrNull { it.name == name } }
+        val legality = pair.substringAfter('=', "").let { name -> Legality.entries.firstOrNull { it.name == name } }
+        if (format != null && legality != null) format to legality else null
+    }.toMap()
+
+/** The form [toLegalities] reads; `null` for no legalities, so that a stored value is not overwritten. */
+fun Map<DeckFormat, Legality>.toLegalitiesString(): String? =
+    takeIf { it.isNotEmpty() }?.entries?.sortedBy { it.key.ordinal }?.joinToString(",") { "${it.key.name}=${it.value.name}" }
 
 fun DeckCardRow.toModel(): DeckCard = DeckCard(
     card = card.toModel(),

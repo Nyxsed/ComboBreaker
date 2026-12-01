@@ -44,6 +44,9 @@ sealed interface AppError {
     /** A remote service asked to slow down (HTTP 429); try again after [retryAfterSeconds]. */
     data class RateLimited(val retryAfterSeconds: Long) : AppError
 
+    /** A card search the card database could not understand (it is written in its own syntax). */
+    data object InvalidQuery : AppError
+
     /** The deck is larger than the external service accepts. */
     data object DeckTooLarge : AppError
 

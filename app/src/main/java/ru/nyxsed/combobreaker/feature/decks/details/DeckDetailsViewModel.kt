@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -22,6 +24,18 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiI
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ArchetypeNames
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.isEmpty
 import ru.nyxsed.combobreaker.core.domain.deck.CardGroup
+import ru.nyxsed.combobreaker.core.domain.deck.DeckDiff
+import ru.nyxsed.combobreaker.core.domain.integration.ImportInputKind
+import ru.nyxsed.combobreaker.core.domain.usecase.CardRefreshOutcome
+import ru.nyxsed.combobreaker.core.domain.usecase.CardRefreshProgress
+import ru.nyxsed.combobreaker.core.domain.usecase.CardRefreshScope
+import ru.nyxsed.combobreaker.core.domain.usecase.DeckImportRequest
+import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.PreparedImport
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
+import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.feature.decks.validation.DeckValidation
+import ru.nyxsed.combobreaker.feature.decks.validation.DeckValidator
 import ru.nyxsed.combobreaker.core.domain.deck.groupByType
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
@@ -56,6 +70,18 @@ data class DeckDetails(
     val aiMatchups: Map<Long, AiMatchupMark> = emptyMap(),
 )
 
+/** What the deck page is waiting for. Only one thing at a time. */
+sealed interface DeckBusy {
+    /** Loading the data of the cards from Scryfall; [progress] counts requests. */
+    data class RefreshingCards(val progress: CardRefreshProgress) : DeckBusy
+
+    /** Reading the deck from its source, to compare it with the saved one. */
+    data object Comparing : DeckBusy
+
+    /** Saving the new version of the deck. */
+    data object Applying : DeckBusy
+}
+
 /** Tabs of the deck page. */
 enum class DeckDetailsTab { CARDS, MATCHUPS, COMBOS, COACH, FINDER }
 
@@ -86,6 +112,20 @@ data class DeckDetailsUiState(
     val actionError: AppError? = null,
     /** Plans and discoveries of this deck being asked about, and those that failed. */
     val aiJobs: List<AiJob> = emptyList(),
+    val busy: DeckBusy? = null,
+    /** The result of the last update of card data; shown once. */
+    val refreshOutcome: CardRefreshOutcome? = null,
+    /** How the saved deck differs from its source; shown in a dialog. */
+    val comparison: DeckDiff? = null,
+    /** What the deck breaks in its format after an update from the source; shown once, only if it breaks something. */
+    val updateIssues: DeckValidation? = null,
+)
+
+private data class Pending(
+    val busy: DeckBusy?,
+    val outcome: CardRefreshOutcome?,
+    val comparison: DeckDiff?,
+    val updateIssues: DeckValidation?,
 )
 
 @HiltViewModel
@@ -96,6 +136,8 @@ class DeckDetailsViewModel @Inject constructor(
     observeMatchupOverviews: ObserveMatchupOverviewsUseCase,
     aiMatchupRepository: AiMatchupRepository,
     private val jobs: AiJobs,
+    private val importDeck: ImportDeckUseCase,
+    private val refreshCardData: RefreshDeckCardDataUseCase,
 ) : ViewModel() {
 
     val deckId: Long = savedStateHandle.toRoute<DeckDetailsRoute>().deckId
@@ -105,6 +147,14 @@ class DeckDetailsViewModel @Inject constructor(
     private val isConfirmingDelete = MutableStateFlow(false)
     private val isDeleted = MutableStateFlow(false)
     private val actionError = MutableStateFlow<AppError?>(null)
+    private val busy = MutableStateFlow<DeckBusy?>(null)
+    private val refreshOutcome = MutableStateFlow<CardRefreshOutcome?>(null)
+    private val comparison = MutableStateFlow<DeckDiff?>(null)
+    private val updateIssues = MutableStateFlow<DeckValidation?>(null)
+    private var busyJob: Job? = null
+
+    /** The new version of the deck, read from its source and waiting for the user's decision. */
+    private var prepared: PreparedImport? = null
 
     private val content = retryTrigger.restartable {
         val deckContent = combine(
@@ -141,8 +191,12 @@ class DeckDetailsViewModel @Inject constructor(
             )
         }
 
+    private val pending = combine(busy, refreshOutcome, comparison, updateIssues) { busy, outcome, comparison, issues ->
+        Pending(busy, outcome, comparison, issues)
+    }
+
     val uiState: StateFlow<DeckDetailsUiState> =
-        combine(content, matchupsControls, dialogs, jobs.jobs) { content, controls, state, jobs ->
+        combine(content, matchupsControls, dialogs, jobs.jobs, pending) { content, controls, state, jobs, pending ->
             val matchups = (content as? UiState.Success)?.data?.matchups.orEmpty()
             state.copy(
                 content = content,
@@ -154,6 +208,10 @@ class DeckDetailsViewModel @Inject constructor(
                 aiJobs = jobs.filter {
                     it.deckId == deckId && it.kind != AiJobKind.COACH && it.state !is AiJobState.Done
                 },
+                busy = pending.busy,
+                refreshOutcome = pending.outcome,
+                comparison = pending.comparison,
+                updateIssues = pending.updateIssues,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckDetailsUiState())
 
@@ -215,6 +273,85 @@ class DeckDetailsViewModel @Inject constructor(
     }
 
     fun onActionErrorShown() = actionError.update { null }
+
+    /** Asks Scryfall about every card of the deck: its data, its legality and its rulings. */
+    fun onRefreshCardData() {
+        runBusy(DeckBusy.RefreshingCards(CardRefreshProgress(0, 0))) {
+            val result = refreshCardData(deckId, CardRefreshScope.EVERYTHING) { progress ->
+                busy.value = DeckBusy.RefreshingCards(progress)
+            }
+            when (result) {
+                is AppResult.Success -> refreshOutcome.value = result.data
+                is AppResult.Failure -> actionError.value = result.error
+            }
+        }
+    }
+
+    fun onRefreshOutcomeShown() = refreshOutcome.update { null }
+
+    fun onBusyCancel() {
+        busyJob?.cancel()
+    }
+
+    /** Reads the deck from its source and shows how the saved deck differs; nothing is changed. */
+    fun onCompareWithSource() {
+        val source = (uiState.value.content as? UiState.Success)?.data?.deck?.source ?: return
+        val link = source.externalUrl?.takeIf { source.type == DeckSourceType.MOXFIELD } ?: return
+        runBusy(DeckBusy.Comparing) {
+            when (val result = importDeck.prepare(DeckImportRequest(ImportInputKind.LINK, link, targetDeckId = deckId))) {
+                is AppResult.Failure -> actionError.value = result.error
+                is AppResult.Success -> {
+                    prepared = result.data
+                    comparison.value = result.data.diff ?: DeckDiff()
+                }
+            }
+        }
+    }
+
+    fun onComparisonApply() {
+        val ready = prepared ?: return
+        prepared = null
+        comparison.value = null
+        runBusy(DeckBusy.Applying) {
+            when (val result = importDeck.apply(ready)) {
+                is AppResult.Failure -> actionError.value = result.error
+                // What the update brought is described by Scryfall later; the deck is saved either way.
+                is AppResult.Success -> {
+                    refreshCardData(deckId, CardRefreshScope.MISSING_DATA)
+                    updateIssues.value = errorsOfSavedDeck()
+                }
+            }
+        }
+    }
+
+    fun onUpdateIssuesDismiss() = updateIssues.update { null }
+
+    /** The rule breaks of the deck as saved now; `null` when there are none or the deck cannot be read. */
+    private suspend fun errorsOfSavedDeck(): DeckValidation? =
+        try {
+            val deck = deckRepository.observeDeck(deckId).first() ?: return null
+            val errors = DeckValidator.validate(deck.format, deckRepository.observeDeckCards(deckId).first()).errors
+            errors.takeIf { it.isNotEmpty() }?.let(::DeckValidation)
+        } catch (e: AppException) {
+            null
+        }
+
+    fun onComparisonDismiss() {
+        prepared = null
+        comparison.value = null
+    }
+
+    private fun runBusy(state: DeckBusy, block: suspend () -> Unit) {
+        if (busy.value != null) return
+        busy.value = state
+        busyJob = viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                busy.value = null
+            }
+        }
+    }
 
     private fun launchAction(action: suspend () -> AppResult<Unit>) {
         viewModelScope.launch {

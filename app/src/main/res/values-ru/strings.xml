@@ -23,6 +23,7 @@
     <string name="error_timeout">Сервер слишком долго не отвечал. Попробуйте позже.</string>
     <string name="error_rate_limited">Слишком много запросов. Повторите через %1$d с.</string>
     <string name="error_deck_too_large">Колода слишком большая для поиска комбинаций.</string>
+    <string name="error_invalid_query">Scryfall не понял этот запрос. Проверьте синтаксис поиска.</string>
     <string name="error_unsupported_link">Ссылка не поддерживается. Вставьте ссылку на колоду Moxfield вида https://moxfield.com/decks/….</string>
     <string name="error_deck_not_available">Колода не найдена или закрыта для просмотра. Откройте к ней доступ на Moxfield или импортируйте её текстом.</string>
     <string name="error_empty_deck_list">В списке не найдено ни одной карты. Проверьте формат: «4 Lightning Bolt».</string>
@@ -810,4 +811,87 @@
     <string name="jobs_hide">Скрыть</string>
     <string name="coach_saved">Анализ сохранён.</string>
     <string name="coach_done">Готово</string>
+
+    <!-- Сравнение колоды с источником и применение обновления -->
+    <string name="diff_title_update">Что изменится</string>
+    <string name="diff_title_compare">Расхождения с источником</string>
+    <string name="diff_apply">Обновить</string>
+    <string name="diff_close">Закрыть</string>
+    <string name="diff_identical">Колода совпадает с источником.</string>
+    <string name="diff_renamed">Новое название: %1$s</string>
+    <string name="diff_new_format">Новый формат: %1$s</string>
+    <string name="diff_summary">Добавлено: %1$d · удалено: %2$d · изменено: %3$d</string>
+    <string name="diff_added">ДОБАВЛЕНО</string>
+    <string name="diff_removed">УДАЛЕНО</string>
+    <string name="diff_changed">ИЗМЕНЕНО КОЛИЧЕСТВО</string>
+    <string name="diff_line">%1$s (%2$s)</string>
+    <string name="diff_more">…и ещё %1$d</string>
+    <string name="diff_note">Заметки, матчапы и планы сайдборда сохранятся. Карты, которых нет в источнике, будут удалены, в том числе добавленные вручную.</string>
+    <string name="import_unchanged">В картах ничего не изменилось: колода уже совпадает с источником.</string>
+    <string name="import_warning_cards_not_found">В Scryfall нет карт с такими названиями, поэтому их не удалось проверить: %1$s</string>
+    <string name="import_warning_card_data">Колода сохранена, но Scryfall не ответил, и данных карт нет. Загрузите их позже в меню колоды.</string>
+
+    <!-- Страница колоды -->
+    <string name="deck_action_edit">Редактировать карты</string>
+    <string name="deck_action_compare">Сравнить с источником</string>
+    <string name="deck_action_refresh_cards">Обновить данные карт (Scryfall)</string>
+    <string name="card_refresh_done">Данные карт обновлены: %1$d.</string>
+    <string name="card_refresh_not_found">Нет в Scryfall (%1$d): %2$s.</string>
+    <string name="card_refresh_rulings_failed">Рулинги %1$d карт загрузить не удалось.</string>
+    <string name="busy_refreshing">Загрузка данных карт из Scryfall: %1$d из %2$d</string>
+    <string name="busy_refreshing_start">Загрузка данных карт из Scryfall…</string>
+    <string name="busy_comparing">Чтение колоды из источника…</string>
+    <string name="busy_applying">Сохранение колоды…</string>
+    <string name="card_details_rulings">Рулинги</string>
+    <string name="card_details_rulings_not_loaded">Рулинги ещё не загружены. Выберите «Обновить данные карт» в меню колоды.</string>
+    <string name="card_details_rulings_none">У этой карты нет рулингов.</string>
+
+    <!-- Проверка колоды по правилам формата -->
+    <string name="validation_title">Проверка колоды</string>
+    <string name="validation_ok">Правила соблюдены</string>
+    <string name="validation_ok_details">Ничто не нарушает правила формата.</string>
+    <string name="validation_errors">Замечаний: %1$d</string>
+    <string name="validation_unchecked">Проверена не полностью</string>
+    <string name="validation_load_data">Загрузить данные карт</string>
+    <string name="issue_too_few_cards">В основной колоде %1$d карт, формат требует не меньше %2$d.</string>
+    <string name="issue_wrong_size">В колоде %1$d карт, формат требует ровно %2$d (вместе с командирами).</string>
+    <string name="issue_sideboard_too_large">В сайдборде (вместе с компаньоном) %1$d карт, допустимо не больше %2$d.</string>
+    <string name="issue_commanders_exact">Командиров: %1$d, формат требует %2$d.</string>
+    <string name="issue_commanders_range">Командиров: %1$d, формат требует от %2$d до %3$d.</string>
+    <string name="issue_signature_spell">Фирменных заклинаний: %1$d, формат требует ровно одно.</string>
+    <string name="issue_copies">%1$s: копий %2$d, допустимо не больше %3$d.</string>
+    <string name="issue_banned">%1$s запрещена в этом формате.</string>
+    <string name="issue_not_legal">%1$s не разрешена в этом формате.</string>
+    <string name="issue_restricted">%1$s ограничена: копий %2$d, разрешена одна.</string>
+    <string name="issue_color_identity">%1$s не входит в цветовую идентичность командира.</string>
+    <string name="issue_unverified">Не проверено: у %1$d карт нет данных Scryfall (%2$s).</string>
+    <string name="legality_legal">Разрешена</string>
+    <string name="legality_restricted">Ограничена в этом формате</string>
+    <string name="legality_banned">Запрещена в этом формате</string>
+    <string name="legality_not_legal">Не разрешена в этом формате</string>
+
+    <!-- Редактор колоды -->
+    <string name="editor_title">Редактор: %1$s</string>
+    <string name="editor_tab_deck">Колода (%1$d)</string>
+    <string name="editor_tab_search">Поиск</string>
+    <string name="editor_empty">Карт пока нет. Найдите их на вкладке «Поиск».</string>
+    <string name="editor_more_copies">Ещё одна копия</string>
+    <string name="editor_move_to">Переместить: %1$s</string>
+    <string name="editor_search_label">Поиск карт в Scryfall</string>
+    <string name="editor_search_placeholder">Название, текст, тип…</string>
+    <string name="editor_search_hint">Синтаксис Scryfall, по-английски: o:\"draw a card\" t:creature c:g</string>
+    <string name="editor_only_legal">Только карты, разрешённые в: %1$s</string>
+    <string name="editor_add_to">Добавлять в</string>
+    <string name="editor_add">Добавить в колоду</string>
+    <string name="editor_nothing_found">Ничего не найдено.</string>
+    <string name="editor_results">Найдено карт: %1$d</string>
+    <string name="editor_load_more">Показать ещё</string>
+    <string name="editor_in_deck">В колоде: %1$d</string>
+    <string name="editor_save_errors_title">Колода нарушает правила</string>
+    <string name="editor_save_errors_message">В колоде замечаний к правилам формата: %1$d. Сохранить всё равно?</string>
+    <string name="editor_save_anyway">Сохранить всё равно</string>
+    <string name="editor_keep_editing">Продолжить правку</string>
+    <string name="editor_discard_title">Отбросить изменения?</string>
+    <string name="editor_discard_message">Изменения карт не сохранены.</string>
+    <string name="editor_discard">Отбросить</string>
 </resources>

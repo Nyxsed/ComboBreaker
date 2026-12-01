@@ -4,6 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+import ru.nyxsed.combobreaker.core.database.entity.CardRulingEntity
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 
 @Dao
@@ -37,7 +40,9 @@ interface CardDao {
             color_identity = COALESCE(:colorIdentity, color_identity),
             layout = COALESCE(:layout, layout),
             power = COALESCE(:power, power),
-            toughness = COALESCE(:toughness, toughness)
+            toughness = COALESCE(:toughness, toughness),
+            legalities = COALESCE(:legalities, legalities),
+            scryfall_synced_at = COALESCE(:scryfallSyncedAt, scryfall_synced_at)
         WHERE id = :cardId
         """,
     )
@@ -54,7 +59,21 @@ interface CardDao {
         layout: String?,
         power: String?,
         toughness: String?,
+        legalities: String?,
+        scryfallSyncedAt: Instant?,
     )
+
+    @Query("SELECT * FROM card_rulings WHERE card_id = :cardId ORDER BY published_at DESC, id")
+    fun observeRulings(cardId: Long): Flow<List<CardRulingEntity>>
+
+    @Query("DELETE FROM card_rulings WHERE card_id = :cardId")
+    suspend fun deleteRulings(cardId: Long)
+
+    @Insert
+    suspend fun insertRulings(rulings: List<CardRulingEntity>)
+
+    @Query("UPDATE cards SET rulings_synced_at = :syncedAt WHERE id = :cardId")
+    suspend fun setRulingsSynced(cardId: Long, syncedAt: Instant)
 
     @Query("DELETE FROM cards WHERE id = :cardId")
     suspend fun delete(cardId: Long)

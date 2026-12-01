@@ -2,7 +2,9 @@ package ru.nyxsed.combobreaker.feature.decks.details
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
@@ -75,6 +79,9 @@ import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.feature.decks.diff.DeckDiffDialog
+import ru.nyxsed.combobreaker.feature.decks.validation.ValidationDialog
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
@@ -124,6 +131,14 @@ data class DeckDetailsActions(
     val onAiJobCancel: (jobId: Long) -> Unit = {},
     val onAiJobHide: (jobId: Long) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
+    val onEdit: () -> Unit = {},
+    val onRefreshCardData: () -> Unit = {},
+    val onRefreshOutcomeShown: () -> Unit = {},
+    val onBusyCancel: () -> Unit = {},
+    val onCompare: () -> Unit = {},
+    val onComparisonApply: () -> Unit = {},
+    val onComparisonDismiss: () -> Unit = {},
+    val onUpdateIssuesDismiss: () -> Unit = {},
 )
 
 @Composable
@@ -132,6 +147,7 @@ fun DeckDetailsScreen(
     onOpenMatchup: (deckId: Long, matchupId: Long?) -> Unit,
     onOpenCard: (deckId: Long, cardId: Long) -> Unit,
     onReimport: (deckId: Long) -> Unit,
+    onEdit: (deckId: Long) -> Unit,
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
@@ -177,6 +193,14 @@ fun DeckDetailsScreen(
             onAiJobCancel = viewModel::onAiJobCancel,
             onAiJobHide = viewModel::onAiJobHide,
             onActionErrorShown = viewModel::onActionErrorShown,
+            onEdit = { onEdit(deckId) },
+            onRefreshCardData = viewModel::onRefreshCardData,
+            onRefreshOutcomeShown = viewModel::onRefreshOutcomeShown,
+            onBusyCancel = viewModel::onBusyCancel,
+            onCompare = viewModel::onCompareWithSource,
+            onComparisonApply = viewModel::onComparisonApply,
+            onComparisonDismiss = viewModel::onComparisonDismiss,
+            onUpdateIssuesDismiss = viewModel::onUpdateIssuesDismiss,
         ),
         // Created only when the tab is opened, so combos are searched only then.
         combosTab = { CombosPanel(onComboClick = onOpenCombo) },
@@ -210,6 +234,22 @@ fun DeckDetailsContent(
             actions.onActionErrorShown()
         }
     }
+    val outcome = state.refreshOutcome
+    val outcomeMessage = outcome?.let {
+        buildString {
+            append(stringResource(R.string.card_refresh_done, it.updated))
+            if (it.notFound.isNotEmpty()) {
+                append(' ').append(stringResource(R.string.card_refresh_not_found, it.notFound.size, it.notFound.take(3).joinToString(", ")))
+            }
+            if (it.rulingsFailed > 0) append(' ').append(stringResource(R.string.card_refresh_rulings_failed, it.rulingsFailed))
+        }
+    }
+    LaunchedEffect(outcomeMessage) {
+        if (outcomeMessage != null) {
+            snackbarHostState.showSnackbar(outcomeMessage)
+            actions.onRefreshOutcomeShown()
+        }
+    }
     val details = (state.content as? UiState.Success)?.data
     // Separate list states: each tab keeps its own scroll position.
     val cardsListState = rememberLazyListState()
@@ -233,7 +273,12 @@ fun DeckDetailsContent(
         isOverArt = face != null,
         onNavigateBack = actions.onNavigateBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        actions = { if (details != null) TopBarActions(actions) },
+        actions = {
+            if (details != null) {
+                val source = details.deck.source
+                TopBarActions(actions, canCompare = source.type == DeckSourceType.MOXFIELD && source.externalUrl != null)
+            }
+        },
         floatingActionButton = {
             // On the card list only: on the other tabs it would cover their own controls.
             if (details != null && state.tab == DeckDetailsTab.CARDS) {
@@ -283,6 +328,7 @@ fun DeckDetailsContent(
                                 contentPadding = PaddingValues(bottom = 88.dp),
                             ) {
                                 deckHeader(content, onHeroHeight = { heroHeight = it })
+                                deckStatus(state.busy, actions)
                                 cardSections(content.boards, actions)
                             }
                             DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
@@ -311,6 +357,20 @@ fun DeckDetailsContent(
                 }
             }
         }
+    }
+
+    state.updateIssues?.let { issues ->
+        ValidationDialog(validation = issues, onDismiss = actions.onUpdateIssuesDismiss)
+    }
+
+    state.comparison?.let { diff ->
+        DeckDiffDialog(
+            diff = diff,
+            title = stringResource(R.string.diff_title_compare),
+            confirmText = if (diff.isEmpty) null else stringResource(R.string.diff_apply),
+            onConfirm = actions.onComparisonApply,
+            onDismiss = actions.onComparisonDismiss,
+        )
     }
 
     state.notesDraft?.let { draft ->
@@ -383,7 +443,7 @@ private fun DeckDetailsTab.labelRes(): Int = when (this) {
 }
 
 @Composable
-private fun TopBarActions(actions: DeckDetailsActions) {
+private fun TopBarActions(actions: DeckDetailsActions, canCompare: Boolean) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ThemedIconButton(onClick = { expanded = true }, modifier = Modifier.testTag(DeckDetailsTestTags.MENU)) {
@@ -391,8 +451,22 @@ private fun TopBarActions(actions: DeckDetailsActions) {
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
+                text = { Text(stringResource(R.string.deck_action_edit)) },
+                onClick = { expanded = false; actions.onEdit() },
+            )
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.deck_action_reimport)) },
                 onClick = { expanded = false; actions.onReimport() },
+            )
+            if (canCompare) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.deck_action_compare)) },
+                    onClick = { expanded = false; actions.onCompare() },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.deck_action_refresh_cards)) },
+                onClick = { expanded = false; actions.onRefreshCardData() },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_delete)) },
@@ -418,6 +492,46 @@ private fun LazyListScope.deckHeader(details: DeckDetails, onHeroHeight: (Int) -
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = Spacing.m),
             )
+        }
+    }
+}
+
+/** What the page waits for. */
+private fun LazyListScope.deckStatus(busy: DeckBusy?, actions: DeckDetailsActions) {
+    if (busy == null) return
+    item(key = "status") {
+        Column(
+            Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            BusyRow(busy, actions.onBusyCancel)
+        }
+    }
+}
+
+@Composable
+private fun BusyRow(busy: DeckBusy, onCancel: () -> Unit) {
+    val progress = (busy as? DeckBusy.RefreshingCards)?.progress?.takeIf { it.total > 0 }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    progress != null -> stringResource(R.string.busy_refreshing, progress.done, progress.total)
+                    busy is DeckBusy.RefreshingCards -> stringResource(R.string.busy_refreshing_start)
+                    busy is DeckBusy.Comparing -> stringResource(R.string.busy_comparing)
+                    else -> stringResource(R.string.busy_applying)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (busy !is DeckBusy.Applying) {
+                TertiaryButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            }
+        }
+        if (progress != null) {
+            LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
     }
 }

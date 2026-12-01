@@ -218,4 +218,42 @@ class ImportDeckUseCaseTest {
 
         assertEquals(AppResult.Failure(AppError.Storage), useCaseOf(source)(request("1 Opt")))
     }
+
+    @Test
+    fun `preparing an update tells what it changes and saves nothing until it is applied`() = runTest {
+        repository.decks.value = mapOf(7L to TestData.deck(7, "Burn"))
+        repository.cards.value = mapOf(7L to listOf(TestData.deckCard(1, "Opt", 4, DeckBoard.MAIN)))
+        val source = StubSource(
+            ImportInputKind.LINK, DeckSourceType.MOXFIELD, "https://moxfield.com/",
+            AppResult.Success(
+                imported(
+                    listOf(ImportedDeckCard("Opt", 3, DeckBoard.MAIN), ImportedDeckCard("Shock", 1, DeckBoard.MAIN)),
+                    boards = setOf(DeckBoard.MAIN),
+                ),
+            ),
+        )
+        val useCase = useCaseOf(source)
+
+        val prepared = (useCase.prepare(request("https://moxfield.com/decks/a", target = 7, kind = ImportInputKind.LINK)) as AppResult.Success).data
+
+        assertEquals(listOf("Shock"), prepared.diff!!.added.map { it.cardName })
+        assertEquals(listOf("Opt"), prepared.diff!!.changed.map { it.cardName })
+        assertTrue(repository.updated.isEmpty())
+
+        useCase.apply(prepared)
+        assertEquals(7L, repository.updated.single().first)
+    }
+
+    @Test
+    fun `a new deck has nothing to compare with`() = runTest {
+        val source = StubSource(
+            ImportInputKind.TEXT, DeckSourceType.TEXT, "",
+            AppResult.Success(imported(listOf(ImportedDeckCard("Opt", 1, DeckBoard.MAIN)), name = "New")),
+        )
+
+        val prepared = (useCaseOf(source).prepare(request("1 Opt")) as AppResult.Success).data
+
+        assertEquals(null, prepared.diff)
+        assertTrue(repository.created.isEmpty())
+    }
 }

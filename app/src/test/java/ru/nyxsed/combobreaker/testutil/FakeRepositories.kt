@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.CardFinderSettingsRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
@@ -69,6 +70,16 @@ class FakeDeckRepository : DeckRepository {
 
     override suspend fun updateDeckContent(deckId: Long, content: DeckContent): AppResult<Unit> = write {
         updated += deckId to content
+    }
+
+    val cardsUpdated = mutableListOf<Triple<Long, List<ImportedDeckCard>, Set<DeckBoard>>>()
+
+    override suspend fun updateDeckCards(
+        deckId: Long,
+        cards: List<ImportedDeckCard>,
+        replacedBoards: Set<DeckBoard>,
+    ): AppResult<Unit> = write {
+        cardsUpdated += Triple(deckId, cards, replacedBoards)
     }
 
     override suspend fun deleteDeck(deckId: Long): AppResult<Unit> = write {

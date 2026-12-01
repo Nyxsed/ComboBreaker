@@ -29,6 +29,7 @@
     <string name="error_timeout">The server took too long to answer. Try again later.</string>
     <string name="error_rate_limited">Too many requests. Try again in %1$d s.</string>
     <string name="error_deck_too_large">The deck is too large for the combo search.</string>
+    <string name="error_invalid_query">Scryfall did not understand this search. Check its syntax.</string>
     <string name="error_unsupported_link">This link isn\'t supported. Paste a Moxfield deck link like https://moxfield.com/decks/….</string>
     <string name="error_deck_not_available">The deck wasn\'t found or isn\'t public. Make it accessible on Moxfield or import it as text.</string>
     <string name="error_empty_deck_list">No cards found in the list. Check the format: “4 Lightning Bolt”.</string>
@@ -843,4 +844,87 @@
     <string name="jobs_hide">Hide</string>
     <string name="coach_saved">The analysis is saved.</string>
     <string name="coach_done">Done</string>
+
+    <!-- Comparing a deck with its source and applying an update -->
+    <string name="diff_title_update">What will change</string>
+    <string name="diff_title_compare">Differences from the source</string>
+    <string name="diff_apply">Update</string>
+    <string name="diff_close">Close</string>
+    <string name="diff_identical">The deck matches the source.</string>
+    <string name="diff_renamed">New name: %1$s</string>
+    <string name="diff_new_format">New format: %1$s</string>
+    <string name="diff_summary">Added: %1$d · removed: %2$d · changed: %3$d</string>
+    <string name="diff_added">ADDED</string>
+    <string name="diff_removed">REMOVED</string>
+    <string name="diff_changed">NUMBER CHANGED</string>
+    <string name="diff_line">%1$s (%2$s)</string>
+    <string name="diff_more">…and %1$d more</string>
+    <string name="diff_note">Notes, matchups and sideboard plans stay. Cards the source does not have are removed, including the ones you added by hand.</string>
+    <string name="import_unchanged">Nothing changed in the cards: the deck already matches the source.</string>
+    <string name="import_warning_cards_not_found">Scryfall has no card of these names, so they could not be checked: %1$s</string>
+    <string name="import_warning_card_data">The deck is saved, but Scryfall could not be reached for the data of its cards. Load it later from the deck menu.</string>
+
+    <!-- Deck page -->
+    <string name="deck_action_edit">Edit cards</string>
+    <string name="deck_action_compare">Compare with source</string>
+    <string name="deck_action_refresh_cards">Update card data (Scryfall)</string>
+    <string name="card_refresh_done">Card data updated: %1$d.</string>
+    <string name="card_refresh_not_found">Not found on Scryfall (%1$d): %2$s.</string>
+    <string name="card_refresh_rulings_failed">Rulings of %1$d cards could not be loaded.</string>
+    <string name="busy_refreshing">Loading card data from Scryfall: %1$d of %2$d</string>
+    <string name="busy_refreshing_start">Loading card data from Scryfall…</string>
+    <string name="busy_comparing">Reading the deck from its source…</string>
+    <string name="busy_applying">Saving the deck…</string>
+    <string name="card_details_rulings">Rulings</string>
+    <string name="card_details_rulings_not_loaded">Rulings are not loaded yet. Use \"Update card data\" in the deck menu.</string>
+    <string name="card_details_rulings_none">This card has no rulings.</string>
+
+    <!-- Checking a deck against its format -->
+    <string name="validation_title">Deck check</string>
+    <string name="validation_ok">Rules kept</string>
+    <string name="validation_ok_details">Nothing breaks the rules of the format.</string>
+    <string name="validation_errors">Issues: %1$d</string>
+    <string name="validation_unchecked">Not fully checked</string>
+    <string name="validation_load_data">Load card data</string>
+    <string name="issue_too_few_cards">The main deck has %1$d cards, the format needs at least %2$d.</string>
+    <string name="issue_wrong_size">The deck has %1$d cards, the format needs exactly %2$d (commanders included).</string>
+    <string name="issue_sideboard_too_large">The sideboard (with the companion) has %1$d cards, at most %2$d are allowed.</string>
+    <string name="issue_commanders_exact">Commanders: %1$d, the format needs %2$d.</string>
+    <string name="issue_commanders_range">Commanders: %1$d, the format needs %2$d to %3$d.</string>
+    <string name="issue_signature_spell">Signature spells: %1$d, the format needs exactly one.</string>
+    <string name="issue_copies">%1$s: %2$d copies, at most %3$d are allowed.</string>
+    <string name="issue_banned">%1$s is banned in this format.</string>
+    <string name="issue_not_legal">%1$s is not legal in this format.</string>
+    <string name="issue_restricted">%1$s is restricted: %2$d copies, only one is allowed.</string>
+    <string name="issue_color_identity">%1$s is outside the color identity of the commander.</string>
+    <string name="issue_unverified">Not checked: %1$d cards have no data from Scryfall (%2$s).</string>
+    <string name="legality_legal">Legal</string>
+    <string name="legality_restricted">Restricted in this format</string>
+    <string name="legality_banned">Banned in this format</string>
+    <string name="legality_not_legal">Not legal in this format</string>
+
+    <!-- Deck editor -->
+    <string name="editor_title">Editing: %1$s</string>
+    <string name="editor_tab_deck">Deck (%1$d)</string>
+    <string name="editor_tab_search">Search</string>
+    <string name="editor_empty">There are no cards yet. Find some on the Search tab.</string>
+    <string name="editor_more_copies">One more copy</string>
+    <string name="editor_move_to">Move to: %1$s</string>
+    <string name="editor_search_label">Search cards on Scryfall</string>
+    <string name="editor_search_placeholder">Name, rules text, type…</string>
+    <string name="editor_search_hint">Scryfall syntax, in English: o:\"draw a card\" t:creature c:g</string>
+    <string name="editor_only_legal">Only cards legal in: %1$s</string>
+    <string name="editor_add_to">Add to</string>
+    <string name="editor_add">Add to the deck</string>
+    <string name="editor_nothing_found">Nothing found.</string>
+    <string name="editor_results">Cards found: %1$d</string>
+    <string name="editor_load_more">Show more</string>
+    <string name="editor_in_deck">In the deck: %1$d</string>
+    <string name="editor_save_errors_title">The deck breaks the rules</string>
+    <string name="editor_save_errors_message">The deck has %1$d issues with the rules of its format. Save it anyway?</string>
+    <string name="editor_save_anyway">Save anyway</string>
+    <string name="editor_keep_editing">Keep editing</string>
+    <string name="editor_discard_title">Discard the changes?</string>
+    <string name="editor_discard_message">The changes to the cards are not saved.</string>
+    <string name="editor_discard">Discard</string>
 </resources>

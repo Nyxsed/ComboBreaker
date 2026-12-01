@@ -53,6 +53,8 @@ import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.ui.DeckFormatDropdown
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
+import ru.nyxsed.combobreaker.feature.decks.diff.DeckDiffDialog
+import ru.nyxsed.combobreaker.feature.decks.validation.text
 
 object ImportDeckTestTags {
     const val LINK = "import_link"
@@ -81,7 +83,10 @@ fun ImportDeckScreen(
     // Without warnings there is nothing to show: continue right away.
     LaunchedEffect(state.result) {
         val result = state.result
-        if (result != null && !result.needsAttention) onFinished(result.deckId, state.isUpdate)
+        if (result != null && !result.needsAttention) {
+            if (result.isUnchanged) Toast.makeText(context, R.string.import_unchanged, Toast.LENGTH_SHORT).show()
+            onFinished(result.deckId, state.isUpdate)
+        }
     }
     ImportDeckContent(
         state = state,
@@ -93,6 +98,8 @@ fun ImportDeckScreen(
         onFormatChange = viewModel::onFormatChange,
         onSubmit = viewModel::onSubmit,
         onResultAcknowledged = { result -> onFinished(result.deckId, state.isUpdate) },
+        onUpdateConfirm = viewModel::onUpdateConfirm,
+        onUpdateDismiss = viewModel::onUpdateDismiss,
     )
 }
 
@@ -107,6 +114,8 @@ fun ImportDeckContent(
     onFormatChange: (DeckFormat) -> Unit,
     onSubmit: () -> Unit,
     onResultAcknowledged: (ImportResult) -> Unit,
+    onUpdateConfirm: () -> Unit = {},
+    onUpdateDismiss: () -> Unit = {},
 ) {
     ScreenScaffold(
         title = stringResource(if (state.isUpdate) R.string.import_title_update else R.string.import_title_new),
@@ -122,6 +131,16 @@ fun ImportDeckContent(
         }
     }
 
+    state.pendingDiff?.let { diff ->
+        DeckDiffDialog(
+            diff = diff,
+            title = stringResource(R.string.diff_title_update),
+            confirmText = stringResource(R.string.diff_apply),
+            onConfirm = onUpdateConfirm,
+            onDismiss = onUpdateDismiss,
+        )
+    }
+
     val result = state.result
     if (result != null && result.needsAttention) {
         AlertDialog(
@@ -130,6 +149,9 @@ fun ImportDeckContent(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     result.warnings.forEach { Text("• " + warningText(it)) }
+                    result.ruleIssues.forEach {
+                        Text("• " + it.text(), color = MaterialTheme.colorScheme.error)
+                    }
                     if (result.matchupsNeedingReview.isNotEmpty()) {
                         val names = result.matchupsNeedingReview.joinToString(", ")
                         Text("• " + stringResource(R.string.import_warning_matchups, names))
@@ -281,6 +303,11 @@ private fun warningText(warning: ImportWarning): String = when (warning) {
     )
     ImportWarning.LimitedFallbackUsed -> stringResource(R.string.import_warning_fallback)
     ImportWarning.CompanionMergedIntoMain -> stringResource(R.string.import_warning_companion)
+    is ImportWarning.CardsNotFound -> stringResource(
+        R.string.import_warning_cards_not_found,
+        warning.names.take(MAX_LINES_SHOWN).joinToString("; ") + if (warning.names.size > MAX_LINES_SHOWN) "; …" else "",
+    )
+    ImportWarning.CardDataUnavailable -> stringResource(R.string.import_warning_card_data)
 }
 
 private const val MAX_LINES_SHOWN = 5

@@ -34,6 +34,7 @@ fun AppError.messageRes(): Int = when (this) {
     AppError.Timeout -> R.string.error_timeout
     is AppError.RateLimited -> R.string.error_rate_limited
     AppError.DeckTooLarge -> R.string.error_deck_too_large
+    AppError.InvalidQuery -> R.string.error_invalid_query
     AppError.Unknown -> R.string.error_unknown
 }
 

@@ -40,6 +40,17 @@ interface DeckRepository {
      */
     suspend fun updateDeckContent(deckId: Long, content: DeckContent): AppResult<Unit>
 
+    /**
+     * Saves the cards of [replacedBoards] after the user edited them, in one transaction: the
+     * deck's name, format, source, notes and matchups stay as they are. Cards that carry
+     * [ImportedDeckCard.cardData] (found by search) also store it.
+     */
+    suspend fun updateDeckCards(
+        deckId: Long,
+        cards: List<ImportedDeckCard>,
+        replacedBoards: Set<DeckBoard>,
+    ): AppResult<Unit>
+
     /** Deletes the deck with its cards, matchups and sideboard plans. */
     suspend fun deleteDeck(deckId: Long): AppResult<Unit>
 

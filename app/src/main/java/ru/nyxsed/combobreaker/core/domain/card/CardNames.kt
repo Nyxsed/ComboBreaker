@@ -19,6 +19,13 @@ object CardNames {
             .replace(WHITESPACE, " ")
 
     /**
+     * One key for a card whichever way its name is written: the front face of a multi-faced card
+     * (`A // B` and `A` give the same key), normalized.
+     */
+    fun identityKey(name: String): String =
+        normalize(name).split(FACE_SEPARATOR).firstOrNull { it.isNotEmpty() } ?: normalize(name)
+
+    /**
      * Names a card can be listed under: its full name and, for multi-faced cards (`A // B`), the
      * front face alone, as some deck lists write it. Face names are unique among Magic cards, so
      * the front face does not mix up different cards.

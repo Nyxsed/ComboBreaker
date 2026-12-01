@@ -15,6 +15,7 @@ import ru.nyxsed.combobreaker.core.database.dao.MatchupCommentDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupDao
 import ru.nyxsed.combobreaker.core.database.dao.MetagameDao
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.database.entity.CardRulingEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboMatchEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboSearchEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
@@ -47,8 +48,9 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         DeckCoachReportEntity::class,
         MatchupCommentEntity::class,
         FormatMetagameEntity::class,
+        CardRulingEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -78,6 +80,8 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 12, to = 13),
         // v14: there is no active deck any more; its flag is dropped.
         AutoMigration(from = 13, to = 14, spec = RemoveActiveDeckMigration::class),
+        // v16: legality and Scryfall times of cards, and their rulings (v15 is a manual migration).
+        AutoMigration(from = 15, to = 16),
     ],
 )
 @TypeConverters(InstantConverter::class)

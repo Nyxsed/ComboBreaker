@@ -14,12 +14,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.RefreshDeckCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.decks.navigation.DeckDetailsRoute
 import ru.nyxsed.combobreaker.testutil.FakeAiMatchupRepository
+import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
+import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
@@ -42,6 +46,12 @@ class DeckDetailsViewModelTest {
         observeMatchupOverviews = ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
         aiMatchupRepository = FakeAiMatchupRepository(),
         jobs = testAiJobs(CoroutineScope(Dispatchers.Unconfined)),
+        importDeck = ImportDeckUseCase(
+            emptySet(),
+            deckRepository,
+            ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
+        ),
+        refreshCardData = RefreshDeckCardDataUseCase(deckRepository, FakeCardRepository(), FakeCardDataSource()),
     )
 
     @Test

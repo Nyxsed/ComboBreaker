@@ -1,6 +1,8 @@
 package ru.nyxsed.combobreaker.core.domain.usecase
 
 import kotlinx.coroutines.flow.first
+import ru.nyxsed.combobreaker.core.domain.deck.DeckDiff
+import ru.nyxsed.combobreaker.core.domain.deck.DeckDiffer
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -26,6 +28,19 @@ data class DeckImportRequest(
     val targetDeckId: Long? = null,
 )
 
+/**
+ * An import that is read and checked but not saved yet. For an update [diff] says what saving it
+ * would change, so that the user can look before the saved deck is overwritten.
+ */
+data class PreparedImport(
+    internal val content: DeckContent,
+    internal val warnings: List<ImportWarning>,
+    /** The deck to update; `null` for a new deck. */
+    val targetDeckId: Long?,
+    /** `null` for a new deck, or when the saved deck could not be read to compare with. */
+    val diff: DeckDiff?,
+)
+
 data class DeckImportOutcome(
     val deckId: Long,
     val warnings: List<ImportWarning>,
@@ -46,7 +61,14 @@ class ImportDeckUseCase @Inject constructor(
     private val observeMatchupOverviews: ObserveMatchupOverviewsUseCase,
 ) {
 
-    suspend operator fun invoke(request: DeckImportRequest): AppResult<DeckImportOutcome> {
+    suspend operator fun invoke(request: DeckImportRequest): AppResult<DeckImportOutcome> =
+        when (val prepared = prepare(request)) {
+            is AppResult.Failure -> prepared
+            is AppResult.Success -> apply(prepared.data)
+        }
+
+    /** Reads the source and checks the result; nothing is saved. */
+    suspend fun prepare(request: DeckImportRequest): AppResult<PreparedImport> {
         val input = request.input.trim()
         val source = sources
             .filter { it.kind == request.kind }
@@ -78,14 +100,29 @@ class ImportDeckUseCase @Inject constructor(
             cards = cards,
             replacedBoards = imported.providedBoards,
         )
+        return AppResult.Success(PreparedImport(content, imported.warnings, targetId, targetId?.let { diffOf(it, content) }))
+    }
+
+    /** Saves a prepared import: a new deck, or the update of the deck it was prepared for. */
+    suspend fun apply(prepared: PreparedImport): AppResult<DeckImportOutcome> {
+        val targetId = prepared.targetDeckId
         return if (targetId == null) {
-            deckRepository.createDeck(content).map { DeckImportOutcome(it, imported.warnings) }
+            deckRepository.createDeck(prepared.content).map { DeckImportOutcome(it, prepared.warnings) }
         } else {
-            deckRepository.updateDeckContent(targetId, content).map {
-                DeckImportOutcome(targetId, imported.warnings, matchupsNeedingReview(targetId))
+            deckRepository.updateDeckContent(targetId, prepared.content).map {
+                DeckImportOutcome(targetId, prepared.warnings, matchupsNeedingReview(targetId))
             }
         }
     }
+
+    /** The saved deck is read only to compare; if that fails the update still works, just without the list. */
+    private suspend fun diffOf(deckId: Long, content: DeckContent): DeckDiff? =
+        try {
+            val deck = deckRepository.observeDeck(deckId).first() ?: return null
+            DeckDiffer.compare(deck, deckRepository.observeDeckCards(deckId).first(), content)
+        } catch (e: AppException) {
+            null
+        }
 
     /** Re-checks the saved plans of an updated deck. The import has succeeded either way. */
     private suspend fun matchupsNeedingReview(deckId: Long): List<String> =

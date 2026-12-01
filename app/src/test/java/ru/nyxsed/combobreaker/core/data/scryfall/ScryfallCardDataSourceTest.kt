@@ -1,0 +1,172 @@
+package ru.nyxsed.combobreaker.core.data.scryfall
+
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.model.CardRuling
+import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.Legality
+import ru.nyxsed.combobreaker.core.model.MtgColor
+
+/** The Scryfall API: fields as seen in real answers (checked against api.scryfall.com). */
+class ScryfallCardDataSourceTest {
+
+    private val server = MockWebServer()
+
+    @Before
+    fun setUp() = server.start()
+
+    @After
+    fun tearDown() = server.close()
+
+    private fun RecordedRequest.text(): String = body?.utf8().orEmpty()
+
+    private fun source() = ScryfallCardDataSource(OkHttpClient(), server.url("/"))
+
+    private fun respond(code: Int, body: String, vararg headers: Pair<String, String>) = server.enqueue(
+        MockResponse.Builder().code(code).body(body).apply { headers.forEach { addHeader(it.first, it.second) } }.build(),
+    )
+
+    private val solRing = """
+        {"object":"card","id":"fc817e07-c1f3-469f-9cf7-0945dea7400f","oracle_id":"6ad8011d-3471-4369-9d68-b264cc027487",
+         "name":"Sol Ring","layout":"normal","mana_cost":"{1}","cmc":1.0,"type_line":"Artifact","oracle_text":"{T}: Add {C}{C}.",
+         "colors":[],"color_identity":[],"legalities":{"standard":"not_legal","modern":"not_legal","legacy":"banned",
+         "vintage":"restricted","commander":"legal","predh":"legal","tlr":"banned","explorer":"legal"},
+         "set":"trc","set_name":"Star Trek Commander","collector_number":"499","rarity":"uncommon",
+         "flavor_text":"  Actually, warp core.  "}
+    """.trimIndent()
+
+    private val delver = """
+        {"object":"card","id":"d1","name":"Delver of Secrets // Insectile Aberration","layout":"transform","cmc":1.0,
+         "type_line":"Creature — Human Wizard // Creature — Human Insect","color_identity":["U"],
+         "legalities":{"modern":"legal"},
+         "card_faces":[
+           {"name":"Delver of Secrets","oracle_id":"o1","mana_cost":"{U}","oracle_text":"Flip it.","colors":["U"],"power":"1","toughness":"1"},
+           {"name":"Insectile Aberration","oracle_id":"o1","mana_cost":"","oracle_text":"Flying","colors":["U"],"power":"3","toughness":"2"}]}
+    """.trimIndent()
+
+    @Test
+    fun `cards are asked for by name in one request and read`() = runBlocking {
+        respond(200, """{"object":"list","not_found":[],"data":[$solRing]}""")
+
+        val batch = (source().findByNames(listOf("sol ring")) as AppResult.Success).data
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/cards/collection", request.url.encodedPath)
+        assertEquals("application/json", request.headers["Accept"])
+        assertEquals("""{"identifiers":[{"name":"sol ring"}]}""", request.text())
+        val card = batch.found.single()
+        assertEquals("Sol Ring", card.name)
+        assertEquals("fc817e07-c1f3-469f-9cf7-0945dea7400f", card.id)
+        assertEquals("6ad8011d-3471-4369-9d68-b264cc027487", card.data.oracleId)
+        assertEquals("{1}", card.data.manaCost)
+        assertEquals(1.0, card.data.manaValue)
+        assertEquals("Artifact", card.data.typeLine)
+        assertEquals("TRC", card.printing.setCode)
+        assertEquals("fc817e07-c1f3-469f-9cf7-0945dea7400f", card.printing.printingId)
+        assertEquals("Actually, warp core.", card.printing.flavorText)
+        assertTrue(batch.notFound.isEmpty())
+    }
+
+    @Test
+    fun `legalities are read for the formats the app knows`() = runBlocking {
+        respond(200, """{"object":"list","data":[$solRing]}""")
+
+        val legalities = (source().findByNames(listOf("Sol Ring")) as AppResult.Success).data.found.single().data.legalities
+
+        assertEquals(Legality.NOT_LEGAL, legalities[DeckFormat.MODERN])
+        assertEquals(Legality.BANNED, legalities[DeckFormat.LEGACY])
+        assertEquals(Legality.RESTRICTED, legalities[DeckFormat.VINTAGE])
+        assertEquals(Legality.LEGAL, legalities[DeckFormat.COMMANDER])
+        // Scryfall's own formats the app has no use for, and a format it has no key for, are left out.
+        assertFalse(legalities.containsKey(DeckFormat.EXPLORER))
+        assertFalse(legalities.containsKey(DeckFormat.OTHER))
+    }
+
+    @Test
+    fun `a card with two faces takes its figures from the faces and a card is asked for by its front face`() = runBlocking {
+        respond(200, """{"object":"list","data":[$delver]}""")
+
+        val batch = (source().findByNames(listOf("Delver of Secrets // Insectile Aberration", "Missing Card")) as AppResult.Success).data
+
+        assertEquals(
+            """{"identifiers":[{"name":"Delver of Secrets"},{"name":"Missing Card"}]}""",
+            server.takeRequest().text(),
+        )
+        val card = batch.found.single()
+        assertEquals("o1", card.data.oracleId)
+        assertEquals("{U}", card.data.manaCost)
+        assertEquals("1 // 3", card.data.power)
+        assertEquals("1 // 2", card.data.toughness)
+        assertEquals(setOf(MtgColor.BLUE), card.data.colors)
+        assertEquals("Delver of Secrets\nFlip it.\n\nInsectile Aberration\nFlying", card.data.oracleText)
+        assertEquals(listOf("Missing Card"), batch.notFound)
+    }
+
+    @Test
+    fun `search sends the text as the query and reads the page`() = runBlocking {
+        respond(200, """{"object":"list","total_cards":465,"has_more":true,"next_page":"https://x","data":[$solRing]}""")
+
+        val page = (source().search("o:\"draw a card\" f:commander", page = 2) as AppResult.Success).data
+
+        val request = server.takeRequest()
+        assertEquals("/cards/search", request.url.encodedPath)
+        assertEquals("o:\"draw a card\" f:commander", request.url.queryParameter("q"))
+        assertEquals("cards", request.url.queryParameter("unique"))
+        assertEquals("2", request.url.queryParameter("page"))
+        assertEquals(465, page.totalCards)
+        assertTrue(page.hasMore)
+        assertEquals(listOf("Sol Ring"), page.cards.map { it.name })
+    }
+
+    @Test
+    fun `a search that matches nothing is an empty page, a query Scryfall rejects is an error`() = runBlocking {
+        respond(404, """{"object":"error","code":"not_found","status":404,"details":"No cards"}""")
+        val empty = (source().search("zzzqqq") as AppResult.Success).data
+        assertTrue(empty.cards.isEmpty())
+        assertFalse(empty.hasMore)
+
+        respond(400, """{"object":"error","code":"bad_request","status":400,"details":"Invalid expression"}""")
+        assertEquals(AppResult.Failure(AppError.InvalidQuery), source().search("o:("))
+    }
+
+    @Test
+    fun `rulings are read for a card id`() = runBlocking {
+        respond(
+            200,
+            """{"object":"list","has_more":false,"data":[
+                {"object":"ruling","oracle_id":"x","source":"wotc","published_at":"2024-11-08","comment":"Doubled."},
+                {"object":"ruling","oracle_id":"x","source":"scryfall","published_at":"2020-01-01","comment":""}]}""",
+        )
+
+        val rulings = (source().rulings("abc") as AppResult.Success).data
+
+        assertEquals("/cards/abc/rulings", server.takeRequest().url.encodedPath)
+        // A ruling without text says nothing.
+        assertEquals(listOf(CardRuling("wotc", "2024-11-08", "Doubled.")), rulings)
+    }
+
+    @Test
+    fun `errors of the service are told apart`() = runBlocking {
+        respond(429, "{}", "Retry-After" to "7")
+        assertEquals(AppResult.Failure(AppError.RateLimited(7)), source().rulings("a"))
+
+        respond(503, "{}")
+        assertEquals(AppResult.Failure(AppError.Remote(503)), source().rulings("a"))
+
+        respond(200, "not json")
+        assertNotNull((source().rulings("a") as AppResult.Failure).error)
+    }
+}

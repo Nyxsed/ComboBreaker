@@ -63,6 +63,8 @@ object CardDetailsTestTags {
     const val POWER_TOUGHNESS = "card_details_power_toughness"
     const val SCRYFALL = "card_details_scryfall"
     const val NO_FIGURES = "card_details_no_figures"
+    const val RULING = "card_details_ruling"
+    const val RULINGS_HINT = "card_details_rulings_hint"
 }
 
 private val PictureWidth = 148.dp
@@ -114,6 +116,7 @@ fun CardDetailsContent(
                         verticalArrangement = Arrangement.spacedBy(Spacing.s),
                     ) {
                         CardRules(details, printing)
+                        Rulings(details)
                         HorizontalDivider()
                         DeckPlaces(details)
                         ScryfallLink(details.card.name, printing)
@@ -221,6 +224,33 @@ private fun CardRules(details: CardDetails, printing: CardPrinting) {
 }
 
 private val TYPES_WITH_FIGURES = listOf("Creature", "Vehicle")
+
+/** The official rulings of a card of the deck. Without them the card says how to load them. */
+@Composable
+private fun Rulings(details: CardDetails) {
+    // A card outside the deck is not in the library, so there is nothing to load for it.
+    if (details.entries.isEmpty()) return
+    val tokens = MaterialTheme.tokens
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Text(stringResource(R.string.card_details_rulings), style = MaterialTheme.typography.titleSmall)
+        if (details.rulings.isEmpty()) {
+            Text(
+                stringResource(
+                    if (details.card.rulingsSyncedAt == null) R.string.card_details_rulings_not_loaded else R.string.card_details_rulings_none,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textSecondary,
+                modifier = Modifier.testTag(CardDetailsTestTags.RULINGS_HINT),
+            )
+        }
+        details.rulings.forEach { ruling ->
+            Column(Modifier.testTag(CardDetailsTestTags.RULING)) {
+                Text(ruling.publishedAt, style = MaterialTheme.typography.labelSmall, color = tokens.colors.textSecondary)
+                ManaText(ruling.comment, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
 
 /** Where the deck has the card, and which printing: one line for each section. */
 @Composable

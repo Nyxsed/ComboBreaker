@@ -6,6 +6,7 @@ import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.Legality
 import ru.nyxsed.combobreaker.core.model.MtgColor
 
 /**
@@ -82,6 +83,8 @@ data class ImportedCardData(
     val layout: String? = null,
     val power: String? = null,
     val toughness: String? = null,
+    /** Only Scryfall knows them; stored together with the moment they were loaded. */
+    val legalities: Map<DeckFormat, Legality> = emptyMap(),
 )
 
 sealed interface ImportWarning {
@@ -99,4 +102,10 @@ sealed interface ImportWarning {
 
     /** The source returns the companion mixed into the main deck. */
     data object CompanionMergedIntoMain : ImportWarning
+
+    /** Scryfall has no card of these names: a typo, or a card that does not exist. */
+    data class CardsNotFound(val names: List<String>) : ImportWarning
+
+    /** The deck is saved, but Scryfall could not be asked for the data of its cards. */
+    data object CardDataUnavailable : ImportWarning
 }

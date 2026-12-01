@@ -7,6 +7,7 @@ import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetailsScreen
 import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsScreen
+import ru.nyxsed.combobreaker.feature.decks.editor.DeckEditorScreen
 import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckScreen
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryScreen
 
@@ -19,6 +20,10 @@ data object DeckLibraryRoute
 
 @Serializable
 data class DeckDetailsRoute(val deckId: Long)
+
+/** Editing the cards of a deck by hand. */
+@Serializable
+data class DeckEditorRoute(val deckId: Long)
 
 /**
  * Import of a new deck, or re-import (update) of [deckId].
@@ -94,7 +99,11 @@ fun NavGraphBuilder.decksGraph(
                 onOpenDeck = navController::navigateToDeckDetails,
                 onOpenCard = navController::navigateToCardDetails,
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
+                onEdit = { deckId -> navController.navigate(DeckEditorRoute(deckId)) },
             )
+        }
+        composable<DeckEditorRoute> {
+            DeckEditorScreen(onNavigateBack = navController::popBackStack)
         }
         composable<ImportDeckRoute> {
             ImportDeckScreen(

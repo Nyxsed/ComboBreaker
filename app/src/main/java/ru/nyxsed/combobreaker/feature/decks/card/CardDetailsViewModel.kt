@@ -5,15 +5,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
@@ -31,6 +34,8 @@ data class CardDetails(
     val entries: List<DeckCard>,
     /** Picture given by the combo database, for a card the deck does not list. */
     val comboImageUrl: String? = null,
+    /** Official rulings of the card, newest first; they are loaded by updating the deck's card data. */
+    val rulings: List<CardRuling> = emptyList(),
 )
 
 /**
@@ -51,6 +56,7 @@ class CardDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val deckRepository: DeckRepository,
     private val comboRepository: ComboRepository,
+    private val cardRepository: CardRepository,
 ) : ViewModel() {
 
     private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
@@ -71,10 +77,10 @@ class CardDetailsViewModel @Inject constructor(
         if (cardId > 0 || comboId == null) observeDeckCard() else observeComboCard(comboId)
 
     private fun observeDeckCard(): Flow<CardDetails> =
-        deckRepository.observeDeckCards(deckId).map { cards ->
+        combine(deckRepository.observeDeckCards(deckId), cardRepository.observeRulings(cardId)) { cards, rulings ->
             val entries = cards.filter { it.card.id == cardId }.sortedBy { it.board.ordinal }
             if (entries.isEmpty()) throw AppException(AppError.NotFound)
-            CardDetails(card = entries.first().card, entries = entries)
+            CardDetails(card = entries.first().card, entries = entries, rulings = rulings)
         }
 
     private fun observeComboCard(comboId: String): Flow<CardDetails> =

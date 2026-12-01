@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.data.error.localCall
 import ru.nyxsed.combobreaker.core.data.error.mapLocalErrors
-import ru.nyxsed.combobreaker.core.data.mapper.toColorString
 import ru.nyxsed.combobreaker.core.data.mapper.toDecklists
 import ru.nyxsed.combobreaker.core.data.mapper.toEmbedded
 import ru.nyxsed.combobreaker.core.data.mapper.toModel
@@ -104,6 +103,20 @@ class OfflineDeckRepository @Inject constructor(
         }
     }
 
+    override suspend fun updateDeckCards(
+        deckId: Long,
+        cards: List<ImportedDeckCard>,
+        replacedBoards: Set<DeckBoard>,
+    ): AppResult<Unit> = localCall {
+        db.withTransaction {
+            val existing = deckDao.getDeck(deckId) ?: throw AppException(AppError.NotFound)
+            deckDao.update(existing.copy(updatedAt = clock.instant()))
+            deckCardDao.deleteBoards(deckId, replacedBoards)
+            insertCards(deckId, cards.filter { it.board in replacedBoards })
+            updateFaceCards(deckId)
+        }
+    }
+
     override suspend fun deleteDeck(deckId: Long): AppResult<Unit> = localCall {
         if (deckDao.delete(deckId) == 0) throw AppException(AppError.NotFound)
     }
@@ -152,20 +165,7 @@ class OfflineDeckRepository @Inject constructor(
             ?: throw AppException(AppError.Storage)
         imported.cardData?.let { data ->
             // The latest source with real data wins; missing values keep what is stored.
-            cardDao.updateCardData(
-                cardId = cardId,
-                oracleId = data.oracleId,
-                sourceKey = data.sourceKey,
-                manaCost = data.manaCost,
-                manaValue = data.manaValue,
-                typeLine = data.typeLine,
-                oracleText = data.oracleText,
-                colors = data.colors.takeIf { it.isNotEmpty() }?.toColorString(),
-                colorIdentity = data.colorIdentity.takeIf { it.isNotEmpty() }?.toColorString(),
-                layout = data.layout,
-                power = data.power,
-                toughness = data.toughness,
-            )
+            cardDao.updateFromData(cardId, data, clock.instant())
         }
         return cardId
     }
