@@ -46,6 +46,7 @@ import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.LocalCardImageSource
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
@@ -65,6 +66,7 @@ object CardDetailsTestTags {
     const val NO_FIGURES = "card_details_no_figures"
     const val RULING = "card_details_ruling"
     const val RULINGS_HINT = "card_details_rulings_hint"
+    const val MATCHUPS = "card_details_matchups"
 }
 
 private val PictureWidth = 148.dp
@@ -119,6 +121,7 @@ fun CardDetailsContent(
                         Rulings(details)
                         HorizontalDivider()
                         DeckPlaces(details)
+                        MatchupUsage(details)
                         ScryfallLink(details.card.name, printing)
                     }
                 }
@@ -275,6 +278,48 @@ private fun DeckPlaces(details: CardDetails) {
                     color = MaterialTheme.tokens.colors.textSecondary,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The matchups of the deck that bring the card in from the sideboard, and how many copies. Shown
+ * only for a card of the deck's sideboard.
+ */
+@Composable
+private fun MatchupUsage(details: CardDetails) {
+    val usage = details.sideboardUsage ?: return
+    val tokens = MaterialTheme.tokens
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        modifier = Modifier.testTag(CardDetailsTestTags.MATCHUPS),
+    ) {
+        Text(stringResource(R.string.card_details_matchups), style = MaterialTheme.typography.titleSmall)
+        if (!usage.isUsed) {
+            Text(
+                stringResource(R.string.sideboard_not_used_in_matchups),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.colors.textSecondary,
+            )
+            return@Column
+        }
+        Text(
+            stringResource(R.string.sideboard_used_in_matchups, usage.maxQuantity),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        usage.matchups.forEach { use ->
+            Text(
+                stringResource(
+                    R.string.card_details_matchup_line,
+                    use.opponentName,
+                    stringResource(PlayOrder.ON_THE_PLAY.labelRes()),
+                    use.onThePlay,
+                    stringResource(PlayOrder.ON_THE_DRAW.labelRes()),
+                    use.onTheDraw,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textSecondary,
+            )
         }
     }
 }

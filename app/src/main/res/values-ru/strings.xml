@@ -845,6 +845,10 @@
     <string name="card_details_rulings">Рулинги</string>
     <string name="card_details_rulings_not_loaded">Рулинги ещё не загружены. Выберите «Обновить данные карт» в меню колоды.</string>
     <string name="card_details_rulings_none">У этой карты нет рулингов.</string>
+    <string name="sideboard_used_in_matchups">Используется в матчапах: %1$d</string>
+    <string name="sideboard_not_used_in_matchups">Не используется в матчапах</string>
+    <string name="card_details_matchups">Матчапы</string>
+    <string name="card_details_matchup_line">%1$s: %2$s %3$d · %4$s %5$d</string>
 
     <!-- Проверка колоды по правилам формата -->
     <string name="validation_title">Проверка колоды</string>

@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -19,6 +20,7 @@ import ru.nyxsed.combobreaker.core.model.ComboCategory
 import ru.nyxsed.combobreaker.core.model.ComboMatch
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.SavedComboSearch
+import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetails
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetailsViewModel
@@ -26,6 +28,7 @@ import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeComboProvider
 import ru.nyxsed.combobreaker.testutil.FakeComboRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
@@ -38,6 +41,7 @@ class CardDetailsTargetTest {
 
     private val decks = FakeDeckRepository()
     private val combos = FakeComboRepository()
+    private val matchups = FakeMatchupRepository()
 
     @Before
     fun setUp() {
@@ -68,7 +72,7 @@ class CardDetailsTargetTest {
     }
 
     private fun TestScope.cardDetails(vararg arguments: Pair<String, Any?>): UiState<CardDetails> {
-        val viewModel = CardDetailsViewModel(SavedStateHandle(mapOf("deckId" to 1L, *arguments)), decks, combos, FakeCardRepository())
+        val viewModel = CardDetailsViewModel(SavedStateHandle(mapOf("deckId" to 1L, *arguments)), decks, combos, FakeCardRepository(), matchups)
         keepActive(viewModel.uiState)
         return viewModel.uiState.value
     }
@@ -97,6 +101,40 @@ class CardDetailsTargetTest {
 
         assertEquals("In deck", details.card.name)
         assertEquals(listOf(DeckBoard.MAIN, DeckBoard.SIDEBOARD), details.entries.map { it.board })
+    }
+
+    @Test
+    fun `a sideboard card shows the matchups that bring it in`() = runTest {
+        matchups.plans.value = listOf(
+            TestData.plan(id = 1, opponent = "Burn", changes = listOf(TestData.change(10, "In deck", SideboardAction.IN, 2))),
+            TestData.plan(id = 2, opponent = "Elves"),
+        )
+
+        val usage = cardDetails("cardId" to 10L).data().sideboardUsage
+
+        assertEquals(listOf("Burn"), usage?.matchups?.map { it.opponentName })
+        assertEquals(2, usage?.maxQuantity)
+    }
+
+    @Test
+    fun `a sideboard card no matchup uses says so`() = runTest {
+        val usage = cardDetails("cardId" to 10L).data().sideboardUsage
+
+        assertEquals(false, usage?.isUsed)
+    }
+
+    @Test
+    fun `a card outside the deck's sideboard shows no matchups`() = runTest {
+        decks.cards.value = mapOf(1L to listOf(TestData.deckCard(10, "In deck", 4, DeckBoard.MAIN)))
+        matchups.plans.value = listOf(
+            TestData.plan(id = 1, changes = listOf(TestData.change(10, "In deck", SideboardAction.IN, 1))),
+        )
+
+        assertNull(cardDetails("cardId" to 10L).data().sideboardUsage)
+        assertNull(
+            cardDetails("cardId" to 0L, "comboId" to "c", "cardName" to "Missing", "oracleId" to "o-missing")
+                .data().sideboardUsage,
+        )
     }
 
     @Test

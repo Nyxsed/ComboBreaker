@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,8 +15,12 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardUsage
+import ru.nyxsed.combobreaker.core.domain.matchup.sideboardUsage
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.model.Card
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -36,6 +41,11 @@ data class CardDetails(
     val comboImageUrl: String? = null,
     /** Official rulings of the card, newest first; they are loaded by updating the deck's card data. */
     val rulings: List<CardRuling> = emptyList(),
+    /**
+     * The matchups that bring the card in from the sideboard of the deck. `null` when the card is
+     * not in the deck's sideboard (or the matchups cannot be read): nothing is shown then.
+     */
+    val sideboardUsage: SideboardUsage? = null,
 )
 
 /**
@@ -57,6 +67,7 @@ class CardDetailsViewModel @Inject constructor(
     private val deckRepository: DeckRepository,
     private val comboRepository: ComboRepository,
     private val cardRepository: CardRepository,
+    private val matchupRepository: MatchupRepository,
 ) : ViewModel() {
 
     private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
@@ -77,11 +88,27 @@ class CardDetailsViewModel @Inject constructor(
         if (cardId > 0 || comboId == null) observeDeckCard() else observeComboCard(comboId)
 
     private fun observeDeckCard(): Flow<CardDetails> =
-        combine(deckRepository.observeDeckCards(deckId), cardRepository.observeRulings(cardId)) { cards, rulings ->
+        combine(
+            deckRepository.observeDeckCards(deckId),
+            cardRepository.observeRulings(cardId),
+            observeSideboardUsage(),
+        ) { cards, rulings, usage ->
             val entries = cards.filter { it.card.id == cardId }.sortedBy { it.board.ordinal }
             if (entries.isEmpty()) throw AppException(AppError.NotFound)
-            CardDetails(card = entries.first().card, entries = entries, rulings = rulings)
+            CardDetails(
+                card = entries.first().card,
+                entries = entries,
+                rulings = rulings,
+                // Only a card of the deck's sideboard has a place in the matchups.
+                sideboardUsage = usage?.takeIf { entries.any { it.board == DeckBoard.SIDEBOARD } },
+            )
         }
+
+    /** Where the card is brought in; `null` if the matchups cannot be read: the page works without them. */
+    private fun observeSideboardUsage(): Flow<SideboardUsage?> =
+        matchupRepository.observeDeckMatchups(deckId)
+            .map<_, SideboardUsage?> { plans -> plans.sideboardUsage()[cardId] ?: SideboardUsage.Unused }
+            .catch { emit(null) }
 
     private fun observeComboCard(comboId: String): Flow<CardDetails> =
         comboRepository.observeMatch(deckId, comboId).map { match ->

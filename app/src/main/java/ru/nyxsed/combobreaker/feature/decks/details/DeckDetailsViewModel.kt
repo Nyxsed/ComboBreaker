@@ -43,6 +43,8 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.error.map
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupOverview
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupSearch
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardUsage
+import ru.nyxsed.combobreaker.core.domain.matchup.sideboardUsage
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
@@ -68,7 +70,10 @@ data class DeckDetails(
     val faceCards: List<DeckFaceCard> = emptyList(),
     /** The marks of the matchups of the AI assistant, by matchup id. */
     val aiMatchups: Map<Long, AiMatchupMark> = emptyMap(),
-)
+) {
+    /** Where the sideboard cards are brought in, by card id; a card of no matchup is missing. */
+    val sideboardUsage: Map<Long, SideboardUsage> = matchups.map { it.plan }.sideboardUsage()
+}
 
 /** What the deck page is waiting for. Only one thing at a time. */
 sealed interface DeckBusy {

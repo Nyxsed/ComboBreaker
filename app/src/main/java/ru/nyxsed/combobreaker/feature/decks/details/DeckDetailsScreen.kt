@@ -72,6 +72,7 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.deck.CardTypeCategory
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardUsage
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardFinish
 import ru.nyxsed.combobreaker.core.model.CardPrinting
@@ -107,6 +108,7 @@ object DeckDetailsTestTags {
     const val NOTES_FIELD = "deck_details_notes_field"
     fun tab(tab: DeckDetailsTab) = "deck_details_tab_$tab"
     fun card(board: DeckBoard, cardId: Long) = "deck_card_${board}_$cardId"
+    fun sideboardUsage(cardId: Long) = "deck_sideboard_usage_$cardId"
     fun type(board: DeckBoard, category: CardTypeCategory) = "deck_type_${board}_$category"
 }
 
@@ -329,7 +331,7 @@ fun DeckDetailsContent(
                             ) {
                                 deckHeader(content, onHeroHeight = { heroHeight = it })
                                 deckStatus(state.busy, actions)
-                                cardSections(content.boards, actions)
+                                cardSections(content.boards, content.sideboardUsage, actions)
                             }
                             DeckDetailsTab.MATCHUPS -> LazyColumn(Modifier.fillMaxSize(), state = matchupsListState) {
                                 generatePlansButton(actions.onGeneratePlans)
@@ -555,7 +557,11 @@ private fun LazyListScope.generatePlansButton(onClick: () -> Unit) {
     }
 }
 
-private fun LazyListScope.cardSections(boards: List<BoardSection>, actions: DeckDetailsActions) {
+private fun LazyListScope.cardSections(
+    boards: List<BoardSection>,
+    sideboardUsage: Map<Long, SideboardUsage>,
+    actions: DeckDetailsActions,
+) {
     if (boards.isEmpty()) {
         item(key = "no_cards") {
             Text(
@@ -594,18 +600,38 @@ private fun LazyListScope.cardSections(boards: List<BoardSection>, actions: Deck
                             .testTag(DeckDetailsTestTags.type(section.board, group.category)),
                     )
                 }
-                cardRows(section.board, group.cards, actions)
+                cardRows(section.board, group.cards, actions, sideboardUsage)
             }
         } else {
             // The same order, by type and then by name, without headers between the types.
-            cardRows(section.board, section.groups.flatMap { it.cards }, actions)
+            cardRows(section.board, section.groups.flatMap { it.cards }, actions, sideboardUsage)
         }
     }
 }
 
-private fun LazyListScope.cardRows(board: DeckBoard, cards: List<DeckCard>, actions: DeckDetailsActions) {
+private fun LazyListScope.cardRows(
+    board: DeckBoard,
+    cards: List<DeckCard>,
+    actions: DeckDetailsActions,
+    sideboardUsage: Map<Long, SideboardUsage>,
+) {
     items(cards, key = { "card_${board}_${it.card.id}" }) { deckCard ->
         CardListItem(
+            supportingContent = if (board == DeckBoard.SIDEBOARD) {
+                {
+                    val max = (sideboardUsage[deckCard.card.id] ?: SideboardUsage.Unused).maxQuantity
+                    Text(
+                        if (max > 0) {
+                            stringResource(R.string.sideboard_used_in_matchups, max)
+                        } else {
+                            stringResource(R.string.sideboard_not_used_in_matchups)
+                        },
+                        modifier = Modifier.testTag(DeckDetailsTestTags.sideboardUsage(deckCard.card.id)),
+                    )
+                }
+            } else {
+                null
+            },
             cardName = deckCard.card.name,
             imageUrls = rememberCardImageUrls(deckCard.card.name, deckCard.printing),
             headline = stringResource(R.string.deck_details_card_line, deckCard.quantity, deckCard.card.name),

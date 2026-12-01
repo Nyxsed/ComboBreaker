@@ -878,6 +878,10 @@
     <string name="card_details_rulings">Rulings</string>
     <string name="card_details_rulings_not_loaded">Rulings are not loaded yet. Use \"Update card data\" in the deck menu.</string>
     <string name="card_details_rulings_none">This card has no rulings.</string>
+    <string name="sideboard_used_in_matchups">Used in matchups: %1$d</string>
+    <string name="sideboard_not_used_in_matchups">Not used in matchups</string>
+    <string name="card_details_matchups">Matchups</string>
+    <string name="card_details_matchup_line">%1$s: %2$s %3$d · %4$s %5$d</string>
 
     <!-- Checking a deck against its format -->
     <string name="validation_title">Deck check</string>
