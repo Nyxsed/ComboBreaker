@@ -452,6 +452,7 @@
     <string name="ai_search_missing">Был запрошен веб-поиск, но сервис не сообщает о его выполнении. Считайте ответ знаниями модели — они могут быть устаревшими.</string>
     <string name="ai_send">Отправить</string>
     <string name="ai_send_web">Будет использован веб-поиск. Он может оплачиваться отдельно.</string>
+    <string name="ai_send_web_deepseek">Будет включён веб-поиск DeepSeek: модель сама решает, искать ли. Вместе с поиском сервис не принимает JSON-режим, поэтому формат ответа задаёт только текст запроса, а ответ может идти дольше.</string>
     <string name="ai_send_data">Провайдеру отправятся: список колоды с текстами карт и то, что вы ввели в форме. Ваш API-ключ отправляется только этому провайдеру.</string>
     <string name="ai_question_stop">Запрос выполняется. Если не ждать, ответ будет потерян, а провайдер всё равно может его обработать и тарифицировать.</string>
     <string name="ai_settings_title">Настройки ИИ</string>
@@ -513,6 +514,7 @@
     <string name="ai_cost_regular_now">Сейчас обычная цена. Часы пик начнутся %1$s.</string>
     <string name="ai_cost_deepseek_note">Цены DeepSeek на %1$s. В праздники КНР часов пик нет, но их дат приложение не знает.</string>
     <string name="ai_cost_without_search">Веб-поиск в эту оценку не входит.</string>
+    <string name="ai_cost_deepseek_search">Сами вызовы поиска DeepSeek не тарифицирует, но найденное добавляется во вход и оплачивается как токены. В оценку это не входит: реальная стоимость может превысить названную выше сумму.</string>
     <string name="ai_cost_no_rate">Курс рубля не задан в настройках ИИ, поэтому суммы показаны в долларах.</string>
     <string name="ai_cost_actual">Стоимость запроса: примерно %1$s. Токены: вход %2$d (из кэша %3$d), выход %4$d.</string>
     <string name="ai_cost_actual_peak">Посчитано по тарифу часов пик.</string>
@@ -775,4 +777,9 @@
     <string name="coach_alternative_new">сейчас в сайдборде нет</string>
     <string name="coach_part_alternative_sideboard">Альтернативный сайдборд</string>
     <string name="coach_issue_sideboard_too_large">в нём карт: %1$d, а помещается не больше %2$d</string>
+
+    <!-- Notification shown while AI requests run -->
+    <string name="background_channel_name">Запросы к ИИ</string>
+    <string name="background_notification_title">Ожидание ответа ИИ</string>
+    <string name="background_notification_text">Можно свернуть приложение или выключить экран</string>
 </resources>

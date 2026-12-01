@@ -166,8 +166,17 @@ class PromptBuilder @Inject constructor() {
             Rules of each plan:
             - "in" may only use references starting with SB_; "out" only references starting with MB_.
             - A quantity is a positive whole number, never more than the copies listed for the card.
+              The number before "x" in our deck list is that limit: many cards have fewer than 4
+              copies, so never assume 4.
             - List each reference at most once in a list.
-            - The totals of "in" and "out" need not be equal; if they differ, explain why.
+            - The totals of "in" and "out" must be equal: the sum of the quantities in "in" is
+              exactly the sum of the quantities in "out", in the plan on the play and in the plan
+              on the draw, each on its own. To make them equal, bring in fewer cards or take out
+              other main deck cards; never raise a quantity above its limit.
+
+            Before answering, check both plans: compare every quantity with the number before "x" on
+            the line of its reference, then add up "in" and "out". If anything breaks a rule, fix the
+            plan, and its reasons and "gamePlan" with it, before you answer.
         """.trimIndent()
         return listOf(changes, HONESTY, REASONING).joinToString("\n\n")
     }
@@ -322,9 +331,10 @@ class PromptBuilder @Inject constructor() {
     companion object {
         /**
          * 2: a plan for each play order, best of three only. 3: a new plan of a saved matchup, with
-         * its current plan and the player's comments about played matches.
+         * its current plan and the player's comments about played matches. 4: as many cards go out
+         * as come in, and the quantities are checked before answering.
          */
-        const val VERSION = 3
+        const val VERSION = 4
 
         private val REVISION_TASK = """
             This is a revision of a plan the player already uses against this opponent. Below are

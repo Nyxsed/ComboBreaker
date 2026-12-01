@@ -123,10 +123,11 @@ class AiResponseParser @Inject constructor() {
             is Found.Broken -> return ParseResult.Failure(ParseError.InvalidJson(found.details, found.fragment))
             Found.Nothing -> return ParseResult.Failure(ParseError.NoJson)
         }
-        val violations = JsonSchema.validate(element, schema)
+        val cleaned = JsonSchema.withoutOptionalNulls(element, schema)
+        val violations = JsonSchema.validate(cleaned, schema)
         if (violations.isNotEmpty()) return ParseResult.Failure(ParseError.ContractViolation(violations))
         return try {
-            ParseResult.Success(map(element))
+            ParseResult.Success(map(cleaned))
         } catch (e: SerializationException) {
             ParseResult.Failure(ParseError.InvalidJson(e.message.orEmpty()))
         } catch (e: IllegalArgumentException) {

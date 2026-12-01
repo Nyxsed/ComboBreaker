@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.background.ForegroundBackgroundWork
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.AiResponseParser
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.parser.ParseError
@@ -93,6 +94,7 @@ class ManualAssistantViewModelTest {
             TestData.CLOCK,
             LoadMatchupRevisionUseCase(matchups, comments, ai, TestData.CLOCK),
             metagames,
+            ForegroundBackgroundWork {},
         )
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         return viewModel

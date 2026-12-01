@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import ru.nyxsed.combobreaker.core.domain.background.BackgroundWork
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
@@ -215,6 +216,7 @@ class SideboardAssistantViewModel @Inject constructor(
     private val clock: Clock,
     private val loadRevision: LoadMatchupRevisionUseCase,
     metagameRepository: MetagameRepository,
+    private val backgroundWork: BackgroundWork,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -473,17 +475,20 @@ class SideboardAssistantViewModel @Inject constructor(
         val prompt = promptBuilder.build(DeckSnapshotFactory.request(snapshot, parameters), uiState.value.localMeta)
         generations.update { Generations(it.running + id, it.failures - id) }
         jobs[id] = viewModelScope.launch {
-            // Each request ends on its own: a failure does not stop the others.
-            val failure = requestSlots.withPermit {
-                val result = generate(
-                    instructions = prompt.instructions,
-                    content = prompt.content,
-                    schema = prompt.schema,
-                    webResearch = parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
-                )
-                when (result) {
-                    is LLMResult.Failure -> GenerationFailure.Api(result.error)
-                    is LLMResult.Success -> accept(id, result.value, snapshot)
+            // Each request ends on its own: a failure does not stop the others. A queued one
+            // is kept alive too: the service cannot be started again from the background.
+            val failure = backgroundWork.keepAlive {
+                requestSlots.withPermit {
+                    val result = generate(
+                        instructions = prompt.instructions,
+                        content = prompt.content,
+                        schema = prompt.schema,
+                        webResearch = parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
+                    )
+                    when (result) {
+                        is LLMResult.Failure -> GenerationFailure.Api(result.error)
+                        is LLMResult.Success -> accept(id, result.value, snapshot)
+                    }
                 }
             }
             jobs.remove(id)

@@ -35,7 +35,13 @@ data class AIProviderSettings(
     /** The price of a dollar in roubles, typed by the user. */
     val rubPerUsd: Double? = null,
 ) {
-    val model: LLMModel? get() = provider?.let { models[it] }
+    val model: LLMModel?
+        get() {
+            val chosen = provider?.let { models[it] } ?: return null
+            if (provider != AIProviderType.DEEPSEEK) return chosen
+            // A stored model may be older than what the app knows about the search.
+            return chosen.copy(webSearch = DeepSeekWebSearch.support(chosen.id))
+        }
 
     companion object {
         // Reasoning of "thinking" models counts too, so the limit is generous.

@@ -127,6 +127,19 @@ class ParserAndValidatorTest {
         )
     }
 
+    /** A strict JSON Schema mode lets a model write `null` for a property that is not required. */
+    @Test
+    fun `null in an optional field is read as the field left out`() {
+        val json = planJson().replaceFirst("{", """{"notes":null,""")
+
+        assertEquals("", plan(json).notes)
+        // A required field is still not allowed to be null.
+        assertEquals(
+            listOf("$.matchup.name" to Problem.WRONG_TYPE),
+            violations(planJson().replace("\"name\":\"Mono Blue\"", "\"name\":null")),
+        )
+    }
+
     @Test
     fun `a discovery answer is read with its priorities and sources`() {
         val result = (parser.parseDiscovery("```json\n${discoveryJson()}\n```") as ParseResult.Success).value

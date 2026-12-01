@@ -22,6 +22,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ApiTarget
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.ApiTargetCard
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.ApiTargetLines
@@ -158,11 +159,15 @@ internal fun SendDialog(
             ) {
                 ApiTargetLines(target)
                 if (request.webSearch) {
-                    Text(stringResource(R.string.ai_send_web), style = MaterialTheme.typography.bodyMedium)
+                    val isDeepSeek = target.provider == AIProviderType.DEEPSEEK
+                    Text(
+                        stringResource(if (isDeepSeek) R.string.ai_send_web_deepseek else R.string.ai_send_web),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 Text(dataText, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    costEstimateText(request.estimate, target.costDisplay, request.webSearch),
+                    costEstimateText(request.estimate, target.costDisplay, request.webSearch, target.provider),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag(AssistantTestTags.COST_ESTIMATE),
                 )

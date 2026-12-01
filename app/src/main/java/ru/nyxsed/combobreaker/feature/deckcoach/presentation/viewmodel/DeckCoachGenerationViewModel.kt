@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import ru.nyxsed.combobreaker.core.domain.background.BackgroundWork
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
@@ -149,6 +150,7 @@ class DeckCoachGenerationViewModel @Inject constructor(
     observeApiTarget: ObserveApiTargetUseCase,
     private val clock: Clock,
     metagameRepository: MetagameRepository,
+    private val backgroundWork: BackgroundWork,
 ) : ViewModel() {
 
     val deckId: Long = checkNotNull(savedStateHandle[DECK_ID_ARGUMENT])
@@ -283,35 +285,37 @@ class DeckCoachGenerationViewModel @Inject constructor(
         val prompt = promptBuilder.analyzeDeck(snapshot, parameters, notes, meta)
         screen.update { it.copy(isGenerating = true, failure = null) }
         generationJob = viewModelScope.launch {
-            val result = generate(
-                instructions = prompt.instructions,
-                content = prompt.content,
-                schema = prompt.schema,
-                webResearch = parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
-            )
-            screen.update { it.copy(isGenerating = false) }
-            when (result) {
-                is LLMResult.Failure -> screen.update { it.copy(failure = CoachFailure.Api(result.error)) }
-                is LLMResult.Success -> {
-                    val answer = result.value
-                    val response = CoachResponse(
-                        answer.response.text,
-                        StoredAnswerInfo(
-                            interaction = AIInteractionMode.API,
-                            provider = answer.provider,
-                            model = answer.response.model,
-                            receivedAtMillis = clock.millis(),
-                            citations = answer.response.citations,
-                            searchPerformed = answer.response.searchPerformed,
-                            usedUserNotes = parameters.includeUserNotes && !notes.isNullOrBlank(),
-                            usedLocalMeta = sendsLocalMeta(parameters, meta),
-                            cost = answer.cost,
-                        ),
-                    )
-                    when (val checked = evaluate(response.toAnswer(), snapshot, parameters)) {
-                        is DeckAnalysisEvaluation.Unreadable ->
-                            screen.update { it.copy(failure = CoachFailure.Unreadable(checked.error)) }
-                        is DeckAnalysisEvaluation.Checked -> show(response, checked.validation)
+            backgroundWork.keepAlive {
+                val result = generate(
+                    instructions = prompt.instructions,
+                    content = prompt.content,
+                    schema = prompt.schema,
+                    webResearch = parameters.knowledgeMode == KnowledgeMode.WEB_RESEARCH,
+                )
+                screen.update { it.copy(isGenerating = false) }
+                when (result) {
+                    is LLMResult.Failure -> screen.update { it.copy(failure = CoachFailure.Api(result.error)) }
+                    is LLMResult.Success -> {
+                        val answer = result.value
+                        val response = CoachResponse(
+                            answer.response.text,
+                            StoredAnswerInfo(
+                                interaction = AIInteractionMode.API,
+                                provider = answer.provider,
+                                model = answer.response.model,
+                                receivedAtMillis = clock.millis(),
+                                citations = answer.response.citations,
+                                searchPerformed = answer.response.searchPerformed,
+                                usedUserNotes = parameters.includeUserNotes && !notes.isNullOrBlank(),
+                                usedLocalMeta = sendsLocalMeta(parameters, meta),
+                                cost = answer.cost,
+                            ),
+                        )
+                        when (val checked = evaluate(response.toAnswer(), snapshot, parameters)) {
+                            is DeckAnalysisEvaluation.Unreadable ->
+                                screen.update { it.copy(failure = CoachFailure.Unreadable(checked.error)) }
+                            is DeckAnalysisEvaluation.Checked -> show(response, checked.validation)
+                        }
                     }
                 }
             }
@@ -336,8 +340,9 @@ class DeckCoachGenerationViewModel @Inject constructor(
         verificationJob?.cancel()
         if (ExternalCardRules.names(report).isEmpty()) return
         screen.update { it.copy(isVerifying = true) }
+        // Starts while the request is still kept alive, so the lookup of its answer is too.
         verificationJob = viewModelScope.launch {
-            lookups.value = verifyCards.lookUp(report, lookups.value)
+            backgroundWork.keepAlive { lookups.value = verifyCards.lookUp(report, lookups.value) }
             screen.update { it.copy(isVerifying = false) }
         }
     }

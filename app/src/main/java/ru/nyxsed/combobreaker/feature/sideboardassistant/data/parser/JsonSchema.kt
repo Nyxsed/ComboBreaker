@@ -65,6 +65,32 @@ object JsonSchema {
         return violations
     }
 
+    /**
+     * [value] without the `null`s of properties that are not required and whose type does not
+     * allow `null`: they mean the property is left out. A strict schema mode makes a model write
+     * every property, with `null` for such a one.
+     */
+    fun withoutOptionalNulls(value: JsonElement, schema: JsonObject): JsonElement = when (value) {
+        is JsonObject -> {
+            val properties = schema["properties"] as? JsonObject
+            val required = (schema["required"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+            JsonObject(
+                buildMap {
+                    value.forEach { (name, item) ->
+                        val property = properties?.get(name) as? JsonObject
+                        val isLeftOut = item is JsonNull && property != null && name !in required &&
+                            validate(item, property).isNotEmpty()
+                        if (!isLeftOut) put(name, property?.let { withoutOptionalNulls(item, it) } ?: item)
+                    }
+                },
+            )
+        }
+        is JsonArray -> (schema["items"] as? JsonObject)
+            ?.let { items -> JsonArray(value.map { withoutOptionalNulls(it, items) }) }
+            ?: value
+        else -> value
+    }
+
     private fun validateObject(value: JsonObject, schema: JsonObject, path: String): List<SchemaViolation> {
         val properties = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
         val required = (schema["required"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()

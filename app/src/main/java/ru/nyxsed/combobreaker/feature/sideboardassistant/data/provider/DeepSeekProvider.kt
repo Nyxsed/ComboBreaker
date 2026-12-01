@@ -3,10 +3,8 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -17,6 +15,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIProviderType
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.DeepSeekWebSearch
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.ResearchSource
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.TokenUsage
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.ApiKey
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMError
@@ -30,8 +30,10 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.Suppo
 
 /**
  * The DeepSeek API (`https://api.deepseek.com`): `models` and `chat/completions`, as described at
- * https://api-docs.deepseek.com/. It has a JSON mode but no JSON Schema. Its web search is not
- * used: how it reports sources has not been checked.
+ * https://api-docs.deepseek.com/. It has a JSON mode but no JSON Schema. The web search of Flash
+ * is the `deepseek_web_search` tool (https://api-docs.deepseek.com/guides/web_tools/), which the
+ * service runs itself; it does not go together with the JSON mode. Pro searches through another
+ * format, [DeepSeekMessages].
  */
 class DeepSeekProvider(
     private val client: OkHttpClient,
@@ -69,19 +71,26 @@ class DeepSeekProvider(
         id = id.trim(),
         structuredOutput = Support.NO,
         jsonMode = Support.YES,
-        webSearch = Support.NO,
+        webSearch = DeepSeekWebSearch.support(id.trim()),
     )
 
     override suspend fun generate(request: LLMRequest, key: ApiKey): LLMResult<LLMResponse> {
-        val body = body(request).toString().toRequestBody(JSON)
-        val answer = when (val result = send(request("chat/completions", key).post(body).build(), key)) {
+        // Pro searches only through the Messages API; everything else goes to chat/completions.
+        val isMessages = request.webSearch && DeepSeekWebSearch.usesMessagesApi(request.model)
+        val path = if (isMessages) DeepSeekMessages.PATH else "chat/completions"
+        val sent = if (isMessages) DeepSeekMessages.body(request) else body(request)
+        val body = sent.toString().toRequestBody(JSON)
+        val answer = when (val result = send(request(path, key).post(body).build(), key)) {
             is LLMResult.Success -> result.value
             is LLMResult.Failure -> return result
         }
-        return read(answer, request)
+        return if (isMessages) DeepSeekMessages.read(answer, request, key) else read(answer, request, key)
     }
 
-    /** Thinking is on unless asked otherwise; the app keeps the service's default. */
+    /**
+     * Thinking is on unless asked otherwise; the app keeps the service's default. With it the web
+     * search is the "deep thinking search": several searches and pages opened in one request.
+     */
     internal fun body(request: LLMRequest): JsonObject = buildJsonObject {
         put("model", request.model)
         putJsonArray("messages") {
@@ -96,15 +105,25 @@ class DeepSeekProvider(
         }
         put("max_tokens", request.maxOutputTokens)
         request.temperature?.let { put("temperature", it) }
-        // There is no JSON Schema mode; the prompt carries the schema and the word "JSON".
-        if (request.outputMode != OutputMode.TEXT) {
+        if (request.webSearch) {
+            putJsonArray("tools") { addJsonObject { put("type", WEB_SEARCH_TOOL) } }
+        }
+        // There is no JSON Schema mode; the prompt carries the schema and the word "JSON". With the
+        // web tools any format but text is HTTP 400, so the prompt alone asks for the JSON then.
+        if (request.outputMode != OutputMode.TEXT && !request.webSearch) {
             putJsonObject("response_format") { put("type", "json_object") }
         }
     }
 
-    private fun read(answer: JsonObject, request: LLMRequest): LLMResult<LLMResponse> {
+    private fun read(answer: JsonObject, request: LLMRequest, key: ApiKey): LLMResult<LLMResponse> {
         val choice = answer.child("choices").items().firstOrNull()
-            ?: return LLMResult.Failure(LLMError.InvalidResponse("The answer has no choices"))
+            ?: return LLMResult.Failure(
+                // With the web tools a generation may fail after HTTP 200: `{"error", "usage"}`.
+                LLMError.InvalidResponse(
+                    safeDetail(answer.child("error").child("message").string(), key)
+                        .ifEmpty { "The answer has no choices" },
+                ),
+            )
         when (val reason = choice.child("finish_reason").string()) {
             "length" -> return LLMResult.Failure(LLMError.Truncated)
             "content_filter" -> return LLMResult.Failure(LLMError.Blocked(reason))
@@ -118,12 +137,40 @@ class DeepSeekProvider(
         // The JSON mode may answer with nothing but spaces.
         val text = message.child("content").string()
         if (text.isNullOrBlank()) return LLMResult.Failure(LLMError.InvalidResponse("The answer has no text"))
+        val search = if (request.webSearch) webSearch(message) else NO_SEARCH
         return LLMResult.Success(
             LLMResponse(
                 text = text,
                 model = answer.child("model").string() ?: request.model,
+                citations = search.sources,
+                searchPerformed = search.isPerformed,
                 usage = usage(answer.child("usage")),
             ),
+        )
+    }
+
+    private data class Search(val isPerformed: Boolean, val sources: List<ResearchSource>)
+
+    /**
+     * What the extension fields of the [message] say about the search. `message.annotations` are
+     * the pages the answer cites; `message.server_tool_calls` hold every step with the pages it
+     * found or opened. A JSON answer may cite nothing, so without citations the opened pages and
+     * then the search results are the sources.
+     */
+    private fun webSearch(message: JsonElement?): Search {
+        val done = message.child("server_tool_calls").items()
+            .flatMap { it.child("calls").items() }
+            .filter { it.child("type").string() == WEB_SEARCH_TOOL && it.child("status").string() == "completed" }
+        val opened = done.mapNotNull { deepSeekSource(it.child("page"), dateField = "published_at") }
+        val found = done.flatMap { it.child("sources").items() }
+            .mapNotNull { deepSeekSource(it, dateField = "published_at") }
+        val known = (found + opened).associateBy { it.url }
+        val cited = message.child("annotations").items()
+            .filter { it.child("type").string() == "url_citation" }
+            .mapNotNull { deepSeekCitation(it.child("url_citation"), known) }
+        return Search(
+            isPerformed = done.isNotEmpty() || cited.isNotEmpty(),
+            sources = deepSeekSources(cited, opened + found),
         )
     }
 
@@ -133,8 +180,6 @@ class DeepSeekProvider(
         val output = usage.child("completion_tokens").int() ?: return null
         return TokenUsage(input, output, cachedInputTokens = usage.child("prompt_cache_hit_tokens").int() ?: 0)
     }
-
-    private fun JsonElement?.int(): Int? = (this as? JsonPrimitive)?.intOrNull
 
     private fun request(path: String, key: ApiKey): Request.Builder = Request.Builder()
         .url(baseUrl.newBuilder().addPathSegments(path).build())
@@ -173,6 +218,8 @@ class DeepSeekProvider(
     companion object {
         const val BASE_URL = "https://api.deepseek.com/"
         private const val MAX_REFUSAL = 160
+        private const val WEB_SEARCH_TOOL = "deepseek_web_search"
+        private val NO_SEARCH = Search(isPerformed = false, sources = emptyList())
         private val JSON = "application/json".toMediaType()
     }
 }

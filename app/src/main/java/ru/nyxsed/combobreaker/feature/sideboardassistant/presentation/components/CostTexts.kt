@@ -51,7 +51,12 @@ fun modelPrice(provider: AIProviderType, model: LLMModel, display: CostDisplay):
 
 /** What the requests to be confirmed may cost. */
 @Composable
-fun costEstimateText(estimate: CostEstimate?, display: CostDisplay, webSearch: Boolean): String {
+fun costEstimateText(
+    estimate: CostEstimate?,
+    display: CostDisplay,
+    webSearch: Boolean,
+    provider: AIProviderType?,
+): String {
     if (estimate == null) return stringResource(R.string.ai_cost_unknown)
     val lines = mutableListOf(
         stringResource(
@@ -73,7 +78,13 @@ fun costEstimateText(estimate: CostEstimate?, display: CostDisplay, webSearch: B
         )
         lines += stringResource(R.string.ai_cost_deepseek_note, ModelTariffs.DEEPSEEK_CHECKED)
     }
-    if (webSearch) lines += stringResource(R.string.ai_cost_without_search)
+    if (webSearch) {
+        // DeepSeek bills what its search finds as input tokens, so the total above is no ceiling.
+        val isDeepSeek = provider == AIProviderType.DEEPSEEK
+        lines += stringResource(
+            if (isDeepSeek) R.string.ai_cost_deepseek_search else R.string.ai_cost_without_search,
+        )
+    }
     if (isRateMissing(display)) lines += stringResource(R.string.ai_cost_no_rate)
     return lines.joinToString("\n")
 }

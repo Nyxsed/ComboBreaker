@@ -23,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.background.ForegroundBackgroundWork
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -125,6 +126,7 @@ class DeckCoachViewModelTest {
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
             metagames,
+            ForegroundBackgroundWork {},
         )
         viewModel.uiState.launchIn(scope)
         return viewModel

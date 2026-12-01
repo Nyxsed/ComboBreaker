@@ -489,6 +489,7 @@
     <string name="ai_search_missing">Web research was asked for, but the service reports no search. Treat this answer as model knowledge, which may be outdated.</string>
     <string name="ai_send">Send</string>
     <string name="ai_send_web">Web search will be used. It may be billed separately.</string>
+    <string name="ai_send_web_deepseek">DeepSeek web search is on: the model decides whether to search. The service does not accept the JSON mode with it, so only the prompt asks for the answer format, and the answer may take longer.</string>
     <string name="ai_send_data">Sent to the provider: the deck list with card texts and what you entered in the form. Your API key is sent only to this provider.</string>
     <string name="ai_question_stop">A request is running. Stopping the wait loses its answer; the provider may still process and bill it.</string>
     <string name="ai_settings_title">AI settings</string>
@@ -551,6 +552,7 @@
     <string name="ai_cost_regular_now">The regular price applies now. Peak hours begin %1$s.</string>
     <string name="ai_cost_deepseek_note">DeepSeek prices as of %1$s. Chinese public holidays have no peak hours, but the app does not know their dates.</string>
     <string name="ai_cost_without_search">The web search is not part of this estimate.</string>
+    <string name="ai_cost_deepseek_search">DeepSeek does not bill search calls, but what they find is added to the input and billed as tokens. The estimate does not include it, so the real cost may exceed the total above.</string>
     <string name="ai_cost_no_rate">No rouble rate is set in the AI settings, so the amounts are in dollars.</string>
     <string name="ai_cost_actual">Cost of the request: about %1$s. Tokens: input %2$d (cached %3$d), output %4$d.</string>
     <string name="ai_cost_actual_peak">Priced by the peak rate.</string>
@@ -808,4 +810,9 @@
     <string name="coach_alternative_new">not in your sideboard now</string>
     <string name="coach_part_alternative_sideboard">Alternative sideboard</string>
     <string name="coach_issue_sideboard_too_large">cards in it: %1$d, at most allowed: %2$d</string>
+
+    <!-- Notification shown while AI requests run -->
+    <string name="background_channel_name">AI requests</string>
+    <string name="background_notification_title">Waiting for the AI answer</string>
+    <string name="background_notification_text">You can leave the app or turn off the screen</string>
 </resources>
