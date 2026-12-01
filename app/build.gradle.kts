@@ -50,6 +50,11 @@ android {
     }
 }
 
+base {
+    // Names of built APK and AAB files: ComboBreaker-1.0-release.apk instead of app-release.apk.
+    archivesName.set("${rootProject.name}-${android.defaultConfig.versionName}")
+}
+
 room {
     // Exported schemas are committed to VCS and used to write/verify Room migrations.
     schemaDirectory("$projectDir/schemas")
