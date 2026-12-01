@@ -10,4 +10,7 @@ interface DeckCoachRepository {
     fun observeReports(deckId: Long): Flow<List<SavedDeckCoachReport>>
 
     suspend fun save(report: DeckCoachReport): AppResult<Long>
+
+    /** Removes one saved analysis; the others stay. */
+    suspend fun delete(id: Long): AppResult<Unit>
 }

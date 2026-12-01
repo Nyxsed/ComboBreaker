@@ -25,6 +25,12 @@ class FakeDeckCoachRepository : DeckCoachRepository {
         reports.update { it + SavedDeckCoachReport(id, report) }
         return AppResult.Success(id)
     }
+
+    override suspend fun delete(id: Long): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        reports.update { all -> all.filterNot { it.id == id } }
+        return AppResult.Success(Unit)
+    }
 }
 
 /** A card database that knows only [cards]; unknown names are not found. */

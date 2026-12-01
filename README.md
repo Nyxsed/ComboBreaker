@@ -51,7 +51,6 @@ Kotlin · Jetpack Compose · Material 3 · MVVM + UDF · Coroutines / Flow · Hi
 ## Документация
 
 - [Устройство приложения, архитектура, API и тесты](docs/DEVELOPMENT.md)
-- [Планы доработок](TODO.md)
 - [Сторонние компоненты и их лицензии](THIRD_PARTY_NOTICES.md)
 
 ## Правовая информация

@@ -589,6 +589,9 @@
     <string name="coach_outdated">Колода изменилась после этого анализа. Он мог устареть.</string>
     <string name="coach_source_ai">Анализ ИИ</string>
     <string name="coach_versions">Сохранённые анализы</string>
+    <string name="coach_delete">Удалить этот анализ</string>
+    <string name="coach_delete_title">Удалить анализ?</string>
+    <string name="coach_delete_message">Показанный анализ будет удалён без возможности восстановления. Ваши заметки и другие анализы останутся.</string>
     <string name="coach_my_notes">Мои заметки</string>
     <string name="coach_no_my_notes">Заметок пока нет.</string>
     <string name="coach_my_notes_hint">Написаны вами. ИИ их не изменяет.</string>

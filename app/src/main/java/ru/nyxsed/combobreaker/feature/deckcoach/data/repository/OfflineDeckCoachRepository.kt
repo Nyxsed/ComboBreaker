@@ -42,6 +42,8 @@ class OfflineDeckCoachRepository @Inject constructor(
         )
     }
 
+    override suspend fun delete(id: Long): AppResult<Unit> = localCall { dao.delete(id) }
+
     private fun decode(payload: String): DeckCoachReport? = try {
         json.decodeFromString(DeckCoachReport.serializer(), payload)
     } catch (_: SerializationException) {

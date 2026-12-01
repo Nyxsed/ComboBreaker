@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJob
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobKind
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.jobs.AiJobState
@@ -53,7 +54,7 @@ data class CoachTabUiState(
 class CoachTabViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeDeckSnapshot: ObserveDeckSnapshotUseCase,
-    repository: DeckCoachRepository,
+    private val repository: DeckCoachRepository,
     private val aiJobs: AiJobs,
 ) : ViewModel() {
 
@@ -84,6 +85,12 @@ class CoachTabViewModel @Inject constructor(
     /** The screen of a new analysis was opened: on return the newest one is shown. */
     fun onGenerate() {
         selectedId.value = null
+    }
+
+    /** Deletes the analysis; the newest of those left is shown then. */
+    fun onDelete(id: Long) {
+        selectedId.value = null
+        viewModelScope.launch { repository.delete(id) }
     }
 
     fun onRetry() = retryTrigger.retry()

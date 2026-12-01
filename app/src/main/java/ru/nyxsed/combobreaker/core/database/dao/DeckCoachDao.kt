@@ -14,4 +14,7 @@ interface DeckCoachDao {
 
     @Insert
     suspend fun insert(report: DeckCoachReportEntity): Long
+
+    @Query("DELETE FROM deck_coach_reports WHERE id = :id")
+    suspend fun delete(id: Long)
 }

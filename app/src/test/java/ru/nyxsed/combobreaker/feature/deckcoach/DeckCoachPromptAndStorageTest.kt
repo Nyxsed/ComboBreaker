@@ -191,6 +191,21 @@ class DeckCoachRepositoryTest {
     }
 
     @Test
+    fun `a deleted analysis is gone and the others and the deck stay`() = runBlocking {
+        val deckId = createDeck()
+        val first = report(deckId, 1_000, "First.")
+        val second = report(deckId, 2_000, "Second.")
+        repository.save(first)
+        repository.save(second)
+        val newest = repository.observeReports(deckId).first().first()
+
+        assertTrue(repository.delete(newest.id) is AppResult.Success)
+
+        assertEquals(listOf(first), repository.observeReports(deckId).first().map { it.report })
+        assertEquals("My notes", db.deckDao().observeDeck(deckId).first()!!.notes)
+    }
+
+    @Test
     fun `an unreadable row is skipped and the others stay`() = runBlocking {
         val deckId = createDeck()
         repository.save(report(deckId, 1_000, "Kept."))

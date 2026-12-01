@@ -628,6 +628,9 @@
     <string name="coach_outdated">The deck has changed since this analysis was made. It may be out of date.</string>
     <string name="coach_source_ai">AI Analysis</string>
     <string name="coach_versions">Saved analyses</string>
+    <string name="coach_delete">Delete this analysis</string>
+    <string name="coach_delete_title">Delete the analysis?</string>
+    <string name="coach_delete_message">The shown analysis will be deleted for good. Your notes and the other analyses stay.</string>
     <string name="coach_my_notes">My notes</string>
     <string name="coach_no_my_notes">No notes yet.</string>
     <string name="coach_my_notes_hint">Written by you. An AI never changes them.</string>

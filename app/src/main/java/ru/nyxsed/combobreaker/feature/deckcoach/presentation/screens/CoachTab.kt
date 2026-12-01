@@ -15,12 +15,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -30,6 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.AiJobRow
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.EmptyState
 import ru.nyxsed.combobreaker.core.designsystem.component.NoticeBanner
 import ru.nyxsed.combobreaker.core.designsystem.component.PrimaryButton
@@ -37,6 +43,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.SparklesIcon
 import ru.nyxsed.combobreaker.core.designsystem.component.StatusBadge
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedFilterChip
+import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
@@ -54,6 +61,8 @@ object CoachTabTestTags {
     const val VERSIONS = "coach_versions"
     const val MY_NOTES = "coach_my_notes"
     const val EDIT_NOTES = "coach_edit_notes"
+    const val DELETE = "coach_delete"
+    const val DELETE_CONFIRM = "coach_delete_confirm"
     fun version(id: Long) = "coach_version_$id"
 }
 
@@ -83,6 +92,7 @@ fun CoachPanel(
                 onGenerate()
             },
             onVersionSelected = viewModel::onVersionSelected,
+            onDelete = viewModel::onDelete,
             onJobCancel = viewModel::onJobCancel,
             onJobHide = viewModel::onJobHide,
             modifier = modifier,
@@ -99,11 +109,32 @@ private fun CoachTabContent(
     onEditNotes: () -> Unit,
     onGenerate: () -> Unit,
     onVersionSelected: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
     onJobCancel: (Long) -> Unit,
     onJobHide: (Long) -> Unit,
     modifier: Modifier,
 ) {
     val shown = state.shown
+    var isDeleting by remember { mutableStateOf(false) }
+    if (isDeleting && shown != null) {
+        AlertDialog(
+            onDismissRequest = { isDeleting = false },
+            title = { Text(stringResource(R.string.coach_delete_title)) },
+            text = { Text(stringResource(R.string.coach_delete_message)) },
+            confirmButton = {
+                DestructiveButton(
+                    onClick = {
+                        isDeleting = false
+                        onDelete(shown.id)
+                    },
+                    modifier = Modifier.testTag(CoachTabTestTags.DELETE_CONFIRM),
+                ) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TertiaryButton(onClick = { isDeleting = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
     LazyColumn(
         modifier.testTag(CoachTabTestTags.LIST),
         contentPadding = PaddingValues(bottom = Spacing.l),
@@ -144,6 +175,19 @@ private fun CoachTabContent(
             }
             if (reports.size > 1) versions(reports, shown.id, onVersionSelected)
             coachReport(shown.report, cards)
+            // At the very end of the analysis, far from the buttons that are pressed often.
+            item(key = "delete") {
+                TertiaryButton(
+                    onClick = { isDeleting = true },
+                    modifier = Modifier
+                        .padding(horizontal = Spacing.m, vertical = Spacing.m)
+                        .testTag(CoachTabTestTags.DELETE),
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(Spacing.s))
+                    Text(stringResource(R.string.coach_delete))
+                }
+            }
         }
         myNotes(userNotes, onEditNotes)
     }
