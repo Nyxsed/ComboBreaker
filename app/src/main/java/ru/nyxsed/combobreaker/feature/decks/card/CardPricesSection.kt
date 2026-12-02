@@ -152,6 +152,13 @@ private fun PricesResult(prices: CardPrices) {
             Modifier.padding(Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
+            if (prices.setsGuessed) {
+                Text(
+                    stringResource(R.string.card_prices_sets_guessed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.tokens.colors.textSecondary,
+                )
+            }
             PriceBlock(
                 stringResource(R.string.card_prices_offers),
                 prices.offersUrl,
@@ -213,7 +220,11 @@ private fun PriceBlock(title: String, url: String, section: AppResult<PriceSecti
 @Composable
 private fun PriceGroupRow(group: PriceGroup) {
     val tokens = MaterialTheme.tokens
-    val set = group.set?.let { stringResource(R.string.card_prices_set, it.code.uppercase(), it.name) }
+    // A guessed set has no name besides its code.
+    val set = group.set?.let {
+        val code = it.code.uppercase()
+        if (it.name == code) code else stringResource(R.string.card_prices_set, code, it.name)
+    }
         ?: stringResource(R.string.card_prices_unknown_set)
     val finish = stringResource(if (group.isFoil) R.string.card_prices_foil else R.string.card_prices_nonfoil)
     val link = group.cheapestUrl

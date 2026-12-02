@@ -124,7 +124,7 @@ class CardDetailsPricesTest {
     }
 
     @Test
-    fun `a failure of the sets of the card is shown as an error`() = runTest {
+    fun `prices are shown when the sets of the card cannot be loaded`() = runTest {
         val viewModel = CardDetailsViewModel(
             SavedStateHandle(mapOf("deckId" to 1L, "cardId" to 10L)),
             decks,
@@ -145,6 +145,6 @@ class CardDetailsPricesTest {
         viewModel.onFindPrices()
         shop.offers.complete(AppResult.Success(emptyList()))
 
-        assertEquals(CardPricesState.Failed(AppError.Network), viewModel.prices.value)
+        assertTrue((viewModel.prices.value as CardPricesState.Loaded).prices.setsGuessed)
     }
 }

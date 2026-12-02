@@ -915,6 +915,7 @@
     <string name="card_prices_refresh">Искать снова</string>
     <string name="card_prices_searching">Ищем…</string>
     <string name="card_prices_source">Цены с %1$s. Позиции читаются из свободного текста продавцов, поэтому издание или фойл могут быть определены неверно.</string>
+    <string name="card_prices_sets_guessed">Scryfall не ответил: коды изданий определены по тексту и могут быть неверными.</string>
     <string name="card_prices_offers">Продавцы</string>
     <string name="card_prices_sales">Аукционы с %1$s</string>
     <string name="card_prices_offers_none">Предложений не найдено.</string>

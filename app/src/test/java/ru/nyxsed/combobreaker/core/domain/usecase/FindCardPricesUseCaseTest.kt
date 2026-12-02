@@ -100,12 +100,13 @@ class FindCardPricesUseCaseTest {
     }
 
     @Test
-    fun `without the sets of the card nothing is shown`() = runTest {
-        shop.offers = AppResult.Success(listOf(PriceListing(1200, "m20")))
+    fun `without the sets of the card their codes are guessed`() = runTest {
+        shop.offers = AppResult.Success(listOf(PriceListing(1200, "M20 NM")))
 
-        val result = useCase(AppResult.Failure(AppError.Timeout))("Field of the Dead")
+        val prices = useCase(AppResult.Failure(AppError.Timeout)).prices()
 
-        assertEquals(AppResult.Failure(AppError.Timeout), result)
+        assertTrue(prices.setsGuessed)
+        assertEquals(CardSet("m20", "M20"), (prices.offers as AppResult.Success).data.groups.single().set)
     }
 
     @Test

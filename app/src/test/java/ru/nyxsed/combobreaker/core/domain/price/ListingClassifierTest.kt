@@ -101,6 +101,27 @@ class ListingClassifierTest {
     }
 
     @Test
+    fun `without the sets a code is told by its shape`() {
+        val guessing = ListingClassifier.guessing("Field of the Dead")
+        fun code(text: String) = guessing.classify(text).set?.code
+
+        assertEquals("m20", code("1 Field of the Dead 1400 M20 RU NM"))
+        assertEquals("slc", code("2 Field of the Dead (SLC 6 EN) "))
+        assertEquals("pm20", code("1 Поле Мертвецов (SP, pm20-247p)"))
+        assertEquals("2xm", code("Field of the Dead 2XM foil"))
+    }
+
+    @Test
+    fun `words, prices and quantities are not guessed as codes`() {
+        val guessing = ListingClassifier.guessing("Sol Ring")
+        fun code(text: String) = guessing.classify(text).set?.code
+
+        assertNull(code("10x Sol Ring ENG NM 100 50р"))
+        assertNull(code("[RUS] PRE Sol Ring 1200 rub"))
+        assertNull(code("Sol Ring C21 or CMR"))
+    }
+
+    @Test
     fun `case and no-break spaces do not matter`() {
         assertEquals(m20, set("1  Field of the Dead M20  RU"))
         assertTrue(foil("FOIL M20"))
