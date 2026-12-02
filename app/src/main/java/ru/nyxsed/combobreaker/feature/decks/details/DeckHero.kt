@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -23,7 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.nyxsed.combobreaker.R
-import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.deck.DeckColorIdentity
@@ -62,6 +67,28 @@ internal fun DeckHero(
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Bottom) {
                 DeckFaceImage(faceCards, deck.name, width = 116.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The icon buttons are larger than their icons: the shift puts the icons in line with the text.
+                    Row(
+                        Modifier.offset(x = (-14).dp, y = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                    ) {
+                        deck.source.externalUrl?.let { url ->
+                            ThemedIconButton(onClick = { uriHandler.openUri(url) }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_open_in_new),
+                                    contentDescription = stringResource(R.string.deck_details_open_source),
+                                    tint = tokens.colors.primary,
+                                )
+                            }
+                        }
+                        ThemedIconButton(onClick = onEdit, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT)) {
+                            Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.deck_action_edit),
+                                tint = tokens.colors.primary,
+                            )
+                        }
+                    }
                     Text(
                         deck.name,
                         style = MaterialTheme.typography.headlineSmall,
@@ -98,16 +125,6 @@ internal fun DeckHero(
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.colors.textSecondary,
                     )
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                deck.source.externalUrl?.let { url ->
-                    TertiaryButton(onClick = { uriHandler.openUri(url) }) {
-                        Text(stringResource(R.string.deck_details_open_source))
-                    }
-                }
-                TertiaryButton(onClick = onEdit, modifier = Modifier.testTag(DeckDetailsTestTags.EDIT)) {
-                    Text(stringResource(R.string.deck_action_edit))
                 }
             }
         }
