@@ -56,6 +56,7 @@ object CoachReportTestTags {
     const val LOCAL_SIDEBOARD = "coach_local_sideboard"
     fun goodHand(index: Int) = "coach_good_hand_$index"
     fun badHand(index: Int) = "coach_bad_hand_$index"
+    const val CHAPTERS = "coach_chapters"
     fun suggestion(name: String) = "coach_suggestion_$name"
 }
 
@@ -76,8 +77,11 @@ class CoachCards(snapshot: DeckSnapshot?, val onCardClick: ((cardId: Long) -> Un
 /**
  * One analysis, section by section. Everything here was written by the AI and checked by the app;
  * the player's own notes are shown elsewhere.
+ *
+ * @param chapter is told the heading of every section right before its first item.
  */
-fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
+fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards, chapter: (titleRes: Int) -> Unit = {}) {
+    chapter(R.string.coach_summary)
     item(key = "coach_summary") {
         Column(Modifier.testTag(CoachReportTestTags.SUMMARY)) {
             SectionHeader(stringResource(R.string.coach_summary))
@@ -95,6 +99,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
             }
         }
     }
+    chapter(R.string.coach_game_plan)
     item(key = "coach_game_plan") {
         Column(Modifier.testTag(CoachReportTestTags.GAME_PLAN)) {
             SectionHeader(stringResource(R.string.coach_game_plan))
@@ -103,6 +108,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
         }
     }
     if (report.winConditions.isNotEmpty()) {
+        chapter(R.string.coach_win_conditions)
         item(key = "coach_win_header") { SectionHeader(stringResource(R.string.coach_win_conditions)) }
         report.winConditions.forEachIndexed { index, condition ->
             item(key = "coach_win_$index") {
@@ -115,6 +121,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
         }
     }
     if (report.keyCards.isNotEmpty()) {
+        chapter(R.string.coach_key_cards)
         item(key = "coach_key_header") { SectionHeader(stringResource(R.string.coach_key_cards)) }
         report.keyCards.forEachIndexed { index, key ->
             item(key = "coach_key_$index") {
@@ -131,6 +138,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
             }
         }
     }
+    chapter(R.string.coach_opening_hands)
     item(key = "coach_hand_guidelines") {
         Column {
             SectionHeader(stringResource(R.string.coach_opening_hands))
@@ -141,6 +149,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
         }
     }
     if (report.goodHands.isNotEmpty()) {
+        chapter(R.string.coach_good_hands)
         item(key = "coach_good_header") { SectionHeader(stringResource(R.string.coach_good_hands)) }
         report.goodHands.forEachIndexed { index, hand ->
             item(key = "coach_good_$index") {
@@ -154,6 +163,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
         }
     }
     if (report.badHands.isNotEmpty()) {
+        chapter(R.string.coach_bad_hands)
         item(key = "coach_bad_header") { SectionHeader(stringResource(R.string.coach_bad_hands)) }
         report.badHands.forEachIndexed { index, hand ->
             item(key = "coach_bad_$index") {
@@ -165,6 +175,7 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
             }
         }
     }
+    chapter(R.string.coach_mulligan)
     item(key = "coach_mulligan") {
         Column(Modifier.testTag(CoachReportTestTags.MULLIGAN)) {
             SectionHeader(stringResource(R.string.coach_mulligan))
@@ -178,32 +189,39 @@ fun LazyListScope.coachReport(report: DeckCoachReport, cards: CoachCards) {
             }
         }
     }
+    if (report.mainboardSuggestions.isNotEmpty()) chapter(R.string.coach_main_suggestions)
     mainboardSuggestions(report.mainboardSuggestions, cards)
     report.openSideboard?.let {
+        chapter(R.string.coach_chapter_sideboard_open)
         proposedSideboard("open", R.string.coach_sideboard_open, CoachReportTestTags.OPEN_SIDEBOARD, it, cards)
     }
     report.localSideboard?.let {
+        chapter(R.string.coach_chapter_sideboard_local)
         proposedSideboard("local", R.string.coach_sideboard_local, CoachReportTestTags.LOCAL_SIDEBOARD, it, cards)
     }
     if (report.notes.isNotEmpty()) {
+        chapter(R.string.coach_ai_notes)
         item(key = "coach_ai_notes") {
             Column(Modifier.testTag(CoachReportTestTags.AI_NOTES)) {
                 BulletSection(stringResource(R.string.coach_ai_notes), report.notes)
             }
         }
     }
+    if (report.assumptions.isNotEmpty()) chapter(R.string.coach_assumptions)
     item(key = "coach_assumptions") {
         Column {
             BulletSection(stringResource(R.string.coach_assumptions), report.assumptions)
             BulletSection(stringResource(R.string.coach_ai_warnings), report.warnings)
         }
     }
+    chapter(R.string.ai_sources)
     item(key = "coach_sources") {
         Column {
             SectionHeader(stringResource(R.string.ai_sources))
             SourceList(report.sources, report.sourceOrigin, Modifier.padding(horizontal = Spacing.m))
         }
     }
+    chapter(R.string.coach_generation)
     item(key = "coach_generation") { GenerationInfo(report) }
 }
 

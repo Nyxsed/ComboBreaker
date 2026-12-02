@@ -646,6 +646,8 @@
     <string name="coach_form_sideboards_both">Будут подобраны два сайдборда: под открытую мету и под вашу локальную мету этого формата. Текущий сайдборд не отправляется.</string>
     <string name="coach_sideboard_open">Сайдборд под открытую мету</string>
     <string name="coach_sideboard_local">Сайдборд под локальную мету</string>
+    <string name="coach_chapter_sideboard_open">Сайд: открытый</string>
+    <string name="coach_chapter_sideboard_local">Сайд: локальный</string>
     <string name="coach_sideboard_hint">Идея ИИ на замену сайдборда для той же основной колоды. Ваша колода не меняется.</string>
     <string name="coach_sideboard_count">Карт прошло проверку: %1$d из %2$d</string>
     <string name="coach_sideboard_copies">Копий: %1$d</string>

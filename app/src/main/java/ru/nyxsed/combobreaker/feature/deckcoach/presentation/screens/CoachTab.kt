@@ -2,6 +2,10 @@ package ru.nyxsed.combobreaker.feature.deckcoach.presentation.screens
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,8 +53,12 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SavedDeckCoachReport
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.ChapterListScope
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.ChapterSelector
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.CoachCards
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.CoachChapter
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.coachReport
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.rememberChapterSelectorState
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachTabUiState
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachTabViewModel
 
@@ -135,61 +143,83 @@ private fun CoachTabContent(
             },
         )
     }
-    LazyColumn(
-        modifier.testTag(CoachTabTestTags.LIST),
-        contentPadding = PaddingValues(bottom = Spacing.l),
-    ) {
-        items(state.jobs, key = { "job_${it.id}" }) { job ->
-            AiJobRow(
-                job,
-                onCancel = { onJobCancel(job.id) },
-                onHide = { onJobHide(job.id) },
-                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
-            )
-        }
-        if (shown == null) {
-            item(key = "empty") {
-                EmptyState(
-                    title = stringResource(R.string.coach_empty_title),
-                    message = stringResource(R.string.coach_empty_message),
-                    icon = SparklesIcon,
-                    modifier = Modifier.fillParentMaxHeight(0.7f),
-                    action = { GenerateButton(R.string.coach_generate, onGenerate) },
-                )
-            }
-        } else {
-            item(key = "top") {
-                Column(
-                    Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                ) {
-                    StatusBadge(stringResource(R.string.coach_source_ai))
-                    if (state.isOutdated) {
-                        NoticeBanner(
-                            stringResource(R.string.coach_outdated),
-                            Modifier.testTag(CoachTabTestTags.OUTDATED),
+    val listState = rememberLazyListState()
+    val chapters = remember { mutableListOf<CoachChapter>() }
+    val selector = rememberChapterSelectorState()
+    Box(modifier) {
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .nestedScroll(selector)
+                .testTag(CoachTabTestTags.LIST),
+            state = listState,
+            contentPadding = PaddingValues(bottom = Spacing.l),
+        ) {
+            with(ChapterListScope(this, chapters)) {
+                items(state.jobs, key = { "job_${it.id}" }) { job ->
+                    AiJobRow(
+                        job,
+                        onCancel = { onJobCancel(job.id) },
+                        onHide = { onJobHide(job.id) },
+                        modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                    )
+                }
+                if (shown == null) {
+                    item(key = "empty") {
+                        EmptyState(
+                            title = stringResource(R.string.coach_empty_title),
+                            message = stringResource(R.string.coach_empty_message),
+                            icon = SparklesIcon,
+                            modifier = Modifier.fillParentMaxHeight(0.7f),
+                            action = { GenerateButton(R.string.coach_generate, onGenerate) },
                         )
                     }
-                    GenerateButton(R.string.coach_regenerate, onGenerate, Modifier.fillMaxWidth())
+                } else {
+                    item(key = "top") {
+                        Column(
+                            Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                        ) {
+                            StatusBadge(stringResource(R.string.coach_source_ai))
+                            if (state.isOutdated) {
+                                NoticeBanner(
+                                    stringResource(R.string.coach_outdated),
+                                    Modifier.testTag(CoachTabTestTags.OUTDATED),
+                                )
+                            }
+                            GenerateButton(R.string.coach_regenerate, onGenerate, Modifier.fillMaxWidth())
+                        }
+                    }
+                    if (reports.size > 1) versions(reports, shown.id, onVersionSelected)
+                    coachReport(shown.report, cards, ::chapter)
+                    // At the very end of the analysis, far from the buttons that are pressed often.
+                    item(key = "delete") {
+                        TertiaryButton(
+                            onClick = { isDeleting = true },
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.m, vertical = Spacing.m)
+                                .testTag(CoachTabTestTags.DELETE),
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(Spacing.s))
+                            Text(stringResource(R.string.coach_delete))
+                        }
+                    }
                 }
-            }
-            if (reports.size > 1) versions(reports, shown.id, onVersionSelected)
-            coachReport(shown.report, cards)
-            // At the very end of the analysis, far from the buttons that are pressed often.
-            item(key = "delete") {
-                TertiaryButton(
-                    onClick = { isDeleting = true },
-                    modifier = Modifier
-                        .padding(horizontal = Spacing.m, vertical = Spacing.m)
-                        .testTag(CoachTabTestTags.DELETE),
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(Spacing.s))
-                    Text(stringResource(R.string.coach_delete))
-                }
+                if (shown != null) chapter(R.string.coach_my_notes)
+                myNotes(userNotes, onEditNotes)
             }
         }
-        myNotes(userNotes, onEditNotes)
+        if (shown != null) {
+            ChapterSelector(
+                selector,
+                chapters,
+                listState,
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(Spacing.s),
+            )
+        }
     }
 }
 

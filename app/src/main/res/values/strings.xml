@@ -686,6 +686,8 @@
     <string name="coach_form_sideboards_both">Two sideboards will be proposed: for an open metagame and against your local metagame of this format. The current sideboard is not sent.</string>
     <string name="coach_sideboard_open">Sideboard for an open metagame</string>
     <string name="coach_sideboard_local">Sideboard for the local metagame</string>
+    <string name="coach_chapter_sideboard_open">Side: open</string>
+    <string name="coach_chapter_sideboard_local">Side: local</string>
     <string name="coach_sideboard_hint">An idea of the AI to replace the sideboard, for the same main deck. Your deck is not changed.</string>
     <string name="coach_sideboard_count">Cards that passed the checks: %1$d of %2$d</string>
     <string name="coach_sideboard_copies">Copies: %1$d</string>
