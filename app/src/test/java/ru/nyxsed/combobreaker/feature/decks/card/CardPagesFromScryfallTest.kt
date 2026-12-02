@@ -46,6 +46,7 @@ class CardPagesFromScryfallTest {
     private val decks = FakeDeckRepository()
     private val cards = FakeCardRepository()
     private val source = FakeCardDataSource()
+    private val noPrices = FindCardPricesUseCase(NoShop, NoSets, TestData.CLOCK)
 
     private fun TestScope.keepActive(flow: Flow<*>) {
         flow.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
@@ -60,7 +61,7 @@ class CardPagesFromScryfallTest {
             cards,
             FakeMatchupRepository(),
             RefreshCardDataUseCase(decks, cards, source),
-            FindCardPricesUseCase(NoShop, NoSets, TestData.CLOCK),
+            noPrices,
         )
     }
 
@@ -97,7 +98,7 @@ class CardPagesFromScryfallTest {
     fun `a card outside any deck is read with its rulings and marked as a preview`() = runTest {
         val shock = source.add("Shock")
         source.rulingsOf[shock.id] = listOf(CardRuling("wotc", "2020-01-01", "Two damage."))
-        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute(shock.id)), source)
+        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute(shock.id)), source, noPrices)
         keepActive(viewModel.uiState)
 
         val details = (viewModel.uiState.value as UiState.Success).data
@@ -110,8 +111,21 @@ class CardPagesFromScryfallTest {
     }
 
     @Test
+    fun `the price of a card outside any deck is searched on request`() = runTest {
+        val shock = source.add("Shock")
+        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute(shock.id)), source, noPrices)
+        keepActive(viewModel.uiState)
+        assertEquals(CardPricesState.Idle, viewModel.prices.value)
+
+        viewModel.onFindPrices()
+
+        val loaded = viewModel.prices.value as CardPricesState.Loaded
+        assertEquals(NoShop.shopName, loaded.prices.shopName)
+    }
+
+    @Test
     fun `an unknown card is an error`() = runTest {
-        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute("nope")), source)
+        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute("nope")), source, noPrices)
         keepActive(viewModel.uiState)
 
         assertEquals(UiState.Error(AppError.NotFound), viewModel.uiState.value)

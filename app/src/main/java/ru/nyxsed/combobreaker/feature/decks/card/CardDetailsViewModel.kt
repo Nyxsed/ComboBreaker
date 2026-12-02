@@ -4,10 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -18,7 +15,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
-import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
@@ -91,7 +87,7 @@ class CardDetailsViewModel @Inject constructor(
     private val cardRepository: CardRepository,
     private val matchupRepository: MatchupRepository,
     private val refreshCardData: RefreshCardDataUseCase,
-    private val findCardPrices: FindCardPricesUseCase,
+    findCardPrices: FindCardPricesUseCase,
 ) : ViewModel() {
 
     private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
@@ -130,21 +126,12 @@ class CardDetailsViewModel @Inject constructor(
 
     fun onRetry() = retryTrigger.retry()
 
-    private val _prices = MutableStateFlow<CardPricesState>(CardPricesState.Idle)
-    val prices: StateFlow<CardPricesState> = _prices.asStateFlow()
-    private var priceSearch: Job? = null
+    private val priceSearch = CardPriceSearch(viewModelScope, findCardPrices)
+    val prices: StateFlow<CardPricesState> = priceSearch.state
 
-    /** Looks the card up in the shop. A search that is still running is not started twice. */
     fun onFindPrices() {
-        if (priceSearch?.isActive == true) return
         val name = (uiState.value as? UiState.Success)?.data?.card?.name ?: return
-        _prices.value = CardPricesState.Loading
-        priceSearch = viewModelScope.launch {
-            _prices.value = when (val result = findCardPrices(name)) {
-                is AppResult.Success -> CardPricesState.Loaded(result.data)
-                is AppResult.Failure -> CardPricesState.Failed(result.error)
-            }
-        }
+        priceSearch.find(name)
     }
 
     private fun observeDetails(): Flow<CardDetails> =

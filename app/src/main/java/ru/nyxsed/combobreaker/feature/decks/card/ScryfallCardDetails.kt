@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
+import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -28,6 +29,7 @@ import javax.inject.Inject
 class ScryfallCardDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val cardDataSource: CardDataSource,
+    findCardPrices: FindCardPricesUseCase,
 ) : ViewModel() {
 
     private val scryfallId = savedStateHandle.toRoute<ScryfallCardRoute>().scryfallId
@@ -38,6 +40,14 @@ class ScryfallCardDetailsViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun onRetry() = retryTrigger.retry()
+
+    private val priceSearch = CardPriceSearch(viewModelScope, findCardPrices)
+    val prices: StateFlow<CardPricesState> = priceSearch.state
+
+    fun onFindPrices() {
+        val name = (uiState.value as? UiState.Success)?.data?.card?.name ?: return
+        priceSearch.find(name)
+    }
 
     private suspend fun load(): CardDetails {
         val found = when (val result = cardDataSource.card(scryfallId)) {
@@ -78,5 +88,12 @@ fun ScryfallCardDetailsScreen(
     viewModel: ScryfallCardDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    CardDetailsContent(state = state, onNavigateBack = onNavigateBack, onRetry = viewModel::onRetry)
+    val prices by viewModel.prices.collectAsStateWithLifecycle()
+    CardDetailsContent(
+        state = state,
+        onNavigateBack = onNavigateBack,
+        onRetry = viewModel::onRetry,
+        prices = prices,
+        onFindPrices = viewModel::onFindPrices,
+    )
 }

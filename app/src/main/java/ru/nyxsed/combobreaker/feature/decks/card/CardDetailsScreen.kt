@@ -96,8 +96,8 @@ fun CardDetailsContent(
     state: UiState<CardDetails>,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
-    prices: CardPricesState = CardPricesState.Idle,
-    onFindPrices: () -> Unit = {},
+    prices: CardPricesState,
+    onFindPrices: () -> Unit,
 ) {
     // The name of the card is the large title of the page, so the bar does not repeat it.
     ScreenScaffold(
@@ -374,6 +374,8 @@ private fun CardDetailsPreview() {
             ),
             onNavigateBack = {},
             onRetry = {},
+            prices = CardPricesState.Idle,
+            onFindPrices = {},
         )
     }
 }

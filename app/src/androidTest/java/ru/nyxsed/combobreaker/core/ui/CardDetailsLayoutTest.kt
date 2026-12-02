@@ -14,6 +14,7 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetails
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetailsContent
+import ru.nyxsed.combobreaker.feature.decks.card.CardPricesState
 import ru.nyxsed.combobreaker.feature.decks.card.CardDetailsTestTags
 
 /** Where the page of a card puts power and toughness. */
@@ -26,7 +27,7 @@ class CardDetailsLayoutTest {
     private fun show(card: Card) {
         composeRule.setContent {
             ComboBreakerTheme {
-                CardDetailsContent(UiState.Success(CardDetails(card, emptyList())), onNavigateBack = {}, onRetry = {})
+                CardDetailsContent(UiState.Success(CardDetails(card, emptyList())), onNavigateBack = {}, onRetry = {}, prices = CardPricesState.Idle, onFindPrices = {})
             }
         }
     }
