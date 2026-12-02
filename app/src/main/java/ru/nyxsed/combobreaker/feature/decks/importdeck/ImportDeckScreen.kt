@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -55,6 +56,10 @@ import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.feature.decks.diff.DeckDiffDialog
 import ru.nyxsed.combobreaker.feature.decks.validation.text
+import ru.nyxsed.combobreaker.feature.photo.PhotoIconButton
+import ru.nyxsed.combobreaker.feature.photo.PhotoState
+import ru.nyxsed.combobreaker.feature.photo.PhotoStatus
+import ru.nyxsed.combobreaker.feature.photo.PhotoViewModel
 
 object ImportDeckTestTags {
     const val LINK = "import_link"
@@ -69,8 +74,33 @@ fun ImportDeckScreen(
     onNavigateBack: () -> Unit,
     onFinished: (deckId: Long, isUpdate: Boolean) -> Unit,
     viewModel: ImportDeckViewModel = hiltViewModel(),
+    photoViewModel: PhotoViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val photo by photoViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(photo) {
+        val read = photo as? PhotoState.DeckRead ?: return@LaunchedEffect
+        viewModel.onPhotoCards(read.deck.cards)
+        photoViewModel.onDeckTaken()
+    }
+    // A photo waits here until the user agrees to send it.
+    var photoToSend by rememberSaveable { mutableStateOf<String?>(null) }
+    photoToSend?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { photoToSend = null },
+            title = { Text(stringResource(R.string.photo_confirm_title)) },
+            text = { Text(stringResource(R.string.photo_confirm_text)) },
+            confirmButton = {
+                TertiaryButton(onClick = {
+                    photoToSend = null
+                    photoViewModel.onDeckPhoto(uri)
+                }) { Text(stringResource(R.string.photo_confirm_send)) }
+            },
+            dismissButton = {
+                TertiaryButton(onClick = { photoToSend = null }) { Text(stringResource(R.string.photo_confirm_cancel)) }
+            },
+        )
+    }
     // Said once, also if the screen is recreated while the deck is loading.
     val context = LocalContext.current
     var isClipboardAnnounced by rememberSaveable { mutableStateOf(false) }
@@ -100,6 +130,15 @@ fun ImportDeckScreen(
         onResultAcknowledged = { result -> onFinished(result.deckId, state.isUpdate) },
         onUpdateConfirm = viewModel::onUpdateConfirm,
         onUpdateDismiss = viewModel::onUpdateDismiss,
+        photoButton = { modifier ->
+            PhotoIconButton(
+                description = stringResource(R.string.photo_deck_camera),
+                onPhoto = { photoToSend = it },
+                modifier = modifier,
+                enabled = !state.isImporting && photo != PhotoState.Working,
+            )
+        },
+        photoStatus = { PhotoStatus(photo) },
     )
 }
 
@@ -116,6 +155,8 @@ fun ImportDeckContent(
     onResultAcknowledged: (ImportResult) -> Unit,
     onUpdateConfirm: () -> Unit = {},
     onUpdateDismiss: () -> Unit = {},
+    photoButton: @Composable (Modifier) -> Unit = {},
+    photoStatus: @Composable () -> Unit = {},
 ) {
     ScreenScaffold(
         title = stringResource(if (state.isUpdate) R.string.import_title_update else R.string.import_title_new),
@@ -127,7 +168,7 @@ fun ImportDeckContent(
         when {
             state.isLoadingDeck -> LoadingState(modifier)
             state.loadError != null -> ErrorState(stringResource(state.loadError.messageRes()), modifier)
-            else -> ImportForm(state, modifier, onModeChange, onLinkChange, onTextChange, onNameChange, onFormatChange, onSubmit)
+            else -> ImportForm(state, modifier, onModeChange, onLinkChange, onTextChange, onNameChange, onFormatChange, onSubmit, photoButton, photoStatus)
         }
     }
 
@@ -176,6 +217,8 @@ private fun ImportForm(
     onNameChange: (String) -> Unit,
     onFormatChange: (DeckFormat) -> Unit,
     onSubmit: () -> Unit,
+    photoButton: @Composable (Modifier) -> Unit,
+    photoStatus: @Composable () -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -217,17 +260,22 @@ private fun ImportForm(
                 InfoNote(stringResource(R.string.import_link_info))
             }
             ImportInputKind.TEXT -> {
-                ThemedTextField(
-                    value = state.text,
-                    onValueChange = onTextChange,
-                    label = { Text(stringResource(R.string.import_text_label)) },
-                    placeholder = { Text(stringResource(R.string.import_text_hint)) },
-                    minLines = 8,
-                    enabled = !state.isImporting,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(ImportDeckTestTags.TEXT),
-                )
+                Box {
+                    ThemedTextField(
+                        value = state.text,
+                        onValueChange = onTextChange,
+                        label = { Text(stringResource(R.string.import_text_label)) },
+                        placeholder = { Text(stringResource(R.string.import_text_hint)) },
+                        minLines = 8,
+                        enabled = !state.isImporting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(ImportDeckTestTags.TEXT),
+                    )
+                    // A photo adds to a new deck only: an update replaces the list as a whole.
+                    if (!state.isUpdate) photoButton(Modifier.align(Alignment.BottomEnd))
+                }
+                photoStatus()
                 InfoNote(stringResource(R.string.import_text_info))
             }
         }

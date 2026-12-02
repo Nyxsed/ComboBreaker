@@ -29,6 +29,7 @@ import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.feature.decks.navigation.ImportDeckRoute
 import ru.nyxsed.combobreaker.feature.decks.validation.DeckIssue
 import ru.nyxsed.combobreaker.feature.decks.validation.DeckValidator
+import ru.nyxsed.combobreaker.feature.photo.RecognizedCard
 import javax.inject.Inject
 
 data class ImportDeckUiState(
@@ -112,6 +113,14 @@ class ImportDeckViewModel @Inject constructor(
     fun onLinkChange(value: String) = _uiState.update { it.copy(link = value, error = null) }
 
     fun onTextChange(value: String) = _uiState.update { it.copy(text = value, error = null) }
+
+    /** Cards read from a photo join the text list, where they are checked and corrected before saving. */
+    fun onPhotoCards(cards: List<RecognizedCard>) = _uiState.update { state ->
+        if (state.isUpdate) return@update state
+        val lines = cards.joinToString("\n") { "${it.quantity} ${it.name}" }
+        val text = if (state.text.isBlank()) lines else state.text.trimEnd() + "\n" + lines
+        state.copy(mode = ImportInputKind.TEXT, text = text, error = null)
+    }
 
     fun onNameChange(value: String) = _uiState.update { it.copy(name = value, error = null) }
 

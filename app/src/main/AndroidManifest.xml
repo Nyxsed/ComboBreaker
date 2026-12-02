@@ -34,6 +34,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Hands the camera one file in the cache to write a photo of cards to. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
+
         <service
             android:name=".core.background.RequestForegroundService"
             android:exported="false"

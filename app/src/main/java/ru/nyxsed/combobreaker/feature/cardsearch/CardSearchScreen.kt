@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,10 @@ import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.ui.message
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.decks.search.ScryfallSearchField
+import ru.nyxsed.combobreaker.feature.photo.PhotoIconButton
+import ru.nyxsed.combobreaker.feature.photo.PhotoState
+import ru.nyxsed.combobreaker.feature.photo.PhotoStatus
+import ru.nyxsed.combobreaker.feature.photo.PhotoViewModel
 
 object CardSearchTestTags {
     const val FIELD = "card_search_field"
@@ -42,8 +47,15 @@ fun CardSearchScreen(
     onNavigateBack: () -> Unit,
     onOpenCard: (scryfallId: String) -> Unit,
     viewModel: CardSearchViewModel = hiltViewModel(),
+    photoViewModel: PhotoViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val photo by photoViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(photo) {
+        val found = photo as? PhotoState.CardFound ?: return@LaunchedEffect
+        photoViewModel.onCardOpened()
+        onOpenCard(found.scryfallId)
+    }
     ScreenScaffold(title = stringResource(R.string.card_search_title), onNavigateBack = onNavigateBack) { padding ->
         Column(
             Modifier
@@ -58,7 +70,15 @@ fun CardSearchScreen(
                 onSearch = viewModel::onSearchNow,
                 modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
                 fieldModifier = Modifier.testTag(CardSearchTestTags.FIELD),
+                extraIcon = {
+                    PhotoIconButton(
+                        description = stringResource(R.string.photo_search_camera),
+                        onPhoto = photoViewModel::onCardPhoto,
+                        enabled = photo != PhotoState.Working,
+                    )
+                },
             )
+            PhotoStatus(photo, Modifier.padding(horizontal = Spacing.m))
             Results(state.search, onOpenCard, viewModel::onLoadMore)
         }
     }

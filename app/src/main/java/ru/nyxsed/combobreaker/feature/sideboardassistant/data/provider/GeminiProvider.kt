@@ -29,6 +29,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMRe
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.LLMResult
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.OutputMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.Support
+import java.util.Base64
 
 /**
  * The Gemini API of Google, `v1beta`: `models` and `models/{model}:generateContent`. Names of
@@ -106,7 +107,17 @@ class GeminiProvider(
         putJsonArray("contents") {
             addJsonObject {
                 put("role", "user")
-                putJsonArray("parts") { addJsonObject { put("text", request.content) } }
+                putJsonArray("parts") {
+                    addJsonObject { put("text", request.content) }
+                    request.image?.let { image ->
+                        addJsonObject {
+                            putJsonObject("inlineData") {
+                                put("mimeType", "image/jpeg")
+                                put("data", Base64.getEncoder().encodeToString(image.jpeg))
+                            }
+                        }
+                    }
+                }
             }
         }
         putJsonObject("generationConfig") {

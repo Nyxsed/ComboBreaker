@@ -960,4 +960,22 @@
     <string name="card_prices_figures">Positions: %1$d · min %2$s · avg %3$s · max %4$s</string>
     <string name="card_prices_rubles" translatable="false">%1$s ₽</string>
     <string name="card_prices_set" translatable="false">%1$s (%2$s)</string>
+    <string name="photo_search_camera">Search by photo</string>
+    <string name="photo_deck_camera">Deck from photo</string>
+    <string name="photo_gallery">From gallery</string>
+    <string name="photo_camera">Take a photo</string>
+    <string name="photo_info">The photo is sent to Google Gemini with your key. The card names must be visible.</string>
+    <string name="photo_working">Recognizing the photo…</string>
+    <string name="photo_no_camera">No camera app found.</string>
+    <string name="photo_unreadable">The picture could not be read.</string>
+    <string name="photo_no_card">No card was recognized in the photo.</string>
+    <string name="photo_unknown_card">Scryfall has no card named “%1$s”.</string>
+    <string name="photo_deck_check">The cards are added to the list. Check names and quantities before saving: the recognition can be wrong.</string>
+    <string name="photo_deck_not_checked">Scryfall could not be reached: the names are not checked.</string>
+    <string name="photo_confirm_title">Send the photo?</string>
+    <string name="photo_confirm_text">The picture is sent without its metadata to Google Gemini with your API key. On the free tier Google may use it to improve its products.</string>
+    <string name="photo_confirm_send">Send</string>
+    <string name="photo_confirm_cancel">Cancel</string>
+    <string name="settings_coffee_title">Buy me a coffee!</string>
+    <string name="settings_coffee_description">A thank-you for the app</string>
 </resources>

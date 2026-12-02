@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.feature.decks.search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,6 +33,8 @@ fun ScryfallSearchField(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
+    /** An icon of the screen at the end of the field, after the cross. */
+    extraIcon: @Composable () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -42,10 +45,13 @@ fun ScryfallSearchField(
             placeholder = { Text(stringResource(R.string.editor_search_placeholder)) },
             singleLine = true,
             trailingIcon = {
-                if (query.isNotEmpty()) {
-                    ThemedIconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
+                Row {
+                    if (query.isNotEmpty()) {
+                        ThemedIconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
+                        }
                     }
+                    extraIcon()
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

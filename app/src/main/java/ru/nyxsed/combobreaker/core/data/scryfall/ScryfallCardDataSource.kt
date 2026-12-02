@@ -38,6 +38,7 @@ private data class CardDto(
     val id: String,
     @SerialName("oracle_id") val oracleId: String? = null,
     val name: String,
+    val lang: String? = null,
     val layout: String? = null,
     @SerialName("mana_cost") val manaCost: String? = null,
     val cmc: Double? = null,
@@ -105,18 +106,15 @@ class ScryfallCardDataSource(
         if (names.isEmpty()) return@remoteCall CardBatch(emptyList(), emptyList())
         // The collection endpoint knows a card by its full name or by the front face's, but not
         // by `A // B` written out, so the front face is what is asked for.
-        val identifiers = JsonArray(names.map { JsonObject(mapOf("name" to JsonPrimitive(frontFace(it)))) })
-        val body = JsonObject(mapOf("identifiers" to identifiers)).toString()
-            .toRequestBody("application/json".toMediaType())
-        val url = baseUrl.newBuilder().addPathSegments("cards/collection").build()
-        val list = call(Request.Builder().url(url).post(body)) { response ->
-            json.decodeFromString(ListDto.serializer(CardDto.serializer()), response.body.string())
-        } ?: throw AppException(AppError.InvalidData)
-        val cards = list.data.map { it.toCard() }
+        val cards = collection("name", names.map(::frontFace)).map { it.toCard() }
         val foundKeys = cards.mapTo(mutableSetOf()) { CardNames.identityKey(it.name) }
         CardBatch(found = cards, notFound = names.filter { CardNames.identityKey(it) !in foundKeys })
     }
 
+    /**
+     * A query with Cyrillic letters is matched against the printings of all languages
+     * (`include_multilingual`); the cards found are then replaced with their English printings.
+     */
     override suspend fun search(query: String, page: Int): AppResult<CardSearchPage> = remoteCall {
         val url = baseUrl.newBuilder()
             .addPathSegments("cards/search")
@@ -124,15 +122,45 @@ class ScryfallCardDataSource(
             .addQueryParameter("unique", "cards")
             .addQueryParameter("order", "name")
             .addQueryParameter("page", page.toString())
+            .apply { if (CYRILLIC.containsMatchIn(query)) addQueryParameter("include_multilingual", "true") }
             .build()
         val list = call(Request.Builder().url(url).get()) { response ->
             json.decodeFromString(ListDto.serializer(CardDto.serializer()), response.body.string())
         }
         // A query that matches nothing is not an error.
             ?: return@remoteCall CardSearchPage(emptyList(), 0, hasMore = false)
-        val cards = list.data.map { it.toCard() }
+        val cards = inEnglish(list.data).map { it.toCard() }
         CardSearchPage(cards, list.totalCards ?: cards.size, list.hasMore)
     }
+
+    /** `POST /cards/collection`: at most [CardDataSource.MAX_NAMES] cards, each known by [key]. */
+    private suspend fun collection(key: String, values: List<String>): List<CardDto> {
+        val identifiers = JsonArray(values.map { JsonObject(mapOf(key to JsonPrimitive(it))) })
+        val body = JsonObject(mapOf("identifiers" to identifiers)).toString()
+            .toRequestBody("application/json".toMediaType())
+        val url = baseUrl.newBuilder().addPathSegments("cards/collection").build()
+        val list = call(Request.Builder().url(url).post(body)) { response ->
+            json.decodeFromString(ListDto.serializer(CardDto.serializer()), response.body.string())
+        } ?: throw AppException(AppError.InvalidData)
+        return list.data
+    }
+
+    /**
+     * The app keeps and shows English cards, so a printing in another language gives way to the
+     * one Scryfall answers for its oracle id. The order stays; a card with no answer is kept.
+     */
+    private suspend fun inEnglish(cards: List<CardDto>): List<CardDto> {
+        val foreignIds = cards.filter { it.lang != null && it.lang != "en" }.mapNotNull { it.anyOracleId() }.distinct()
+        if (foreignIds.isEmpty()) return cards
+        val english = foreignIds.chunked(CardDataSource.MAX_NAMES)
+            .flatMap { collection("oracle_id", it) }
+            .associateBy { it.anyOracleId() }
+        return cards.map { card ->
+            if (card.lang == "en") card else english[card.anyOracleId()] ?: card
+        }
+    }
+
+    private fun CardDto.anyOracleId(): String? = oracleId ?: faces.firstNotNullOfOrNull { it.oracleId }
 
     override suspend fun card(scryfallId: String): AppResult<ScryfallCard> = remoteCall {
         val url = baseUrl.newBuilder().addPathSegments("cards").addPathSegment(scryfallId).build()
@@ -201,7 +229,7 @@ class ScryfallCardDataSource(
             id = id,
             name = name,
             data = ImportedCardData(
-                oracleId = oracleId ?: faces.firstNotNullOfOrNull { it.oracleId },
+                oracleId = anyOracleId(),
                 manaCost = manaCost?.ifBlank { null } ?: joinFaces(" // ") { it.manaCost },
                 manaValue = cmc,
                 typeLine = typeLine?.ifBlank { null },
@@ -243,6 +271,7 @@ class ScryfallCardDataSource(
     companion object {
         const val BASE_URL = "https://api.scryfall.com/"
         private const val DEFAULT_RETRY_SECONDS = 10L
+        private val CYRILLIC = Regex("\\p{IsCyrillic}")
 
         /** A page holds 175 printings: enough for nearly every card; a basic land has more. */
         private const val MAX_SET_PAGES = 4

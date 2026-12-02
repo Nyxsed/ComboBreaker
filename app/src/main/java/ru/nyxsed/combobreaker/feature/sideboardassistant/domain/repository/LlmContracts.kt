@@ -40,6 +40,9 @@ data class LLMModel(
 
 enum class OutputMode { JSON_SCHEMA, JSON, TEXT }
 
+/** A picture sent with a request. Only the Gemini provider sends it. */
+class LLMImage(val jpeg: ByteArray)
+
 data class LLMRequest(
     val model: String,
     val instructions: String,
@@ -51,6 +54,7 @@ data class LLMRequest(
     val maxOutputTokens: Int,
     /** `null` leaves the model's own default. */
     val temperature: Double? = null,
+    val image: LLMImage? = null,
 )
 
 data class LLMResponse(

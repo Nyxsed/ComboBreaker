@@ -925,4 +925,22 @@
     <string name="card_prices_nonfoil">не фойл</string>
     <string name="card_prices_group_title">%1$s · %2$s</string>
     <string name="card_prices_figures">Позиций: %1$d · мин %2$s · сред. %3$s · макс %4$s</string>
+    <string name="photo_search_camera">Поиск по фото</string>
+    <string name="photo_deck_camera">Колода по фото</string>
+    <string name="photo_gallery">Из галереи</string>
+    <string name="photo_camera">Сделать фото</string>
+    <string name="photo_info">Фото отправляется в Google Gemini с вашим ключом. Названия карт должны быть видны.</string>
+    <string name="photo_working">Распознаю фото…</string>
+    <string name="photo_no_camera">Приложение камеры не найдено.</string>
+    <string name="photo_unreadable">Не удалось прочитать картинку.</string>
+    <string name="photo_no_card">На фото не распознано ни одной карты.</string>
+    <string name="photo_unknown_card">В Scryfall нет карты «%1$s».</string>
+    <string name="photo_deck_check">Карты добавлены в список. Проверьте названия и количество перед сохранением: распознавание может ошибаться.</string>
+    <string name="photo_deck_not_checked">Scryfall недоступен: названия не проверены.</string>
+    <string name="photo_confirm_title">Отправить фото?</string>
+    <string name="photo_confirm_text">Картинка без метаданных будет отправлена в Google Gemini с вашим ключом API. На бесплатном тарифе Google может использовать её для улучшения своих продуктов.</string>
+    <string name="photo_confirm_send">Отправить</string>
+    <string name="photo_confirm_cancel">Отмена</string>
+    <string name="settings_coffee_title">Купи мне кофе!</string>
+    <string name="settings_coffee_description">Благодарность за приложение</string>
 </resources>

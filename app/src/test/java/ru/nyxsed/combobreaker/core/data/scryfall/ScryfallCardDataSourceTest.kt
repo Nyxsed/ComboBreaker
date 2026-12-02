@@ -127,9 +127,33 @@ class ScryfallCardDataSourceTest {
         assertEquals("o:\"draw a card\" f:commander", request.url.queryParameter("q"))
         assertEquals("cards", request.url.queryParameter("unique"))
         assertEquals("2", request.url.queryParameter("page"))
+        assertEquals(null, request.url.queryParameter("include_multilingual"))
         assertEquals(465, page.totalCards)
         assertTrue(page.hasMore)
         assertEquals(listOf("Sol Ring"), page.cards.map { it.name })
+    }
+
+    @Test
+    fun `a search in Russian looks through all languages and answers with English cards`() = runBlocking {
+        respond(
+            200,
+            """{"object":"list","total_cards":2,"has_more":false,"data":[
+                {"id":"ru-b","oracle_id":"b","lang":"ru","name":"Ball Lightning"},
+                {"id":"ru-a","oracle_id":"a","lang":"ru","name":"Arc Lightning"}]}""",
+        )
+        respond(
+            200,
+            """{"object":"list","data":[
+                {"id":"en-a","oracle_id":"a","lang":"en","name":"Arc Lightning"},
+                {"id":"en-b","oracle_id":"b","lang":"en","name":"Ball Lightning"}]}""",
+        )
+
+        val page = (source().search("молния") as AppResult.Success).data
+
+        assertEquals("true", server.takeRequest().url.queryParameter("include_multilingual"))
+        assertEquals("""{"identifiers":[{"oracle_id":"b"},{"oracle_id":"a"}]}""", server.takeRequest().text())
+        assertEquals(listOf("en-b", "en-a"), page.cards.map { it.id })
+        assertEquals(2, page.totalCards)
     }
 
     @Test

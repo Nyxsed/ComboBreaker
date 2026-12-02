@@ -1,6 +1,20 @@
 package ru.nyxsed.combobreaker.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +39,7 @@ import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.theme.CoffeePalette
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.message
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
@@ -36,7 +51,10 @@ object SettingsTestTags {
     const val AI_SETTINGS = "settings_ai"
     const val BACKUP = "settings_backup"
     const val UPDATE_CARDS = "settings_update_cards"
+    const val COFFEE = "settings_coffee"
 }
+
+private const val TIPS_URL = "https://pay.cloudtips.ru/p/a19650e0"
 
 @Composable
 fun SettingsScreen(
@@ -110,6 +128,7 @@ fun SettingsContent(
                 headlineContent = { Text(stringResource(R.string.settings_local_data)) },
                 supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
             )
+            CoffeeButton()
         }
     }
 }
@@ -160,6 +179,40 @@ private fun CardUpdateEntry(state: CardUpdateUiState, onUpdate: () -> Unit, onCa
             }
         },
     )
+}
+
+/** A thank-you for the app: opens the tips page in the browser. */
+@Composable
+private fun CoffeeButton() {
+    val uriHandler = LocalUriHandler.current
+    Surface(
+        onClick = { runCatching { uriHandler.openUri(TIPS_URL) } },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(Spacing.m)
+            .testTag(SettingsTestTags.COFFEE)
+            .semantics { role = Role.Button },
+        shape = MaterialTheme.shapes.large,
+        color = CoffeePalette.latte,
+        contentColor = CoffeePalette.espresso,
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Box(
+                modifier = Modifier.size(48.dp).background(CoffeePalette.cream, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_coffee_cup), contentDescription = null, modifier = Modifier.size(30.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(stringResource(R.string.settings_coffee_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_coffee_description), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
 }
 
 /** A row that opens another screen. */
