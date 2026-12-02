@@ -14,6 +14,12 @@ interface CardPriceSource {
     /** Name shown to credit the source of the prices. */
     val shopName: String
 
+    /** The page of the shop that lists what sellers ask for the card. */
+    fun offersPageUrl(cardName: String): String
+
+    /** The page of the shop that lists the finished auctions of the card. */
+    fun salesPageUrl(cardName: String): String
+
     /** What sellers ask for the card now. */
     suspend fun findOffers(cardName: String): AppResult<List<PriceListing>>
 

@@ -65,13 +65,23 @@ class PriceGroupingTest {
     }
 
     @Test
-    fun `larger groups come first and then the cheaper ones`() {
+    fun `groups go from the lowest mean price to the highest`() {
         val groups = groupPrices(
-            listOf(listing(900, "slc"), listing(500, "m20 foil"), listing(700, "m20"), listing(800, "m20")),
+            listOf(listing(900, "slc"), listing(1500, "m20 foil"), listing(700, "m20"), listing(800, "m20")),
             classifier,
         ).groups
 
-        assertEquals(listOf(m20 to false, m20 to true, slc to false), groups.map { it.set to it.isFoil })
+        assertEquals(listOf(m20 to false, slc to false, m20 to true), groups.map { it.set to it.isFoil })
+    }
+
+    @Test
+    fun `a group links to its cheapest position`() {
+        val group = groupPrices(
+            listOf(PriceListing(900, "m20", "https://shop.test/dear"), PriceListing(500, "m20", "https://shop.test/cheap")),
+            classifier,
+        ).groups.single()
+
+        assertEquals("https://shop.test/cheap", group.cheapestUrl)
     }
 
     @Test

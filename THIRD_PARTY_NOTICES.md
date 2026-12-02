@@ -19,6 +19,12 @@ All mana, tap and card type symbol images are copyright Wizards of the Coast
 (https://magic.wizards.com). The licenses of the font and the CSS do not cover them.
 This app is not produced by or endorsed by Wizards of the Coast.
 
+## TOPdeck
+
+The logo of topdeck.ru (https://topdeck.ru/icons/td-logo-crab.svg), converted to
+`app/src/main/res/drawable/ic_topdeck_logo.xml`, marks the button that searches the prices
+there. The logo belongs to its owners; this app is not affiliated with TOPdeck.
+
 ## Scryfall
 
 Pictures of symbols that the font does not have are downloaded at run time from Scryfall

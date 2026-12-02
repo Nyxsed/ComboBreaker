@@ -12,4 +12,7 @@ data class CardPrices(
     /** What was paid at finished auctions since [soldSince]. */
     val sales: AppResult<PriceSection>,
     val soldSince: LocalDate,
+    /** The shop's own lists of the card, for reading in a browser. */
+    val offersUrl: String,
+    val salesUrl: String,
 )

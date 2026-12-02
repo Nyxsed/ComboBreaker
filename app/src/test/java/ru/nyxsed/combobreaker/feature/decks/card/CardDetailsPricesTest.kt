@@ -42,6 +42,8 @@ class CardDetailsPricesTest {
 
     private class ControlledShop : CardPriceSource {
         override val shopName = "Shop"
+        override fun offersPageUrl(cardName: String) = "https://shop.test/offers"
+        override fun salesPageUrl(cardName: String) = "https://shop.test/sales"
         var offers = CompletableDeferred<AppResult<List<PriceListing>>>()
         val names = mutableListOf<String>()
         override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> {

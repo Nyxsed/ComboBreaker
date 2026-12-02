@@ -11,6 +11,8 @@ import java.time.LocalDate
 /** A shop that knows no offers and no sales; it never touches the network. */
 object NoShop : CardPriceSource {
     override val shopName = "No shop"
+    override fun offersPageUrl(cardName: String) = "https://shop.test/offers"
+    override fun salesPageUrl(cardName: String) = "https://shop.test/sales"
     override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> = AppResult.Success(emptyList())
     override suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult> =
         AppResult.Success(SalesResult(emptyList()))

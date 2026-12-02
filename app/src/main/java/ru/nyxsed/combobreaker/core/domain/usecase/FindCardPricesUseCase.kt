@@ -41,6 +41,8 @@ class FindCardPricesUseCase @Inject constructor(
                         offers = offers.await().map { groupPrices(it, classifier) },
                         sales = sales.await().map { groupPrices(it.sales, classifier, it.isIncomplete) },
                         soldSince = since,
+                        offersUrl = source.offersPageUrl(cardName),
+                        salesUrl = source.salesPageUrl(cardName),
                     ),
                 )
             }

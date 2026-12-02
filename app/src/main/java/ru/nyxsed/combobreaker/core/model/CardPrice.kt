@@ -4,11 +4,12 @@ package ru.nyxsed.combobreaker.core.model
 data class CardSet(val code: String, val name: String)
 
 /** One position found in a shop: its price in rubles and the text the seller wrote about it. */
-data class PriceListing(val rubles: Int, val description: String)
+data class PriceListing(val rubles: Int, val description: String, val url: String? = null)
 
 /**
  * Positions of one set and finish with their prices. [set] is `null` when the text names no set
  * of the card (or several). [average] is the mean over positions, rounded to a whole ruble.
+ * [cheapestUrl] is the page of the position with the [min] price, if the shop gives one.
  */
 data class PriceGroup(
     val set: CardSet?,
@@ -17,9 +18,10 @@ data class PriceGroup(
     val min: Int,
     val max: Int,
     val average: Int,
+    val cheapestUrl: String? = null,
 )
 
-/** The prices of one kind (offers or sales) by group, most positions first. */
+/** The prices of one kind (offers or sales) by group, the lowest mean price first. */
 data class PriceSection(
     val groups: List<PriceGroup>,
     /** How many positions the groups are made of. */

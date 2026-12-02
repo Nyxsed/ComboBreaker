@@ -15,6 +15,8 @@ import javax.inject.Inject
 /** UI tests never call a shop: it knows no offers and no sales. */
 class TestCardPriceSource @Inject constructor() : CardPriceSource {
     override val shopName = "Test shop"
+    override fun offersPageUrl(cardName: String) = "https://shop.test/offers"
+    override fun salesPageUrl(cardName: String) = "https://shop.test/sales"
 
     override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> =
         AppResult.Success(emptyList())

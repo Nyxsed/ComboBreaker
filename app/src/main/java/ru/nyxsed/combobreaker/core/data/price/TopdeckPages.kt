@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.core.data.price
 
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.SerializationException
@@ -10,6 +11,7 @@ import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.model.PriceListing
+import ru.nyxsed.combobreaker.core.network.topdeck.TopdeckApi
 import java.time.LocalDate
 
 /** One row of the offers, as the page's script receives it; only what the app reads. */
@@ -20,10 +22,11 @@ private data class SingleDto(
     /** Where the offer comes from: `topdeck` for sellers of the forum, otherwise a shop's name. */
     val source: String? = null,
     @SerialName("eng_name") val engName: String? = null,
+    val url: String? = null,
 )
 
 /** A finished auction: the lot's title, the final bid in rubles and the day it ended. */
-data class AuctionRow(val title: String, val bid: Int, val endedOn: LocalDate)
+data class AuctionRow(val title: String, val bid: Int, val endedOn: LocalDate, val url: String? = null)
 
 data class AuctionsPage(val rows: List<AuctionRow>)
 
@@ -77,15 +80,26 @@ internal object TopdeckPages {
             .filter { it.source == FORUM_SOURCE && it.engName?.let(CardNames::identityKey) == key }
             .mapNotNull { row ->
                 val cost = row.cost?.takeIf { it > 0 } ?: return@mapNotNull null
-                PriceListing(cost, row.line.orEmpty().trim())
+                PriceListing(cost, row.line.orEmpty().trim(), pageOnSite(row.url))
             }
     }
 
     private val ROW = Regex("""<tr>(.*?)</tr>""", RegexOption.DOT_MATCHES_ALL)
-    private val TITLE = Regex("""<td data-linebreak="true">\s*<a [^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+    private val TITLE = Regex("""<td data-linebreak="true">\s*<a ([^>]*)>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+    private val HREF = Regex("""href="([^"]*)"""")
     private val BID = Regex("""data-before="ставка "[^>]*>\s*([^<]*?)\s*</td>""")
     private val ENDED = Regex("""data-before="завершился ">\s*([^<]*?)\s*</td>""")
     private const val TABLE_HEADER = "<th>Лот</th>"
+
+    /**
+     * The address of a page the data links to, made absolute. Only pages of the site itself are
+     * taken: the app opens these in a browser.
+     */
+    private fun pageOnSite(link: String?): String? =
+        link?.takeIf { it.isNotBlank() }
+            ?.let { TopdeckApi.BASE_URL.toHttpUrl().resolve(it) }
+            ?.takeIf { it.isHttps && it.host == TopdeckApi.HOST }
+            ?.toString()
 
     /** A table of finished auctions; a page without the table is empty. */
     fun parseAuctions(html: String, expectTable: Boolean): AuctionsPage {
@@ -97,11 +111,12 @@ internal object TopdeckPages {
         val rows = ROW.findAll(html).mapNotNull { row ->
             val body = row.groupValues[1]
             // The header row has no such cells.
-            val title = TITLE.find(body)?.groupValues?.get(1) ?: return@mapNotNull null
+            val (attributes, title) = TITLE.find(body)?.destructured ?: return@mapNotNull null
             val bid = BID.find(body)?.groupValues?.get(1)?.filter(Char::isDigit)?.toIntOrNull()
             val ended = ENDED.find(body)?.groupValues?.get(1)?.let(RussianDates::parse)
             if (bid == null || ended == null) throw AppException(AppError.InvalidData)
-            AuctionRow(Html.text(title), bid, ended)
+            val href = HREF.find(attributes)?.groupValues?.get(1)?.let(Html::text)
+            AuctionRow(Html.text(title), bid, ended, pageOnSite(href))
         }.toList()
         return AuctionsPage(rows)
     }

@@ -23,6 +23,8 @@ class FindCardPricesUseCaseTest {
 
     private class FakeShop : CardPriceSource {
         override val shopName = "Fake shop"
+        override fun offersPageUrl(cardName: String) = "https://shop.test/offers"
+        override fun salesPageUrl(cardName: String) = "https://shop.test/sales"
         var offers: AppResult<List<PriceListing>> = AppResult.Success(emptyList())
         var sales: AppResult<SalesResult> = AppResult.Success(SalesResult(emptyList()))
         val asked = mutableListOf<String>()

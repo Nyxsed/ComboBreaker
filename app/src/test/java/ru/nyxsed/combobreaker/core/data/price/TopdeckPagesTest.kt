@@ -19,6 +19,8 @@ import java.time.LocalDate
  */
 class TopdeckPagesTest {
 
+    private val AUCTIONS = "https://topdeck.ru/apps/toptrade/auctions"
+
     private fun fixture(name: String): String =
         requireNotNull(javaClass.classLoader?.getResource("topdeck/$name")).readText()
 
@@ -73,6 +75,20 @@ class TopdeckPagesTest {
         assertInvalid { TopdeckPages.parseOffers("""new SinglesSearchVM(JSON.parse("{not a list"))""", "Field of the Dead") }
     }
 
+    @Test
+    fun `an offer links only to a page of the site`() {
+        fun urlOf(url: String): String? {
+            val html = """new SinglesSearchVM(JSON.parse("[{\u0022eng_name\u0022: \u0022Opt\u0022, """ +
+                """\u0022source\u0022: \u0022topdeck\u0022, \u0022cost\u0022: 5, \u0022url\u0022: \u0022$url\u0022}]"))"""
+            return TopdeckPages.parseOffers(html, "Opt").single().url
+        }
+
+        assertEquals("https://topdeck.ru/forums/topic/1/", urlOf("https://topdeck.ru/forums/topic/1/"))
+        assertNull(urlOf("https://example.com/forums/topic/1/"))
+        assertNull(urlOf("javascript:alert(1)"))
+        assertNull(urlOf(""))
+    }
+
     // --- auctions
 
     @Test
@@ -80,9 +96,9 @@ class TopdeckPagesTest {
         val page = TopdeckPages.parseAuctions(fixture("auctions_page1.html"), expectTable = true)
 
         assertEquals(30, page.rows.size)
-        assertEquals(AuctionRow("Field of the dead spg 0028", 1565, LocalDate.of(2026, 11, 29)), page.rows[0])
+        assertEquals(AuctionRow("Field of the dead spg 0028", 1565, LocalDate.of(2026, 11, 29), "$AUCTIONS/552098"), page.rows[0])
         assertEquals(
-            AuctionRow("Поле Мертвецов // Field of the Dead [M20#247]", 730, LocalDate.of(2026, 11, 18)),
+            AuctionRow("Поле Мертвецов // Field of the Dead [M20#247]", 730, LocalDate.of(2026, 11, 18), "$AUCTIONS/550294"),
             page.rows[1],
         )
         assertEquals(LocalDate.of(2025, 12, 17), page.rows.last().endedOn)

@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.core.data.price
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.ResponseBody
 import ru.nyxsed.combobreaker.core.data.error.remoteCall
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -25,6 +26,10 @@ class TopdeckPriceSource @Inject constructor(
 
     override val shopName: String = "TOPdeck"
 
+    override fun offersPageUrl(cardName: String): String = pageUrl("apps/toptrade/singles/search", cardName)
+
+    override fun salesPageUrl(cardName: String): String = pageUrl("apps/toptrade/auctions/search", cardName)
+
     override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> = remoteCall {
         val html = api.singles(searchText(cardName)).text()
         TopdeckPages.parseOffers(html, cardName)
@@ -46,7 +51,7 @@ class TopdeckPriceSource @Inject constructor(
                 if (page == 1) throw e
                 return@remoteCall SalesResult(sales, isIncomplete = true)
             }
-            rows.filter { it.endedOn >= since }.mapTo(sales) { PriceListing(it.bid, it.title) }
+            rows.filter { it.endedOn >= since }.mapTo(sales) { PriceListing(it.bid, it.title, it.url) }
             // The newest come first: once a page reaches back past the date, the rest is older.
             if (rows.isEmpty() || rows.any { it.endedOn < since }) break
             if (page == MAX_AUCTION_PAGES) return@remoteCall SalesResult(sales, isIncomplete = true)
@@ -57,6 +62,13 @@ class TopdeckPriceSource @Inject constructor(
 
     /** The front face of a card with two faces: the site lists such a card under either name. */
     private fun searchText(cardName: String): String = cardName.substringBefore(" // ").trim()
+
+    private fun pageUrl(path: String, cardName: String): String =
+        TopdeckApi.BASE_URL.toHttpUrl().newBuilder()
+            .addPathSegments(path)
+            .addQueryParameter("q", searchText(cardName))
+            .build()
+            .toString()
 
     private suspend fun ResponseBody.text(): String = withContext(Dispatchers.IO) { use { string() } }
 

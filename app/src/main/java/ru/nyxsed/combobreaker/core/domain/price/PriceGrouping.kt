@@ -7,8 +7,8 @@ import kotlin.math.roundToInt
 
 /**
  * Groups positions by set and finish and gives each group its lowest, highest and mean price. A
- * position counts once, whatever its quantity. Groups with more positions come first, then the
- * cheaper ones; positions without a positive price are ignored.
+ * position counts once, whatever its quantity. Groups go from the lowest mean price to the
+ * highest; positions without a positive price are ignored.
  */
 fun groupPrices(listings: List<PriceListing>, classifier: ListingClassifier, isIncomplete: Boolean = false): PriceSection {
     val priced = listings.filter { it.rubles > 0 }
@@ -24,8 +24,9 @@ fun groupPrices(listings: List<PriceListing>, classifier: ListingClassifier, isI
                 min = prices.min(),
                 max = prices.max(),
                 average = prices.average().roundToInt(),
+                cheapestUrl = members.minBy { it.rubles }.url,
             )
         }
-        .sortedWith(compareByDescending<PriceGroup> { it.count }.thenBy { it.min }.thenBy { it.set?.code })
+        .sortedWith(compareBy<PriceGroup> { it.average }.thenBy { it.min }.thenBy { it.set?.code })
     return PriceSection(groups, priced.size, isIncomplete)
 }
