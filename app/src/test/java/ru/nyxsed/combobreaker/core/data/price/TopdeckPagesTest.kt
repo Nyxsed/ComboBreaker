@@ -1,0 +1,150 @@
+package ru.nyxsed.combobreaker.core.data.price
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppException
+import java.time.LocalDate
+
+/**
+ * The fixtures in `resources/topdeck` are real pages of the TOPTrade search for Field of the Dead
+ * (1 December 2026) cut down to what the parsers read, with the names of the users removed:
+ * `singles.html` holds the 48 real offers and three rows added to try the filters (another card,
+ * a token and a price of 0); `auctions_page1/2.html` are the first two pages of the table of
+ * finished auctions.
+ */
+class TopdeckPagesTest {
+
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResource("topdeck/$name")).readText()
+
+    private fun assertInvalid(block: () -> Unit) {
+        try {
+            block()
+            fail("expected InvalidData")
+        } catch (e: AppException) {
+            assertEquals(AppError.InvalidData, e.error)
+        }
+    }
+
+    // --- offers
+
+    @Test
+    fun `reads the offers of the forum's sellers for exactly this card`() {
+        val offers = TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead")
+
+        // 48 real offers: 30 of the forum's sellers, the rest are shops. The added Island, the
+        // token and the offer without a price are dropped.
+        assertEquals(30, offers.size)
+        assertEquals(1140, offers.minOf { it.rubles })
+        assertEquals(5700, offers.maxOf { it.rubles })
+        assertTrue(offers.none { "Island" in it.description || "token" in it.description })
+    }
+
+    @Test
+    fun `keeps the text of the offer for reading its set and finish`() {
+        val offers = TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead")
+
+        val cheapest = offers.first { it.rubles == 1140 }
+        assertEquals("1 Field of the Dead || Поле Мертвецов (M20,NM,RU) 1140", cheapest.description)
+        // Escapes of the script's string and of JSON are undone: Cyrillic, tabs and slashes.
+        assertTrue(offers.any { "Поле Мертвецов / Field of the Dead (M20, #247) RU (l/r) - 1200" == it.description })
+    }
+
+    @Test
+    fun `a card is found by its front face and any case`() {
+        assertEquals(30, TopdeckPages.parseOffers(fixture("singles.html"), "FIELD OF THE DEAD").size)
+        assertEquals(30, TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead // Back").size)
+        assertTrue(TopdeckPages.parseOffers(fixture("singles.html"), "Field of").isEmpty())
+    }
+
+    @Test
+    fun `a search without offers is empty`() {
+        assertTrue(TopdeckPages.parseOffers(fixture("singles_empty.html"), "Field of the Dead").isEmpty())
+    }
+
+    @Test
+    fun `a page without the data of the script is an unexpected page`() {
+        assertInvalid { TopdeckPages.parseOffers("<html><body>Maintenance</body></html>", "Field of the Dead") }
+        assertInvalid { TopdeckPages.parseOffers("""new SinglesSearchVM(JSON.parse("{not a list"))""", "Field of the Dead") }
+    }
+
+    // --- auctions
+
+    @Test
+    fun `reads the lot the final bid and the day of every auction of a page`() {
+        val page = TopdeckPages.parseAuctions(fixture("auctions_page1.html"), expectTable = true)
+
+        assertEquals(30, page.rows.size)
+        assertEquals(AuctionRow("Field of the dead spg 0028", 1565, LocalDate.of(2026, 11, 29)), page.rows[0])
+        assertEquals(
+            AuctionRow("Поле Мертвецов // Field of the Dead [M20#247]", 730, LocalDate.of(2026, 11, 18)),
+            page.rows[1],
+        )
+        assertEquals(LocalDate.of(2025, 12, 17), page.rows.last().endedOn)
+    }
+
+    @Test
+    fun `the newest auctions come first on a page and on the next one`() {
+        val first = TopdeckPages.parseAuctions(fixture("auctions_page1.html"), expectTable = true).rows
+        val second = TopdeckPages.parseAuctions(fixture("auctions_page2.html"), expectTable = true).rows
+
+        assertEquals(first.map { it.endedOn }.sortedDescending(), first.map { it.endedOn })
+        assertEquals(second.map { it.endedOn }.sortedDescending(), second.map { it.endedOn })
+        assertTrue(second.first().endedOn <= first.last().endedOn)
+    }
+
+    @Test
+    fun `a table without rows is empty`() {
+        assertTrue(TopdeckPages.parseAuctions(fixture("auctions_empty.html"), expectTable = true).rows.isEmpty())
+    }
+
+    @Test
+    fun `no table is empty where it is expected to be missing and unexpected where it is not`() {
+        assertTrue(TopdeckPages.parseAuctions(fixture("auctions_no_table.html"), expectTable = false).rows.isEmpty())
+        assertInvalid { TopdeckPages.parseAuctions(fixture("auctions_no_table.html"), expectTable = true) }
+    }
+
+    @Test
+    fun `a row whose bid or date cannot be read is an unexpected page`() {
+        val broken = fixture("auctions_page1.html").replaceFirst("29 ноября 2026", "в прошлую пятницу")
+
+        assertInvalid { TopdeckPages.parseAuctions(broken, expectTable = true) }
+    }
+
+    @Test
+    fun `entities and tags of a title are turned into text`() {
+        val html = """<table><thead><tr><th>Лот</th></tr></thead><tbody><tr>
+            <td data-linebreak="true"><a href="/apps/toptrade/auctions/1">Field &amp; <b>Dead</b> &#x41; &#66; &bogus; &#9999999999;</a></td>
+            <td data-before="ставка " data-after="р." >
+                1 565
+            </td>
+            <td data-before="завершился "> 1 июля 2026</td></tr></tbody></table>"""
+
+        val row = TopdeckPages.parseAuctions(html, expectTable = true).rows.single()
+
+        assertEquals("Field & Dead A B &bogus; &#9999999999;", row.title)
+        assertEquals(1565, row.bid)
+        assertEquals(LocalDate.of(2026, 7, 1), row.endedOn)
+    }
+
+    @Test
+    fun `dates are read in every month and refused when they are not dates`() {
+        val months = listOf(
+            "января", "февраля", "марта", "апреля", "мая", "июня",
+            "июля", "августа", "сентября", "октября", "ноября", "декабря",
+        )
+        months.forEachIndexed { index, name ->
+            assertEquals(LocalDate.of(2026, index + 1, 5), RussianDates.parse("5 $name 2026"))
+        }
+        assertEquals(LocalDate.of(2025, 12, 17), RussianDates.parse("17 Декабря 2025"))
+        assertNull(RussianDates.parse("31 июня 2026"))
+        assertNull(RussianDates.parse("5 smarch 2026"))
+        assertNull(RussianDates.parse("скоро"))
+        assertFalse(RussianDates.parse("1 июля 2026") == null)
+    }
+}

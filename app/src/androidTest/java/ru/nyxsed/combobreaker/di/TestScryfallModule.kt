@@ -9,18 +9,20 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardBatch
 import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
+import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.CardRuling
+import ru.nyxsed.combobreaker.core.model.CardSet
 import javax.inject.Singleton
 
 /**
  * UI tests never call Scryfall. By default it knows every card by name and says nothing about
  * it, so the cards of a test keep the data the test gave them; a test can teach it more.
  */
-class TestCardDataSource : CardDataSource {
+class TestCardDataSource : CardDataSource, CardSetSource {
     /** Cards with data, by name; the others are "found" without any. */
     val known = mutableMapOf<String, ScryfallCard>()
     var searchResults: List<ScryfallCard> = emptyList()
@@ -49,6 +51,9 @@ class TestCardDataSource : CardDataSource {
 
     override suspend fun rulings(scryfallId: String): AppResult<List<CardRuling>> =
         AppResult.Success(rulingsOf[scryfallId].orEmpty())
+
+    override suspend fun setsOf(cardName: String): AppResult<List<CardSet>> =
+        AppResult.Success(listOf(CardSet("tst", "Test Set")))
 }
 
 @Module
@@ -62,4 +67,7 @@ object TestScryfallModule {
     @Provides
     @Singleton
     fun provideCardDataSource(source: TestCardDataSource): CardDataSource = source
+
+    @Provides
+    fun provideCardSetSource(source: TestCardDataSource): CardSetSource = source
 }

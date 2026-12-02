@@ -1,0 +1,29 @@
+package ru.nyxsed.combobreaker.core.model
+
+/** A set a card was printed in. [code] is lower case, as Scryfall writes it. */
+data class CardSet(val code: String, val name: String)
+
+/** One position found in a shop: its price in rubles and the text the seller wrote about it. */
+data class PriceListing(val rubles: Int, val description: String)
+
+/**
+ * Positions of one set and finish with their prices. [set] is `null` when the text names no set
+ * of the card (or several). [average] is the mean over positions, rounded to a whole ruble.
+ */
+data class PriceGroup(
+    val set: CardSet?,
+    val isFoil: Boolean,
+    val count: Int,
+    val min: Int,
+    val max: Int,
+    val average: Int,
+)
+
+/** The prices of one kind (offers or sales) by group, most positions first. */
+data class PriceSection(
+    val groups: List<PriceGroup>,
+    /** How many positions the groups are made of. */
+    val listings: Int,
+    /** Only a part of the data could be loaded. */
+    val isIncomplete: Boolean = false,
+)

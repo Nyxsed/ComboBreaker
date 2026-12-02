@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
+import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
 import ru.nyxsed.combobreaker.core.model.Combo
 import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.ComboCategory
@@ -32,6 +33,8 @@ import ru.nyxsed.combobreaker.testutil.FakeComboRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
+import ru.nyxsed.combobreaker.testutil.NoSets
+import ru.nyxsed.combobreaker.testutil.NoShop
 import ru.nyxsed.combobreaker.testutil.TestData
 
 /** What combo details pass on to card details, and what card details show for it. */
@@ -44,6 +47,7 @@ class CardDetailsTargetTest {
     private val decks = FakeDeckRepository()
     private val combos = FakeComboRepository()
     private val matchups = FakeMatchupRepository()
+    private val noPrices = FindCardPricesUseCase(NoShop, NoSets, TestData.CLOCK)
 
     @Before
     fun setUp() {
@@ -74,7 +78,7 @@ class CardDetailsTargetTest {
     }
 
     private fun TestScope.cardDetails(vararg arguments: Pair<String, Any?>): UiState<CardDetails> {
-        val viewModel = CardDetailsViewModel(SavedStateHandle(mapOf("deckId" to 1L, *arguments)), decks, combos, FakeCardRepository(), matchups, RefreshCardDataUseCase(decks, FakeCardRepository(), FakeCardDataSource()))
+        val viewModel = CardDetailsViewModel(SavedStateHandle(mapOf("deckId" to 1L, *arguments)), decks, combos, FakeCardRepository(), matchups, RefreshCardDataUseCase(decks, FakeCardRepository(), FakeCardDataSource()), noPrices)
         keepActive(viewModel.uiState)
         return viewModel.uiState.value
     }

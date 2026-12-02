@@ -940,4 +940,22 @@
     <string name="bulk_title">Update plans</string>
     <string name="bulk_intro">New plans of these matchups (%1$d) will be asked from the AI with the same rules. Each request carries the current plan and the match comments of its own matchup.</string>
     <string name="bulk_send">Ask for %1$d plans</string>
+
+    <!-- Card prices -->
+    <string name="card_prices_find">Find price</string>
+    <string name="card_prices_refresh">Search again</string>
+    <string name="card_prices_searching">Searching…</string>
+    <string name="card_prices_source">Prices from %1$s. Positions are read from sellers\' free text, so a set or finish can be missed.</string>
+    <string name="card_prices_offers">Sellers</string>
+    <string name="card_prices_sales">Auctions since %1$s</string>
+    <string name="card_prices_offers_none">No offers found.</string>
+    <string name="card_prices_sales_none">No finished auctions for this period.</string>
+    <string name="card_prices_sales_incomplete">Not all auctions of the period could be read: the figures may be incomplete.</string>
+    <string name="card_prices_unknown_set">Set not determined</string>
+    <string name="card_prices_foil">foil</string>
+    <string name="card_prices_nonfoil">non-foil</string>
+    <string name="card_prices_group_title">%1$s · %2$s</string>
+    <string name="card_prices_figures">Positions: %1$d · min %2$s · avg %3$s · max %4$s</string>
+    <string name="card_prices_rubles" translatable="false">%1$s ₽</string>
+    <string name="card_prices_set" translatable="false">%1$s (%2$s)</string>
 </resources>

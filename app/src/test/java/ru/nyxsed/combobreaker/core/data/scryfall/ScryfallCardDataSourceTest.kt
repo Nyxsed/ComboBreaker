@@ -15,6 +15,7 @@ import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.model.CardRuling
+import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.Legality
 import ru.nyxsed.combobreaker.core.model.MtgColor
@@ -185,6 +186,60 @@ class ScryfallCardDataSourceTest {
         assertEquals("/cards/abc/rulings", server.takeRequest().url.encodedPath)
         // A ruling without text says nothing.
         assertEquals(listOf(CardRuling("wotc", "2024-11-08", "Doubled.")), rulings)
+    }
+
+    @Test
+    fun `the sets of a card are all its printings once each`() = runBlocking {
+        // `cards/search?q=!"Field of the Dead"&unique=prints`: seven real printings in six sets.
+        respond(
+            200,
+            """{"object":"list","total_cards":7,"has_more":false,"data":[
+                {"object":"card","id":"1","name":"Field of the Dead","set":"slc","set_name":"Secret Lair Countdown","collector_number":"33"},
+                {"object":"card","id":"2","name":"Field of the Dead","set":"slc","set_name":"Secret Lair Countdown","collector_number":"6"},
+                {"object":"card","id":"3","name":"Field of the Dead","set":"spg","set_name":"Special Guests","collector_number":"28"},
+                {"object":"card","id":"4","name":"Field of the Dead","set":"sld","set_name":"Secret Lair Drop","collector_number":"1356"},
+                {"object":"card","id":"5","name":"Field of the Dead","set":"pm20","set_name":"Core Set 2020 Promos","collector_number":"247s"},
+                {"object":"card","id":"6","name":"Field of the Dead","set":"pm20","set_name":"Core Set 2020 Promos","collector_number":"247p"},
+                {"object":"card","id":"7","name":"Field of the Dead","set":"m20","set_name":"Core Set 2020","collector_number":"247"}]}""",
+        )
+
+        val sets = (source().setsOf("Field of the Dead") as AppResult.Success).data
+
+        val request = server.takeRequest()
+        assertEquals("/cards/search", request.url.encodedPath)
+        assertEquals("!\"Field of the Dead\"", request.url.queryParameter("q"))
+        assertEquals("prints", request.url.queryParameter("unique"))
+        assertEquals(
+            listOf(
+                CardSet("slc", "Secret Lair Countdown"),
+                CardSet("spg", "Special Guests"),
+                CardSet("sld", "Secret Lair Drop"),
+                CardSet("pm20", "Core Set 2020 Promos"),
+                CardSet("m20", "Core Set 2020"),
+            ),
+            sets,
+        )
+    }
+
+    @Test
+    fun `the sets are read from every page of printings`() = runBlocking {
+        respond(200, """{"object":"list","has_more":true,"data":[{"id":"1","name":"Island","set":"lea","set_name":"Limited Edition Alpha"}]}""")
+        respond(200, """{"object":"list","has_more":false,"data":[{"id":"2","name":"Island","set":"leb","set_name":"Limited Edition Beta"}]}""")
+
+        val sets = (source().setsOf("Island") as AppResult.Success).data
+
+        assertEquals(listOf("lea", "leb"), sets.map { it.code })
+        assertEquals("1", server.takeRequest().url.queryParameter("page"))
+        assertEquals("2", server.takeRequest().url.queryParameter("page"))
+    }
+
+    @Test
+    fun `a card Scryfall does not know has no sets and an error is an error`() = runBlocking {
+        respond(404, "{}")
+        assertEquals(AppResult.Success(emptyList<CardSet>()), source().setsOf("No Such Card"))
+
+        respond(503, "{}")
+        assertEquals(AppResult.Failure(AppError.Remote(503)), source().setsOf("Island"))
     }
 
     @Test

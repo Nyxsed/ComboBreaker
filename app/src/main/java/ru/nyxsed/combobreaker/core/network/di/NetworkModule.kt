@@ -14,6 +14,7 @@ import ru.nyxsed.combobreaker.BuildConfig
 import ru.nyxsed.combobreaker.core.network.RequestSpacingInterceptor
 import ru.nyxsed.combobreaker.core.network.moxfield.MoxfieldApi
 import ru.nyxsed.combobreaker.core.network.spellbook.CommanderSpellbookApi
+import ru.nyxsed.combobreaker.core.network.topdeck.TopdeckApi
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
@@ -73,7 +74,25 @@ object NetworkModule {
             .build()
             .create(MoxfieldApi::class.java)
 
+    @Provides
+    @Singleton
+    fun provideTopdeckApi(client: OkHttpClient): TopdeckApi =
+        Retrofit.Builder()
+            .baseUrl(TopdeckApi.BASE_URL)
+            .client(
+                client.newBuilder()
+                    // A search of auctions reads several pages: one request a second keeps the site calm.
+                    .addInterceptor(RequestSpacingInterceptor(TopdeckApi.HOST, TOPDECK_INTERVAL_MILLIS))
+                    // The offers of a common card (a basic land) are a page of megabytes.
+                    .readTimeout(TOPDECK_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .build(),
+            )
+            .build()
+            .create(TopdeckApi::class.java)
+
     private const val TIMEOUT_SECONDS = 30L
+    private const val TOPDECK_INTERVAL_MILLIS = 1_000L
+    private const val TOPDECK_READ_TIMEOUT_SECONDS = 60L
     private const val SPELLBOOK_INTERVAL_MILLIS = 750L
     private const val SPELLBOOK_READ_TIMEOUT_SECONDS = 60L
     private const val SPELLBOOK_CALL_TIMEOUT_SECONDS = 90L

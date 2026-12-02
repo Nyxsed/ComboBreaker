@@ -907,4 +907,20 @@
     <string name="bulk_title">Обновление планов</string>
     <string name="bulk_intro">Новые планы этих матчапов (%1$d) будут запрошены у ИИ с одними и теми же правилами. В каждый запрос входят текущий план и комментарии о матчах своего матчапа.</string>
     <string name="bulk_send">Запросить планов: %1$d</string>
+
+    <!-- Цены карты -->
+    <string name="card_prices_find">Искать цену</string>
+    <string name="card_prices_refresh">Искать снова</string>
+    <string name="card_prices_searching">Ищем…</string>
+    <string name="card_prices_source">Цены с %1$s. Позиции читаются из свободного текста продавцов, поэтому издание или фойл могут быть определены неверно.</string>
+    <string name="card_prices_offers">Продавцы</string>
+    <string name="card_prices_sales">Аукционы с %1$s</string>
+    <string name="card_prices_offers_none">Предложений не найдено.</string>
+    <string name="card_prices_sales_none">Завершённых аукционов за этот период нет.</string>
+    <string name="card_prices_sales_incomplete">Не все аукционы периода удалось прочитать: цифры могут быть неполными.</string>
+    <string name="card_prices_unknown_set">Издание не определено</string>
+    <string name="card_prices_foil">фойл</string>
+    <string name="card_prices_nonfoil">не фойл</string>
+    <string name="card_prices_group_title">%1$s · %2$s</string>
+    <string name="card_prices_figures">Позиций: %1$d · мин %2$s · сред. %3$s · макс %4$s</string>
 </resources>

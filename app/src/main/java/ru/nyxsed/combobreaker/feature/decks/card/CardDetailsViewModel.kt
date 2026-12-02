@@ -4,17 +4,22 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.CardPrinting
@@ -25,6 +30,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
+import ru.nyxsed.combobreaker.core.domain.price.CardPrices
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -56,6 +62,14 @@ data class CardDetails(
     val isPreview: Boolean = false,
 )
 
+/** The search for the card's price, which starts only when the user asks. */
+sealed interface CardPricesState {
+    data object Idle : CardPricesState
+    data object Loading : CardPricesState
+    data class Loaded(val prices: CardPrices) : CardPricesState
+    data class Failed(val error: AppError) : CardPricesState
+}
+
 /**
  * Names of the navigation arguments, shared by the card details routes of all tabs. Either
  * [CARD_ID] points to a card of the deck, or [COMBO_ID] and the card's identifiers point to a
@@ -77,6 +91,7 @@ class CardDetailsViewModel @Inject constructor(
     private val cardRepository: CardRepository,
     private val matchupRepository: MatchupRepository,
     private val refreshCardData: RefreshCardDataUseCase,
+    private val findCardPrices: FindCardPricesUseCase,
 ) : ViewModel() {
 
     private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
@@ -114,6 +129,23 @@ class CardDetailsViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun onRetry() = retryTrigger.retry()
+
+    private val _prices = MutableStateFlow<CardPricesState>(CardPricesState.Idle)
+    val prices: StateFlow<CardPricesState> = _prices.asStateFlow()
+    private var priceSearch: Job? = null
+
+    /** Looks the card up in the shop. A search that is still running is not started twice. */
+    fun onFindPrices() {
+        if (priceSearch?.isActive == true) return
+        val name = (uiState.value as? UiState.Success)?.data?.card?.name ?: return
+        _prices.value = CardPricesState.Loading
+        priceSearch = viewModelScope.launch {
+            _prices.value = when (val result = findCardPrices(name)) {
+                is AppResult.Success -> CardPricesState.Loaded(result.data)
+                is AppResult.Failure -> CardPricesState.Failed(result.error)
+            }
+        }
+    }
 
     private fun observeDetails(): Flow<CardDetails> =
         if (cardId > 0 || comboId == null) observeDeckCard() else observeComboCard(comboId)

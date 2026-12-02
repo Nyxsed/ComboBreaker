@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardRuling
@@ -31,6 +32,8 @@ import ru.nyxsed.combobreaker.testutil.FakeComboRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
+import ru.nyxsed.combobreaker.testutil.NoSets
+import ru.nyxsed.combobreaker.testutil.NoShop
 import ru.nyxsed.combobreaker.testutil.TestData
 
 /** Cards read from Scryfall: a card of a deck that loads what it lacks, a card outside any deck, the search. */
@@ -57,6 +60,7 @@ class CardPagesFromScryfallTest {
             cards,
             FakeMatchupRepository(),
             RefreshCardDataUseCase(decks, cards, source),
+            FindCardPricesUseCase(NoShop, NoSets, TestData.CLOCK),
         )
     }
 

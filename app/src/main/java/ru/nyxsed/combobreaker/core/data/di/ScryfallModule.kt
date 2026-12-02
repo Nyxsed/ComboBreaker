@@ -8,6 +8,7 @@ import okhttp3.OkHttpClient
 import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
 import ru.nyxsed.combobreaker.core.data.scryfall.ScryfallCardDataSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
+import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.network.RequestSpacingInterceptor
 import javax.inject.Singleton
 
@@ -21,9 +22,15 @@ object ScryfallModule {
 
     @Provides
     @Singleton
-    fun provideCardDataSource(shared: OkHttpClient): CardDataSource = ScryfallCardDataSource(
+    fun provideScryfall(shared: OkHttpClient): ScryfallCardDataSource = ScryfallCardDataSource(
         shared.newBuilder()
             .addInterceptor(RequestSpacingInterceptor(ScryfallCardImageSource.API_HOST, INTERVAL_MILLIS))
             .build(),
     )
+
+    @Provides
+    fun provideCardDataSource(scryfall: ScryfallCardDataSource): CardDataSource = scryfall
+
+    @Provides
+    fun provideCardSetSource(scryfall: ScryfallCardDataSource): CardSetSource = scryfall
 }

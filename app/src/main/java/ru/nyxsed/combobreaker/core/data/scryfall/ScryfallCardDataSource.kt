@@ -23,11 +23,13 @@ import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardBatch
 import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
+import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.CardRuling
+import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.MtgColor
 
 /** The fields of a card the app reads, named as in the answers of the Scryfall API. */
@@ -89,13 +91,14 @@ private data class RulingDto(
  * The Scryfall API: `POST /cards/collection` (cards by name), `GET /cards/search` (search by the
  * text of cards) and `GET /cards/{id}/rulings`. The fields were checked against real answers;
  * unknown ones are ignored. Requests are spaced by the client. A request carries card names or
- * the user's own search text and nothing else.
+ * the user's own search text and nothing else. [setsOf] reads all printings of a card with the same
+ * search (`unique=prints`).
  */
 class ScryfallCardDataSource(
     private val client: OkHttpClient,
     private val baseUrl: HttpUrl = BASE_URL.toHttpUrl(),
     private val json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true },
-) : CardDataSource {
+) : CardDataSource, CardSetSource {
 
     override suspend fun findByNames(names: List<String>): AppResult<CardBatch> = remoteCall {
         require(names.size <= CardDataSource.MAX_NAMES)
@@ -145,6 +148,29 @@ class ScryfallCardDataSource(
             json.decodeFromString(ListDto.serializer(RulingDto.serializer()), response.body.string())
         } ?: return@remoteCall emptyList()
         list.data.filter { it.comment.isNotBlank() }.map { CardRuling(it.source, it.publishedAt, it.comment) }
+    }
+
+    override suspend fun setsOf(cardName: String): AppResult<List<CardSet>> = remoteCall {
+        val sets = linkedMapOf<String, CardSet>()
+        var page = 1
+        do {
+            val url = baseUrl.newBuilder()
+                .addPathSegments("cards/search")
+                // `!` is an exact name; the quotes are the name's own, so they cannot be part of it.
+                .addQueryParameter("q", "!\"${cardName.replace("\"", "")}\"")
+                .addQueryParameter("unique", "prints")
+                .addQueryParameter("page", page.toString())
+                .build()
+            val list = call(Request.Builder().url(url).get()) { response ->
+                json.decodeFromString(ListDto.serializer(CardDto.serializer()), response.body.string())
+            } ?: break
+            list.data.forEach { card ->
+                val code = card.set?.lowercase() ?: return@forEach
+                sets.putIfAbsent(code, CardSet(code, card.setName ?: code))
+            }
+            page++
+        } while (list.hasMore && page <= MAX_SET_PAGES)
+        sets.values.toList()
     }
 
     /**
@@ -217,5 +243,8 @@ class ScryfallCardDataSource(
     companion object {
         const val BASE_URL = "https://api.scryfall.com/"
         private const val DEFAULT_RETRY_SECONDS = 10L
+
+        /** A page holds 175 printings: enough for nearly every card; a basic land has more. */
+        private const val MAX_SET_PAGES = 4
     }
 }

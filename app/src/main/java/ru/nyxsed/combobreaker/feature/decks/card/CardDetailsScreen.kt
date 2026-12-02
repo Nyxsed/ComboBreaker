@@ -77,7 +77,14 @@ fun CardDetailsScreen(
     viewModel: CardDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    CardDetailsContent(state = state, onNavigateBack = onNavigateBack, onRetry = viewModel::onRetry)
+    val prices by viewModel.prices.collectAsStateWithLifecycle()
+    CardDetailsContent(
+        state = state,
+        onNavigateBack = onNavigateBack,
+        onRetry = viewModel::onRetry,
+        prices = prices,
+        onFindPrices = viewModel::onFindPrices,
+    )
 }
 
 /**
@@ -89,6 +96,8 @@ fun CardDetailsContent(
     state: UiState<CardDetails>,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
+    prices: CardPricesState = CardPricesState.Idle,
+    onFindPrices: () -> Unit = {},
 ) {
     // The name of the card is the large title of the page, so the bar does not repeat it.
     ScreenScaffold(
@@ -122,6 +131,7 @@ fun CardDetailsContent(
                         HorizontalDivider()
                         DeckPlaces(details)
                         MatchupUsage(details)
+                        CardPricesBlock(prices, onFindPrices)
                         ScryfallLink(details.card.name, printing)
                     }
                 }
