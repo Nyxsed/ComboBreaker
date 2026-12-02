@@ -25,8 +25,11 @@ private data class SingleDto(
     val url: String? = null,
 )
 
-/** A finished auction: the lot's title, the final bid in rubles and the day it ended. */
-data class AuctionRow(val title: String, val bid: Int, val endedOn: LocalDate, val url: String? = null)
+/**
+ * A finished auction: the lot's title, the final bid in rubles and the day it ended. [bid] is `null`
+ * for a lot that ended without bids: nothing was sold.
+ */
+data class AuctionRow(val title: String, val bid: Int?, val endedOn: LocalDate, val url: String? = null)
 
 data class AuctionsPage(val rows: List<AuctionRow>)
 
@@ -89,6 +92,8 @@ internal object TopdeckPages {
     private val HREF = Regex("""href="([^"]*)"""")
     private val BID = Regex("""data-before="ставка "[^>]*>\s*([^<]*?)\s*</td>""")
     private val ENDED = Regex("""data-before="завершился ">\s*([^<]*?)\s*</td>""")
+    /** What a lot without bids has in place of the bid, in a cell with no label. */
+    private val NO_BIDS = Regex("""<td[^>]*>\s*без ставок\s*</td>""")
     private const val TABLE_HEADER = "<th>Лот</th>"
 
     /**
@@ -114,7 +119,7 @@ internal object TopdeckPages {
             val (attributes, title) = TITLE.find(body)?.destructured ?: return@mapNotNull null
             val bid = BID.find(body)?.groupValues?.get(1)?.filter(Char::isDigit)?.toIntOrNull()
             val ended = ENDED.find(body)?.groupValues?.get(1)?.let(RussianDates::parse)
-            if (bid == null || ended == null) throw AppException(AppError.InvalidData)
+            if (ended == null || (bid == null && !NO_BIDS.containsMatchIn(body))) throw AppException(AppError.InvalidData)
             val href = HREF.find(attributes)?.groupValues?.get(1)?.let(Html::text)
             AuctionRow(Html.text(title), bid, ended, pageOnSite(href))
         }.toList()

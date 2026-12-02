@@ -115,6 +115,22 @@ class TopdeckPagesTest {
     }
 
     @Test
+    fun `a lot that ended without bids has no bid`() {
+        // The cells as the site writes them: the one with the words has no label.
+        val html = """<table><thead><tr><th>Лот</th></tr></thead><tbody><tr>
+            <td data-linebreak="true"><a href="/apps/toptrade/auctions/367895">4 Balustrade Spy JP Foil</a></td>
+            <td >
+                без ставок
+            </td>
+            <td data-before="завершился "> 7 января 2023</td></tr></tbody></table>"""
+
+        val row = TopdeckPages.parseAuctions(html, expectTable = true).rows.single()
+
+        assertNull(row.bid)
+        assertEquals(LocalDate.of(2023, 1, 7), row.endedOn)
+    }
+
+    @Test
     fun `a table without rows is empty`() {
         assertTrue(TopdeckPages.parseAuctions(fixture("auctions_empty.html"), expectTable = true).rows.isEmpty())
     }

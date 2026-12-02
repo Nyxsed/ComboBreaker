@@ -51,7 +51,9 @@ class TopdeckPriceSource @Inject constructor(
                 if (page == 1) throw e
                 return@remoteCall SalesResult(sales, isIncomplete = true)
             }
-            rows.filter { it.endedOn >= since }.mapTo(sales) { PriceListing(it.bid, it.title, it.url) }
+            // A lot without bids is not a sale, but its date still tells how far back the page reaches.
+            rows.filter { it.endedOn >= since }
+                .mapNotNullTo(sales) { row -> row.bid?.let { PriceListing(it, row.title, row.url) } }
             // The newest come first: once a page reaches back past the date, the rest is older.
             if (rows.isEmpty() || rows.any { it.endedOn < since }) break
             if (page == MAX_AUCTION_PAGES) return@remoteCall SalesResult(sales, isIncomplete = true)
