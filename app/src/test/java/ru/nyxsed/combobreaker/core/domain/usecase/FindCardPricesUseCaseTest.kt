@@ -1,5 +1,7 @@
 package ru.nyxsed.combobreaker.core.domain.usecase
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,7 +54,7 @@ class FindCardPricesUseCaseTest {
     private fun useCase(sets: AppResult<List<CardSet>> = AppResult.Success(listOf(m20))) =
         FindCardPricesUseCase(shop, FakeSets(sets), clock)
 
-    private suspend fun FindCardPricesUseCase.prices(): CardPrices = (this("Field of the Dead") as AppResult.Success).data
+    private suspend fun FindCardPricesUseCase.prices(): CardPrices = this("Field of the Dead").last()
 
     @Test
     fun `groups offers and sales by the sets of the card`() = runTest {
@@ -83,7 +85,7 @@ class FindCardPricesUseCaseTest {
     fun `the end of a month is not past the end of the shorter one`() = runTest {
         val endOfMonth = Clock.fixed(Instant.parse("2026-05-31T10:00:00Z"), ZoneOffset.UTC)
 
-        FindCardPricesUseCase(shop, FakeSets(AppResult.Success(emptyList())), endOfMonth).invoke("Opt")
+        FindCardPricesUseCase(shop, FakeSets(AppResult.Success(emptyList())), endOfMonth).invoke("Opt").last()
 
         assertEquals(LocalDate.of(2026, 2, 28), shop.since)
     }
@@ -107,6 +109,27 @@ class FindCardPricesUseCaseTest {
 
         assertTrue(prices.setsGuessed)
         assertEquals(CardSet("m20", "M20"), (prices.offers as AppResult.Success).data.groups.single().set)
+    }
+
+    @Test
+    fun `prices come before the sets and are grouped again with them`() = runTest {
+        shop.offers = AppResult.Success(listOf(PriceListing(1200, "M20 NM"), PriceListing(900, "abc")))
+        val answer = CompletableDeferred<AppResult<List<CardSet>>>()
+        val slow = object : CardSetSource {
+            override suspend fun setsOf(cardName: String) = answer.await()
+        }
+        val seen = mutableListOf<CardPrices>()
+
+        FindCardPricesUseCase(shop, slow, clock)("Field of the Dead").collect {
+            seen += it
+            answer.complete(AppResult.Success(listOf(m20)))
+        }
+
+        assertEquals(listOf(true, false), seen.map { it.setsPending })
+        assertEquals(listOf(true, false), seen.map { it.setsGuessed })
+        fun codes(prices: CardPrices) = (prices.offers as AppResult.Success).data.groups.map { it.set?.code }
+        assertEquals(listOf("abc", "m20"), codes(seen[0]))
+        assertEquals(listOf(null, "m20"), codes(seen[1]))
     }
 
     @Test

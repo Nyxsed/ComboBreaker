@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.core.data.price
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.SerializationException
@@ -39,7 +40,7 @@ data class AuctionsPage(val rows: List<AuctionRow>)
  */
 internal object TopdeckPages {
 
-    const val FORUM_SOURCE = "topdeck"
+    private const val FORUM_SOURCE = "topdeck"
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
@@ -64,8 +65,8 @@ internal object TopdeckPages {
     }
 
     /**
-     * The offers of the forum's sellers for exactly this card. The search also finds other cards
-     * whose names contain the query and the offers of shops, which are not read here.
+     * The offers of the forum's sellers and of the shops for exactly this card. The search also
+     * finds other cards whose names contain the query.
      */
     fun parseOffers(html: String, cardName: String): List<PriceListing> {
         val literal = singlesLiteral(html) ?: throw AppException(AppError.InvalidData)
@@ -80,10 +81,12 @@ internal object TopdeckPages {
         }
         val key = CardNames.identityKey(cardName)
         return rows
-            .filter { it.source == FORUM_SOURCE && it.engName?.let(CardNames::identityKey) == key }
+            .filter { it.engName?.let(CardNames::identityKey) == key }
             .mapNotNull { row ->
                 val cost = row.cost?.takeIf { it > 0 } ?: return@mapNotNull null
-                PriceListing(cost, row.line.orEmpty().trim(), pageOnSite(row.url))
+                // A forum seller's page is on the site itself; a shop's is on its own.
+                val page = if (row.source == FORUM_SOURCE) pageOnSite(row.url) else shopPage(row.url)
+                PriceListing(cost, row.line.orEmpty().trim(), page)
             }
     }
 
@@ -105,6 +108,9 @@ internal object TopdeckPages {
             ?.let { TopdeckApi.BASE_URL.toHttpUrl().resolve(it) }
             ?.takeIf { it.isHttps && it.host == TopdeckApi.HOST }
             ?.toString()
+
+    /** A shop's page of the offer; only `https` is opened. */
+    private fun shopPage(link: String?): String? = link?.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString()
 
     /** A table of finished auctions; a page without the table is empty. */
     fun parseAuctions(html: String, expectTable: Boolean): AuctionsPage {

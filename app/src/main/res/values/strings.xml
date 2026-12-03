@@ -949,6 +949,7 @@
     <string name="card_prices_searching">Searching…</string>
     <string name="card_prices_source">Prices from %1$s. Positions are read from sellers\' free text, so a set or finish can be missed.</string>
     <string name="card_prices_sets_guessed">Scryfall did not answer: set codes are guessed from the text and may be wrong.</string>
+    <string name="card_prices_sets_pending">Sets are guessed from the text. Checking with Scryfall…</string>
     <string name="card_prices_offers">Sellers</string>
     <string name="card_prices_sales">Auctions since %1$s</string>
     <string name="card_prices_offers_none">No offers found.</string>

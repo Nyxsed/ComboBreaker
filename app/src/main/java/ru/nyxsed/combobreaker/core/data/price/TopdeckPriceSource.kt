@@ -13,10 +13,11 @@ import ru.nyxsed.combobreaker.core.network.topdeck.TopdeckApi
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 /**
- * TOPTrade of topdeck.ru: the offers of its sellers and its finished auctions. The offers page
- * also lists other shops; only the forum's sellers are read here.
+ * TOPTrade of topdeck.ru: the offers of its sellers and of the shops it lists, and its finished
+ * auctions with the price of one card.
  *
  * Auctions are read page by page, the newest first, until a page reaches back past the start date.
  */
@@ -53,13 +54,23 @@ class TopdeckPriceSource @Inject constructor(
             }
             // A lot without bids is not a sale, but its date still tells how far back the page reaches.
             rows.filter { it.endedOn >= since }
-                .mapNotNullTo(sales) { row -> row.bid?.let { PriceListing(it, row.title, row.url) } }
+                .mapNotNullTo(sales) { row ->
+                    row.bid?.let { PriceListing(perCard(it, row.title, cardName), row.title, row.url) }
+                }
             // The newest come first: once a page reaches back past the date, the rest is older.
             if (rows.isEmpty() || rows.any { it.endedOn < since }) break
             if (page == MAX_AUCTION_PAGES) return@remoteCall SalesResult(sales, isIncomplete = true)
             page++
         }
         SalesResult(sales)
+    }
+
+    /** The bid is for the whole lot; its title starts with the number of copies (`4x`, `4 `, `4*`). */
+    private fun perCard(bid: Int, title: String, cardName: String): Int {
+        // A number that is a part of the card's own name is not a count.
+        if (title.startsWith(cardName.take(1)) && cardName.first().isDigit()) return bid
+        val copies = LOT_COPIES.find(title)?.groupValues?.get(1)?.toInt()?.takeIf { it > 1 } ?: return bid
+        return (bid.toDouble() / copies).roundToInt()
     }
 
     /** The front face of a card with two faces: the site lists such a card under either name. */
@@ -75,6 +86,8 @@ class TopdeckPriceSource @Inject constructor(
     private suspend fun ResponseBody.text(): String = withContext(Dispatchers.IO) { use { string() } }
 
     private companion object {
+        val LOT_COPIES = Regex("""^\s*(\d{1,2})(?:\s*[xXхХ*]|\s)""")
+
         /** The search of auctions takes no shorter query. */
         const val MIN_AUCTION_QUERY = 4
 

@@ -63,7 +63,6 @@ sealed interface CardPricesState {
     data object Idle : CardPricesState
     data object Loading : CardPricesState
     data class Loaded(val prices: CardPrices) : CardPricesState
-    data class Failed(val error: AppError) : CardPricesState
 }
 
 /**

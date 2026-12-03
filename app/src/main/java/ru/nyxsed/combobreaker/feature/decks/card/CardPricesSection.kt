@@ -57,26 +57,15 @@ object CardPricesTestTags {
     const val FIND = "card_prices_find"
     const val RESULT = "card_prices_result"
     const val GROUP = "card_prices_group"
-    const val ERROR = "card_prices_error"
     const val LIST = "card_prices_list"
 }
 
 /** The button that looks the card up in the shop and, once asked, its prices grouped by set and finish. */
 @Composable
 internal fun CardPricesBlock(state: CardPricesState, onFind: () -> Unit) {
-    val isSearching = state is CardPricesState.Loading
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         TopdeckButton(state, onFind)
-        when (state) {
-            is CardPricesState.Loaded -> PricesResult(state.prices)
-            is CardPricesState.Failed -> Text(
-                state.error.message(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag(CardPricesTestTags.ERROR),
-            )
-            CardPricesState.Idle, CardPricesState.Loading -> Unit
-        }
+        if (state is CardPricesState.Loaded) PricesResult(state.prices)
     }
 }
 
@@ -86,7 +75,9 @@ internal fun CardPricesBlock(state: CardPricesState, onFind: () -> Unit) {
  */
 @Composable
 private fun TopdeckButton(state: CardPricesState, onFind: () -> Unit) {
-    val isSearching = state is CardPricesState.Loading
+    // Prices shown while the sets are still loading belong to a search that goes on.
+    val isSearching = state is CardPricesState.Loading ||
+        (state is CardPricesState.Loaded && state.prices.setsPending)
     val description = stringResource(
         when {
             isSearching -> R.string.card_prices_searching
@@ -154,7 +145,9 @@ private fun PricesResult(prices: CardPrices) {
         ) {
             if (prices.setsGuessed) {
                 Text(
-                    stringResource(R.string.card_prices_sets_guessed),
+                    stringResource(
+                        if (prices.setsPending) R.string.card_prices_sets_pending else R.string.card_prices_sets_guessed,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.tokens.colors.textSecondary,
                 )

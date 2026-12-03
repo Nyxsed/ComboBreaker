@@ -15,6 +15,8 @@ data class CardPrices(
     /** The shop's own lists of the card, for reading in a browser. */
     val offersUrl: String,
     val salesUrl: String,
-    /** The sets of the card could not be loaded, so set codes were read by their shape. */
+    /** The sets of the card are not known, so set codes were read by their shape. */
     val setsGuessed: Boolean = false,
+    /** The sets are still being loaded: the prices will be grouped again. */
+    val setsPending: Boolean = false,
 )

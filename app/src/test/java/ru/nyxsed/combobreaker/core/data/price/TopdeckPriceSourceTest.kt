@@ -60,7 +60,7 @@ class TopdeckPriceSourceTest {
         assertEquals("GET", request.method)
         assertEquals("/apps/toptrade/singles/search", request.url.encodedPath)
         assertEquals("Field of the Dead", request.url.queryParameter("q"))
-        assertEquals(30, offers.size)
+        assertEquals(48, offers.size)
     }
 
     @Test
@@ -125,6 +125,19 @@ class TopdeckPriceSourceTest {
         val result = source().sales(since = LocalDate.of(2026, 10, 27))
 
         assertEquals(listOf(1565, 730, 1500), result.sales.map { it.rubles })
+    }
+
+    @Test
+    fun `the bid of a lot of several copies is divided by their number`() = runTest {
+        fun row(title: String) = """<tr><td data-linebreak="true"><a href="/apps/toptrade/auctions/1">$title</a></td>""" +
+            """<td data-before="ставка " data-after="р." >540</td><td data-before="завершился "> 19 июля 2026</td></tr>"""
+        val titles = listOf("4x Sagu Wildling", "4 Sagu Wildling", "4*Sagu Wildling", "4 х Sagu Wildling", "1xSagu Wildling", "Sagu Wildling 4")
+        respond(body = "<table><tr><th>Лот</th></tr>" + titles.joinToString("") { row(it) } + "</table>")
+        respond(body = fixture("auctions_no_table.html"))
+
+        val result = source().sales(since = LocalDate.of(2026, 1, 1), name = "Sagu Wildling")
+
+        assertEquals(listOf(135, 135, 135, 135, 540, 540), result.sales.map { it.rubles })
     }
 
     @Test

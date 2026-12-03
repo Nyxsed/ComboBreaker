@@ -36,14 +36,12 @@ class TopdeckPagesTest {
     // --- offers
 
     @Test
-    fun `reads the offers of the forum's sellers for exactly this card`() {
+    fun `reads the offers of sellers and shops for exactly this card`() {
         val offers = TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead")
 
-        // 48 real offers: 30 of the forum's sellers, the rest are shops. The added Island, the
-        // token and the offer without a price are dropped.
-        assertEquals(30, offers.size)
-        assertEquals(1140, offers.minOf { it.rubles })
-        assertEquals(5700, offers.maxOf { it.rubles })
+        // 48 real offers, 30 of the forum's sellers and 18 of shops. The added Island, the token
+        // and the offer without a price are dropped.
+        assertEquals(48, offers.size)
         assertTrue(offers.none { "Island" in it.description || "token" in it.description })
     }
 
@@ -59,8 +57,8 @@ class TopdeckPagesTest {
 
     @Test
     fun `a card is found by its front face and any case`() {
-        assertEquals(30, TopdeckPages.parseOffers(fixture("singles.html"), "FIELD OF THE DEAD").size)
-        assertEquals(30, TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead // Back").size)
+        assertEquals(48, TopdeckPages.parseOffers(fixture("singles.html"), "FIELD OF THE DEAD").size)
+        assertEquals(48, TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead // Back").size)
         assertTrue(TopdeckPages.parseOffers(fixture("singles.html"), "Field of").isEmpty())
     }
 
@@ -76,7 +74,20 @@ class TopdeckPagesTest {
     }
 
     @Test
-    fun `an offer links only to a page of the site`() {
+    fun `a shop's offer links to the shop's page over https only`() {
+        fun urlOf(url: String): String? {
+            val html = """new SinglesSearchVM(JSON.parse("[{\u0022eng_name\u0022: \u0022Opt\u0022, """ +
+                """\u0022source\u0022: \u0022shop\u0022, \u0022cost\u0022: 5, \u0022url\u0022: \u0022$url\u0022}]"))"""
+            return TopdeckPages.parseOffers(html, "Opt").single().url
+        }
+
+        assertEquals("https://example.com/card", urlOf("https://example.com/card"))
+        assertNull(urlOf("http://example.com/card"))
+        assertNull(urlOf("javascript:alert(1)"))
+    }
+
+    @Test
+    fun `a forum seller's offer links only to a page of the site`() {
         fun urlOf(url: String): String? {
             val html = """new SinglesSearchVM(JSON.parse("[{\u0022eng_name\u0022: \u0022Opt\u0022, """ +
                 """\u0022source\u0022: \u0022topdeck\u0022, \u0022cost\u0022: 5, \u0022url\u0022: \u0022$url\u0022}]"))"""
