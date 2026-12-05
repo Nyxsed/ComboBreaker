@@ -531,6 +531,63 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate16To17_addsTheWishListAndKeepsData() {
+        helper.createDatabase(testDbName, 16).apply {
+            execSQL(
+                "INSERT INTO cards (id, name, color_identity, type_line) VALUES (1, 'Lightning Bolt', 'R', 'Instant')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 17, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT name, color_identity FROM cards").use {
+            it.moveToFirst()
+            assertEquals("Lightning Bolt", it.getString(0))
+            assertEquals("R", it.getString(1))
+        }
+        db.query("SELECT COUNT(*) FROM wishlist_items").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+        db.execSQL("INSERT INTO wishlist_items (card_name, quantity) VALUES ('Opt', 2)")
+        db.query("SELECT quantity FROM wishlist_items WHERE card_name = 'Opt'").use {
+            it.moveToFirst()
+            assertEquals(2, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun migrate17To18_addsThePriceCacheAndKeepsData() {
+        helper.createDatabase(testDbName, 17).apply {
+            execSQL("INSERT INTO wishlist_items (card_name, quantity) VALUES ('Opt', 2)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 18, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_name, quantity FROM wishlist_items").use {
+            it.moveToFirst()
+            assertEquals("Opt", it.getString(0))
+            assertEquals(2, it.getInt(1))
+        }
+        db.query("SELECT COUNT(*) FROM card_price_ranges").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+        db.execSQL(
+            "INSERT INTO card_price_ranges (card_key, nonfoil_min, nonfoil_max, foil_min, foil_max) " +
+                "VALUES ('opt', 100, 300, NULL, NULL)",
+        )
+        db.query("SELECT nonfoil_min, nonfoil_max, foil_min FROM card_price_ranges WHERE card_key = 'opt'").use {
+            it.moveToFirst()
+            assertEquals(100, it.getInt(0))
+            assertEquals(300, it.getInt(1))
+            assertTrue(it.isNull(2))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

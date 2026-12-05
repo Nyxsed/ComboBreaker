@@ -118,7 +118,7 @@ private fun TopdeckButton(state: CardPricesState, onFind: () -> Unit) {
 
 /** The rainbow of a foil card, running across the text. */
 @Composable
-private fun foilBrush(): Brush {
+internal fun foilBrush(): Brush {
     val colors = if (MaterialTheme.tokens.isDark) PricePalette.foilOnDark else PricePalette.foilOnLight
     val width = with(LocalDensity.current) { 220.dp.toPx() }
     val shift by rememberInfiniteTransition(label = "foil").animateFloat(

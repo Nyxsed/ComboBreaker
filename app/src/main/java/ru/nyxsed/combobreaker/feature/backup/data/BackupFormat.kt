@@ -35,17 +35,24 @@ data class BackupFile(
     val decks: List<BackupDeck>,
     /** Local metagames of formats; absent in files written before them. */
     val metagames: List<BackupMetagame> = emptyList(),
+    /** Cards the user wants to buy; absent in files written before them. */
+    val wishlist: List<BackupWishlistItem> = emptyList(),
 ) {
     fun contents() = BackupContents(
         decks = decks.size,
         matchups = decks.sumOf { it.matchups.size },
         analyses = decks.sumOf { it.analyses.size },
         metagames = metagames.size,
+        wishlist = wishlist.size,
     )
 }
 
 @Serializable
 data class BackupMetagame(val format: DeckFormat, val text: String, val updatedAt: Long)
+
+/** A card of the wish list: the exact name and how many copies are needed. */
+@Serializable
+data class BackupWishlistItem(val name: String, val quantity: Int)
 
 @Serializable
 data class BackupCard(
@@ -230,6 +237,8 @@ object BackupFormat {
         if (file.cards.map { it.name.trim().lowercase() }.toSet().size != file.cards.size) return false
         if (file.metagames.any { it.text.isBlank() }) return false
         if (file.metagames.map { it.format }.toSet().size != file.metagames.size) return false
+        if (file.wishlist.any { it.name.isBlank() || it.quantity <= 0 }) return false
+        if (file.wishlist.map { it.name.trim().lowercase() }.toSet().size != file.wishlist.size) return false
         return file.decks.all { deck ->
             deck.name.isNotBlank() &&
                 listOfNotNull(deck.faceCardId, deck.secondFaceCardId).all { it in ids } &&

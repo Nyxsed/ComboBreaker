@@ -17,6 +17,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
+import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -134,7 +135,14 @@ class RoomBackupRepository @Inject constructor(
         val used = decks.flatMapTo(mutableSetOf()) { it.mentionedCards() }
         val cards = dao.cards().filter { it.id in used }.map { it.toBackup() }
         val metagames = dao.metagames().map { BackupMetagame(it.format, it.text, it.updatedAt) }
-        return BackupFile(createdAt = clock.millis(), cards = cards, decks = decks, metagames = metagames)
+        val wishlist = dao.wishlist().map { BackupWishlistItem(it.cardName, it.quantity) }
+        return BackupFile(
+            createdAt = clock.millis(),
+            cards = cards,
+            decks = decks,
+            metagames = metagames,
+            wishlist = wishlist,
+        )
     }
 
     private fun BackupDeck.mentionedCards(): List<Long> =
@@ -212,15 +220,21 @@ class RoomBackupRepository @Inject constructor(
         val known = library.metagames.mapTo(mutableSetOf()) { it.format }
         val metagames = file.metagames.filterNot { it.format in known }
         dao.insertMetagames(metagames.map { FormatMetagameEntity(it.format, it.text, it.updatedAt) })
+        // A card that is already in the wish list keeps its own number of copies.
+        val listed = library.wishlist.mapTo(mutableSetOf()) { it.name.trim().lowercase() }
+        val wishlist = file.wishlist.filterNot { it.name.trim().lowercase() in listed }
+        dao.insertWishlist(wishlist.map { WishlistItemEntity(cardName = it.name.trim(), quantity = it.quantity) })
         return ImportReport(
             added = BackupContents(
                 decks = decks.size,
                 matchups = decks.sumOf { it.matchups.size },
                 analyses = decks.sumOf { it.analyses.size },
                 metagames = metagames.size,
+                wishlist = wishlist.size,
             ),
             skippedDecks = skipped.size,
             skippedMetagames = file.metagames.size - metagames.size,
+            skippedWishlist = file.wishlist.size - wishlist.size,
         )
     }
 

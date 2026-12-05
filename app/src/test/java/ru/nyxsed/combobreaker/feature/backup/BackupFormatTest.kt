@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.backup
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.PlayOrder
@@ -57,5 +58,12 @@ class BackupFormatTest {
 
         assertEquals(null, matchup.notesOnTheDraw)
         assertEquals(listOf(PlayOrder.ON_THE_PLAY), matchup.changes.map { it.playOrder }.distinct())
+    }
+
+    @Test
+    fun `a file written before the wish list has an empty one`() {
+        val file = (BackupFormat.read(versionOne) as BackupResult.Success<BackupFile>).value
+
+        assertTrue(file.wishlist.isEmpty())
     }
 }

@@ -27,6 +27,7 @@ import ru.nyxsed.combobreaker.feature.cardsearch.CardSearchState
 import ru.nyxsed.combobreaker.feature.cardsearch.CardSearchViewModel
 import ru.nyxsed.combobreaker.feature.decks.navigation.ScryfallCardRoute
 import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
+import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
 import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeComboRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
@@ -47,6 +48,7 @@ class CardPagesFromScryfallTest {
     private val cards = FakeCardRepository()
     private val source = FakeCardDataSource()
     private val noPrices = FindCardPricesUseCase(NoShop, NoSets, TestData.CLOCK)
+    private val cache = FakeCardPriceCache()
 
     private fun TestScope.keepActive(flow: Flow<*>) {
         flow.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
@@ -62,6 +64,7 @@ class CardPagesFromScryfallTest {
             FakeMatchupRepository(),
             RefreshCardDataUseCase(decks, cards, source),
             noPrices,
+            cache,
         )
     }
 
@@ -98,7 +101,12 @@ class CardPagesFromScryfallTest {
     fun `a card outside any deck is read with its rulings and marked as a preview`() = runTest {
         val shock = source.add("Shock")
         source.rulingsOf[shock.id] = listOf(CardRuling("wotc", "2020-01-01", "Two damage."))
-        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute(shock.id)), source, noPrices)
+        val viewModel = ScryfallCardDetailsViewModel(
+            SavedStateHandle(route = ScryfallCardRoute(shock.id)),
+            source,
+            noPrices,
+            cache,
+        )
         keepActive(viewModel.uiState)
 
         val details = (viewModel.uiState.value as UiState.Success).data
@@ -111,9 +119,34 @@ class CardPagesFromScryfallTest {
     }
 
     @Test
+    fun `a card opened by its name, as from the wish list, is read with its rulings`() = runTest {
+        val opt = source.add("Opt")
+        source.rulingsOf[opt.id] = listOf(CardRuling("wotc", "2020-01-01", "Scry."))
+        val viewModel = ScryfallCardDetailsViewModel(
+            SavedStateHandle(route = ScryfallCardRoute(cardName = "Opt")),
+            source,
+            noPrices,
+            cache,
+        )
+        keepActive(viewModel.uiState)
+
+        val details = (viewModel.uiState.value as UiState.Success).data
+
+        assertEquals("Opt", details.card.name)
+        assertTrue(details.isPreview)
+        assertEquals(listOf("Scry."), details.rulings.map { it.comment })
+        assertEquals(listOf(listOf("Opt")), source.lookups)
+    }
+
+    @Test
     fun `the price of a card outside any deck is searched on request`() = runTest {
         val shock = source.add("Shock")
-        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute(shock.id)), source, noPrices)
+        val viewModel = ScryfallCardDetailsViewModel(
+            SavedStateHandle(route = ScryfallCardRoute(shock.id)),
+            source,
+            noPrices,
+            cache,
+        )
         keepActive(viewModel.uiState)
         assertEquals(CardPricesState.Idle, viewModel.prices.value)
 
@@ -125,7 +158,12 @@ class CardPagesFromScryfallTest {
 
     @Test
     fun `an unknown card is an error`() = runTest {
-        val viewModel = ScryfallCardDetailsViewModel(SavedStateHandle(route = ScryfallCardRoute("nope")), source, noPrices)
+        val viewModel = ScryfallCardDetailsViewModel(
+            SavedStateHandle(route = ScryfallCardRoute("nope")),
+            source,
+            noPrices,
+            cache,
+        )
         keepActive(viewModel.uiState)
 
         assertEquals(UiState.Error(AppError.NotFound), viewModel.uiState.value)

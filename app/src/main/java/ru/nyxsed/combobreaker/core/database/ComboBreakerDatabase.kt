@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import ru.nyxsed.combobreaker.core.database.dao.BackupDao
 import ru.nyxsed.combobreaker.core.database.dao.CardDao
+import ru.nyxsed.combobreaker.core.database.dao.CardPriceDao
 import ru.nyxsed.combobreaker.core.database.dao.ComboDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckCardDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckCoachDao
@@ -14,7 +15,9 @@ import ru.nyxsed.combobreaker.core.database.dao.MatchupAiInfoDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupCommentDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupDao
 import ru.nyxsed.combobreaker.core.database.dao.MetagameDao
+import ru.nyxsed.combobreaker.core.database.dao.WishlistDao
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
+import ru.nyxsed.combobreaker.core.database.entity.CardPriceRangeEntity
 import ru.nyxsed.combobreaker.core.database.entity.CardRulingEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboMatchEntity
 import ru.nyxsed.combobreaker.core.database.entity.ComboSearchEntity
@@ -26,6 +29,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
+import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 
 /**
  * Local database with all user data.
@@ -49,8 +53,10 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         MatchupCommentEntity::class,
         FormatMetagameEntity::class,
         CardRulingEntity::class,
+        WishlistItemEntity::class,
+        CardPriceRangeEntity::class,
     ],
-    version = 16,
+    version = 18,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -82,6 +88,10 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
         AutoMigration(from = 13, to = 14, spec = RemoveActiveDeckMigration::class),
         // v16: legality and Scryfall times of cards, and their rulings (v15 is a manual migration).
         AutoMigration(from = 15, to = 16),
+        // v17: the wish list of cards to buy (new table only).
+        AutoMigration(from = 16, to = 17),
+        // v18: the last price ranges read from the shop (new table only).
+        AutoMigration(from = 17, to = 18),
     ],
 )
 @TypeConverters(InstantConverter::class)
@@ -96,6 +106,8 @@ abstract class ComboBreakerDatabase : RoomDatabase() {
     abstract fun deckCoachDao(): DeckCoachDao
     abstract fun backupDao(): BackupDao
     abstract fun metagameDao(): MetagameDao
+    abstract fun wishlistDao(): WishlistDao
+    abstract fun cardPriceDao(): CardPriceDao
 
     companion object {
         const val NAME = "combobreaker.db"

@@ -12,7 +12,9 @@ import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupCommentRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMetagameRepository
+import ru.nyxsed.combobreaker.core.data.repository.RoomCardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
+import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
@@ -57,4 +59,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindAppThemeRepository(impl: DefaultAppThemeRepository): AppThemeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCardPriceCache(impl: RoomCardPriceCacheRepository): CardPriceCacheRepository
 }

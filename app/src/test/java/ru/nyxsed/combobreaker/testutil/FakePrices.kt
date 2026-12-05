@@ -1,9 +1,14 @@
 package ru.nyxsed.combobreaker.testutil
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
+import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.PriceListing
 import java.time.LocalDate
@@ -22,4 +27,26 @@ object NoShop : CardPriceSource {
 object NoSets : CardSetSource {
     override suspend fun setsOf(cardName: String): AppResult<List<CardSet>> =
         AppResult.Success(listOf(CardSet("m20", "Core Set 2020")))
+}
+
+/** A price cache in memory, with the order of the saves kept for checks. */
+class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : CardPriceCacheRepository {
+
+    private val ranges = mutableMapOf<String, MutableStateFlow<CardPriceRanges?>>()
+    val saved = mutableListOf<Pair<String, CardPriceRanges?>>()
+
+    init {
+        initial.forEach { (name, value) -> flow(name).value = value }
+    }
+
+    override fun observeRanges(cardName: String): Flow<CardPriceRanges?> = flow(cardName)
+
+    override suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?): AppResult<Unit> {
+        saved += cardName to ranges
+        flow(cardName).value = ranges
+        return AppResult.Success(Unit)
+    }
+
+    private fun flow(cardName: String): MutableStateFlow<CardPriceRanges?> =
+        ranges.getOrPut(CardNames.identityKey(cardName)) { MutableStateFlow(null) }
 }

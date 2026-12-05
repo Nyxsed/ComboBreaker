@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import ru.nyxsed.combobreaker.core.database.entity.CardEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckCardEntity
@@ -12,6 +13,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
+import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 
 /**
  * Whole tables, for writing a backup file and for adding its content. Nothing here changes or
@@ -46,6 +48,13 @@ interface BackupDao {
 
     @Insert
     suspend fun insertMetagames(metagames: List<FormatMetagameEntity>)
+
+    @Query("SELECT * FROM wishlist_items ORDER BY id")
+    suspend fun wishlist(): List<WishlistItemEntity>
+
+    /** A card whose name is already in the list is left as it is: the list on the device wins. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertWishlist(items: List<WishlistItemEntity>)
 
     @Query("SELECT * FROM cards ORDER BY id")
     suspend fun cards(): List<CardEntity>

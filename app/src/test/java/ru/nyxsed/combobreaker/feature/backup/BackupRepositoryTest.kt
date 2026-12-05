@@ -29,6 +29,8 @@ import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
 import ru.nyxsed.combobreaker.core.model.SideboardAction
+import ru.nyxsed.combobreaker.core.model.WishlistItem
+import ru.nyxsed.combobreaker.core.data.repository.OfflineWishlistRepository
 import ru.nyxsed.combobreaker.feature.backup.data.RoomBackupRepository
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupContents
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupProblem
@@ -67,6 +69,7 @@ class BackupRepositoryTest {
         val ai = OfflineAiMatchupRepository(db)
         val coach = OfflineDeckCoachRepository(db)
         val metagames = OfflineMetagameRepository(db, TestData.CLOCK)
+        val wishlist = OfflineWishlistRepository(db)
         val backup = RoomBackupRepository(db, TestData.CLOCK)
         val snapshot = ObserveDeckSnapshotUseCase(decks)
 
@@ -116,6 +119,25 @@ class BackupRepositoryTest {
         assertEquals(
             mapOf(DeckFormat.MODERN to "Tron", DeckFormat.PAUPER to "My own"),
             target.metagames.observeMetagames().first().associate { it.format to it.text },
+        )
+    }
+
+    @Test
+    fun `the wish list travels with the file and the cards already listed are left alone`() = runBlocking {
+        source.wishlist.add("Opt")
+        source.wishlist.add("Shock")
+        source.wishlist.setQuantity("Shock", 3)
+        target.wishlist.add("Opt")
+
+        val created = source.backup.create().success()
+        assertEquals(BackupContents(wishlist = 2), created.contents)
+
+        val report = target.backup.import(created.text, DuplicateDecks.SKIP).success()
+
+        assertEquals(ImportReport(BackupContents(wishlist = 1), skippedDecks = 0, skippedWishlist = 1), report)
+        assertEquals(
+            listOf(WishlistItem("Opt", 1), WishlistItem("Shock", 3)),
+            target.wishlist.items.first(),
         )
     }
 

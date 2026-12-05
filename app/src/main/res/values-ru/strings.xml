@@ -711,7 +711,7 @@
     <string name="settings_backup_description">Сохранить данные в файл или добавить из файла</string>
     <string name="backup_title">Экспорт и импорт</string>
     <string name="backup_export_section">Экспорт в файл</string>
-    <string name="backup_export_description">Все колоды с заметками, матчапами, AI-планами и анализами колод, а также локальная мета форматов — в одном файле, место для которого выбираете вы.</string>
+    <string name="backup_export_description">Все колоды с заметками, матчапами, AI-планами и анализами колод, локальная мета форматов и список покупок — в одном файле, место для которого выбираете вы.</string>
     <string name="backup_export_excluded">API-ключи, настройки приложения и найденные комбинации в файл не входят. Файл не зашифрован: ваши заметки записаны в нём открытым текстом.</string>
     <string name="backup_export">Экспортировать в файл</string>
     <string name="backup_import_section">Импорт из файла</string>
@@ -752,6 +752,12 @@
         <item quantity="many">%1$d анализов колод</item>
         <item quantity="other">%1$d анализа колоды</item>
     </plurals>
+    <plurals name="backup_wishlist">
+        <item quantity="one">%1$d карта в списке покупок</item>
+        <item quantity="few">%1$d карты в списке покупок</item>
+        <item quantity="many">%1$d карт в списке покупок</item>
+        <item quantity="other">%1$d карты в списке покупок</item>
+    </plurals>
 
     <!-- Local metagame -->
     <string name="metagame_title">Локальная мета</string>
@@ -775,6 +781,7 @@
     <string name="matchup_editor_hide_meta">Скрыть локальную мету</string>
     <string name="backup_metagames">локальная мета форматов: %1$d</string>
     <string name="backup_imported_skipped_metagames">Локальная мета не добавлена для форматов, где уже есть своя: %1$d.</string>
+    <string name="backup_imported_skipped_wishlist">Карты списка покупок не добавлены, потому что уже есть в списке: %1$d.</string>
     <string name="coach_issue_sideboard_too_large">в нём карт: %1$d, а помещается не больше %2$d</string>
 
     <!-- Notification shown while AI requests run -->
@@ -900,6 +907,16 @@
     <string name="matchups_broken_badge">Не хватает карт</string>
     <string name="search_syntax_link">Синтаксис поиска Scryfall</string>
     <string name="card_search_title">Поиск карт</string>
+    <string name="wishlist_title">Список покупок</string>
+    <string name="wishlist_add">Добавить в список покупок</string>
+    <string name="wishlist_added">В список покупок добавлено: %1$s</string>
+    <string name="wishlist_open_card">Открыть карту</string>
+    <string name="wishlist_empty_title">Список покупок пуст</string>
+    <string name="wishlist_empty_message">Откройте карту и нажмите на её корзину, чтобы добавить карту.</string>
+    <string name="wishlist_more_copies">Больше копий</string>
+    <string name="wishlist_less_copies">Меньше копий</string>
+    <string name="wishlist_update_prices">Обновить цены</string>
+    <string name="wishlist_updating_prices">Обновляем цены…</string>
     <string name="settings_update_cards">Обновить данные всех карт</string>
     <string name="settings_update_cards_description">Данные, легальность и рулинги карт всех колод из Scryfall.</string>
 

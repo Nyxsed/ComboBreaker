@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,10 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -38,10 +41,14 @@ import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ArtBackdrop
 import ru.nyxsed.combobreaker.core.designsystem.component.CardImage
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
-import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
+import ru.nyxsed.combobreaker.core.domain.price.PriceRange
+import ru.nyxsed.combobreaker.core.domain.price.priceRanges
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
@@ -56,6 +63,8 @@ import ru.nyxsed.combobreaker.core.ui.mana.ManaText
 import ru.nyxsed.combobreaker.core.ui.rarityLabelRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.decks.details.printingLabel
+import ru.nyxsed.combobreaker.feature.wishlist.WishlistAddedToast
+import ru.nyxsed.combobreaker.feature.wishlist.WishlistViewModel
 
 object CardDetailsTestTags {
     const val IMAGE = "card_details_image"
@@ -63,6 +72,7 @@ object CardDetailsTestTags {
     const val TYPE_LINE = "card_details_type_line"
     const val POWER_TOUGHNESS = "card_details_power_toughness"
     const val SCRYFALL = "card_details_scryfall"
+    const val WISHLIST = "card_details_wishlist"
     const val NO_FIGURES = "card_details_no_figures"
     const val RULING = "card_details_ruling"
     const val RULINGS_HINT = "card_details_rulings_hint"
@@ -75,15 +85,20 @@ private val PictureWidth = 148.dp
 fun CardDetailsScreen(
     onNavigateBack: () -> Unit,
     viewModel: CardDetailsViewModel = hiltViewModel(),
+    wishlistViewModel: WishlistViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
+    val cachedRanges by viewModel.cachedRanges.collectAsStateWithLifecycle()
+    WishlistAddedToast(wishlistViewModel)
     CardDetailsContent(
         state = state,
         onNavigateBack = onNavigateBack,
         onRetry = viewModel::onRetry,
         prices = prices,
+        cachedRanges = cachedRanges,
         onFindPrices = viewModel::onFindPrices,
+        onAddToWishlist = wishlistViewModel::onAdd,
     )
 }
 
@@ -98,6 +113,8 @@ fun CardDetailsContent(
     onRetry: () -> Unit,
     prices: CardPricesState,
     onFindPrices: () -> Unit,
+    onAddToWishlist: (cardName: String) -> Unit,
+    cachedRanges: CardPriceRanges? = null,
 ) {
     // The name of the card is the large title of the page, so the bar does not repeat it.
     ScreenScaffold(
@@ -118,10 +135,21 @@ fun CardDetailsContent(
             var bannerHeight by remember { mutableIntStateOf(0) }
             // What lies above the content: the system status bar and the top bar of the screen.
             val heightAbove = padding.calculateTopPadding()
+            // The sellers' mean prices across the printings: the saved answer until a new search
+            // answers, then its own grouping (a failed search keeps the saved one).
+            val offers = (prices as? CardPricesState.Loaded)?.prices?.offers
+            val priceRanges = if (offers is AppResult.Success) offers.data.priceRanges() else cachedRanges
             Box(modifier) {
                 ArtBackdrop(urls.firstOrNull(), heightAbove, { bannerHeight }, { scrollState.value })
                 Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
-                    CardBanner(details, urls, Modifier.onSizeChanged { bannerHeight = it.height })
+                    CardBanner(
+                        details = details,
+                        printing = printing,
+                        urls = urls,
+                        priceRanges = priceRanges,
+                        onAddToWishlist = onAddToWishlist,
+                        modifier = Modifier.onSizeChanged { bannerHeight = it.height },
+                    )
                     Column(
                         Modifier.padding(Spacing.m),
                         verticalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -132,7 +160,6 @@ fun CardDetailsContent(
                         DeckPlaces(details)
                         MatchupUsage(details)
                         CardPricesBlock(prices, onFindPrices)
-                        ScryfallLink(details.card.name, printing)
                     }
                 }
             }
@@ -142,53 +169,71 @@ fun CardDetailsContent(
 
 /** The facts of the card beside its picture, which is shown whole and untouched. */
 @Composable
-private fun CardBanner(details: CardDetails, urls: List<String>, modifier: Modifier = Modifier) {
+private fun CardBanner(
+    details: CardDetails,
+    printing: CardPrinting,
+    urls: List<String>,
+    priceRanges: CardPriceRanges?,
+    onAddToWishlist: (cardName: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tokens = MaterialTheme.tokens
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = Spacing.m, end = Spacing.m, top = Spacing.m),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(Spacing.m),
     ) {
-        CardImage(
-            urls = urls,
-            cardName = details.card.name,
-            modifier = Modifier
-                .width(PictureWidth)
-                .testTag(CardDetailsTestTags.IMAGE),
-            allowRetry = true,
-        )
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(top = Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        ) {
-            Text(
-                details.card.name,
-                style = MaterialTheme.typography.headlineSmall,
-                color = tokens.colors.textPrimary,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CardImage(
+                urls = urls,
+                cardName = details.card.name,
+                modifier = Modifier
+                    .width(PictureWidth)
+                    .testTag(CardDetailsTestTags.IMAGE),
+                allowRetry = true,
             )
-            details.card.manaCost?.takeIf { it.isNotBlank() }?.let { ManaCost(it, symbolSize = 22.sp) }
-            details.card.typeLine?.let {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(top = Spacing.s),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
                 Text(
-                    it,
-                    style = MaterialTheme.typography.bodyLarge,
+                    details.card.name,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = tokens.colors.textPrimary,
-                    modifier = Modifier.testTag(CardDetailsTestTags.TYPE_LINE),
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
                 )
+                details.card.manaCost?.takeIf { it.isNotBlank() }?.let { ManaCost(it, symbolSize = 22.sp) }
+                details.card.typeLine?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = tokens.colors.textPrimary,
+                        modifier = Modifier.testTag(CardDetailsTestTags.TYPE_LINE),
+                    )
+                }
+                details.card.figures?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = tokens.colors.textPrimary,
+                        modifier = Modifier.testTag(CardDetailsTestTags.POWER_TOUGHNESS),
+                    )
+                }
             }
-            details.card.figures?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tokens.colors.textPrimary,
-                    modifier = Modifier.testTag(CardDetailsTestTags.POWER_TOUGHNESS),
-                )
-            }
+        }
+        // Under the picture: where to read about the card and where to put it for buying.
+        Row(
+            Modifier.padding(top = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            ScryfallLink(details.card.name, printing)
+            WishlistButton(details.card.name, onAddToWishlist)
+            priceRanges?.let { PriceRangeLine(it) }
         }
     }
 }
@@ -344,15 +389,82 @@ private fun MatchupUsage(details: CardDetails) {
 private fun ScryfallLink(cardName: String, printing: CardPrinting) {
     val url = LocalCardImageSource.current.pageUrl(cardName, printing) ?: return
     val uriHandler = LocalUriHandler.current
-    SecondaryButton(
+    ThemedIconButton(
         // A device without a browser only does nothing.
         onClick = { runCatching { uriHandler.openUri(url) } },
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(CardDetailsTestTags.SCRYFALL),
+        modifier = Modifier.testTag(CardDetailsTestTags.SCRYFALL),
     ) {
-        Text(stringResource(R.string.card_details_open_scryfall))
+        Icon(
+            painterResource(R.drawable.ic_open_in_new),
+            contentDescription = stringResource(R.string.card_details_open_scryfall),
+            tint = MaterialTheme.tokens.colors.primary,
+        )
     }
+}
+
+/** Puts a copy of the card into the wish list, next to the link to the card's page. */
+@Composable
+private fun WishlistButton(cardName: String, onAddToWishlist: (cardName: String) -> Unit) {
+    ThemedIconButton(
+        onClick = { onAddToWishlist(cardName) },
+        modifier = Modifier.testTag(CardDetailsTestTags.WISHLIST),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_add_shopping_cart),
+            contentDescription = stringResource(R.string.wishlist_add),
+            tint = MaterialTheme.tokens.colors.primary,
+        )
+    }
+}
+
+/**
+ * What the sellers ask for the card, as the range of their mean prices across the printings:
+ * non-foil first, then foil in the shine the app already gives foil prices, each in rubles.
+ * Auctions are not counted. A finish without offers is a dash.
+ */
+@Composable
+private fun PriceRangeLine(ranges: CardPriceRanges) {
+    val tokens = MaterialTheme.tokens
+    val style = MaterialTheme.typography.bodyMedium
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (ranges.nonfoil == null) stringResource(R.string.card_prices_no_price) else priced(rangeText(ranges.nonfoil)),
+            style = style,
+            color = if (ranges.nonfoil != null) tokens.colors.textPrimary else tokens.colors.textSecondary,
+            maxLines = 1,
+        )
+        Text(
+            stringResource(R.string.card_prices_ranges_separator),
+            style = style,
+            color = tokens.colors.textSecondary,
+            maxLines = 1,
+        )
+        if (ranges.foil != null) {
+            Text(
+                priced(rangeText(ranges.foil)),
+                style = style.copy(brush = foilBrush(), fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        } else {
+            Text(
+                stringResource(R.string.card_prices_no_price),
+                style = style,
+                color = tokens.colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun priced(price: String): String = stringResource(R.string.card_prices_rubles, price)
+
+@Composable
+private fun rangeText(range: PriceRange?): String = when {
+    range == null -> stringResource(R.string.card_prices_no_price)
+    // One printing, or printings of one price: there is no spread to show.
+    range.min == range.max -> range.min.toString()
+    else -> stringResource(R.string.card_prices_range, range.min, range.max)
 }
 
 @Preview(showBackground = true)
@@ -376,6 +488,7 @@ private fun CardDetailsPreview() {
             onRetry = {},
             prices = CardPricesState.Idle,
             onFindPrices = {},
+            onAddToWishlist = {},
         )
     }
 }

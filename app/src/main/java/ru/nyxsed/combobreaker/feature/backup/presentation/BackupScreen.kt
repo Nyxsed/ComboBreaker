@@ -144,6 +144,7 @@ private fun Outcome(outcome: BackupOutcome) {
             val added = stringResource(R.string.backup_imported, contentsText(outcome.report.added))
             val skipped = outcome.report.skippedDecks
             val skippedMetagames = outcome.report.skippedMetagames
+            val skippedWishlist = outcome.report.skippedWishlist
             listOfNotNull(
                 added,
                 if (skipped == 0) null else stringResource(R.string.backup_imported_skipped, skipped),
@@ -151,6 +152,11 @@ private fun Outcome(outcome: BackupOutcome) {
                     null
                 } else {
                     stringResource(R.string.backup_imported_skipped_metagames, skippedMetagames)
+                },
+                if (skippedWishlist == 0) {
+                    null
+                } else {
+                    stringResource(R.string.backup_imported_skipped_wishlist, skippedWishlist)
                 },
             ).joinToString("\n")
         }
@@ -171,6 +177,7 @@ private fun contentsText(contents: BackupContents): String = listOf(
     pluralStringResource(R.plurals.backup_matchups, contents.matchups, contents.matchups),
     pluralStringResource(R.plurals.backup_analyses, contents.analyses, contents.analyses),
     stringResource(R.string.backup_metagames, contents.metagames),
+    pluralStringResource(R.plurals.backup_wishlist, contents.wishlist, contents.wishlist),
 ).joinToString(", ")
 
 @Composable

@@ -12,6 +12,7 @@ import ru.nyxsed.combobreaker.feature.decks.details.DeckDetailsScreen
 import ru.nyxsed.combobreaker.feature.decks.editor.DeckEditorScreen
 import ru.nyxsed.combobreaker.feature.decks.importdeck.ImportDeckScreen
 import ru.nyxsed.combobreaker.feature.decks.library.DeckLibraryScreen
+import ru.nyxsed.combobreaker.feature.wishlist.WishlistScreen
 
 /** The graph of the app: the library, which is the main screen, and everything opened from it. */
 @Serializable
@@ -23,13 +24,17 @@ data object DeckLibraryRoute
 @Serializable
 data class DeckDetailsRoute(val deckId: Long)
 
-/** A card read from Scryfall, outside any deck, for reading only. */
+/** A card read from Scryfall, outside any deck, for reading only: by its id, or by its exact name. */
 @Serializable
-data class ScryfallCardRoute(val scryfallId: String)
+data class ScryfallCardRoute(val scryfallId: String = "", val cardName: String? = null)
 
 /** A search of all cards in Scryfall, for reading. */
 @Serializable
 data object CardSearchRoute
+
+/** The cards the user wants to buy, with the number of copies of each. */
+@Serializable
+data object WishlistRoute
 
 /** Editing the cards of a deck by hand. */
 @Serializable
@@ -128,6 +133,13 @@ fun NavGraphBuilder.decksGraph(
             CardSearchScreen(
                 onNavigateBack = navController::popBackStack,
                 onOpenCard = { id -> navController.navigate(ScryfallCardRoute(id)) },
+                onOpenWishlist = { navController.navigate(WishlistRoute) { launchSingleTop = true } },
+            )
+        }
+        composable<WishlistRoute> {
+            WishlistScreen(
+                onNavigateBack = navController::popBackStack,
+                onOpenCard = { name -> navController.navigate(ScryfallCardRoute(cardName = name)) },
             )
         }
         composable<ImportDeckRoute> {

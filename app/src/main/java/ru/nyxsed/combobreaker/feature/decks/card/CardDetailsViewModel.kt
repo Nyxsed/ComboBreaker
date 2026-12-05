@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +28,9 @@ import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.price.CardPrices
+import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.ComboCard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -87,6 +91,7 @@ class CardDetailsViewModel @Inject constructor(
     private val matchupRepository: MatchupRepository,
     private val refreshCardData: RefreshCardDataUseCase,
     findCardPrices: FindCardPricesUseCase,
+    cardPrices: CardPriceCacheRepository,
 ) : ViewModel() {
 
     private val deckId: Long = checkNotNull(savedStateHandle[CardDetailsArguments.DECK_ID])
@@ -125,8 +130,19 @@ class CardDetailsViewModel @Inject constructor(
 
     fun onRetry() = retryTrigger.retry()
 
-    private val priceSearch = CardPriceSearch(viewModelScope, findCardPrices)
+    private val priceSearch = CardPriceSearch(viewModelScope, findCardPrices, cardPrices)
     val prices: StateFlow<CardPricesState> = priceSearch.state
+    val cachedRanges: StateFlow<CardPriceRanges?> = priceSearch.cachedRanges
+
+    init {
+        // The name of the card is known only once the page has read it.
+        viewModelScope.launch {
+            uiState.filterIsInstance<UiState.Success<CardDetails>>()
+                .map { it.data.card.name }
+                .distinctUntilChanged()
+                .collect { priceSearch.observeCached(it) }
+        }
+    }
 
     fun onFindPrices() {
         val name = (uiState.value as? UiState.Success)?.data?.card?.name ?: return

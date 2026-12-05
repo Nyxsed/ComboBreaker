@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +29,7 @@ import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.CardListItem
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
@@ -39,6 +43,7 @@ import ru.nyxsed.combobreaker.feature.photo.PhotoViewModel
 
 object CardSearchTestTags {
     const val FIELD = "card_search_field"
+    const val WISHLIST = "card_search_wishlist"
     fun result(name: String) = "card_search_result_$name"
 }
 
@@ -46,6 +51,7 @@ object CardSearchTestTags {
 fun CardSearchScreen(
     onNavigateBack: () -> Unit,
     onOpenCard: (scryfallId: String) -> Unit,
+    onOpenWishlist: () -> Unit,
     viewModel: CardSearchViewModel = hiltViewModel(),
     photoViewModel: PhotoViewModel = hiltViewModel(),
 ) {
@@ -56,7 +62,18 @@ fun CardSearchScreen(
         photoViewModel.onCardOpened()
         onOpenCard(found.scryfallId)
     }
-    ScreenScaffold(title = stringResource(R.string.card_search_title), onNavigateBack = onNavigateBack) { padding ->
+    ScreenScaffold(
+        title = stringResource(R.string.card_search_title),
+        onNavigateBack = onNavigateBack,
+        actions = {
+            ThemedIconButton(
+                onClick = onOpenWishlist,
+                modifier = Modifier.testTag(CardSearchTestTags.WISHLIST),
+            ) {
+                Icon(Icons.Filled.ShoppingCart, contentDescription = stringResource(R.string.wishlist_title))
+            }
+        },
+    ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()

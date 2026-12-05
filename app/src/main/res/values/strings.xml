@@ -750,7 +750,7 @@
     <string name="settings_backup_description">Save your data to a file or add it from one</string>
     <string name="backup_title">Export and import</string>
     <string name="backup_export_section">Export to a file</string>
-    <string name="backup_export_description">All decks with their notes, matchups, AI plans and deck analyses, and the local metagames of formats, in one file that you choose where to keep.</string>
+    <string name="backup_export_description">All decks with their notes, matchups, AI plans and deck analyses, the local metagames of formats and the wish list, in one file that you choose where to keep.</string>
     <string name="backup_export_excluded">API keys, app settings and found combos are not included. The file is not encrypted: it has your notes as plain text.</string>
     <string name="backup_export">Export to file</string>
     <string name="backup_import_section">Import from a file</string>
@@ -785,6 +785,10 @@
         <item quantity="one">%1$d deck analysis</item>
         <item quantity="other">%1$d deck analyses</item>
     </plurals>
+    <plurals name="backup_wishlist">
+        <item quantity="one">%1$d wish list card</item>
+        <item quantity="other">%1$d wish list cards</item>
+    </plurals>
 
     <!-- Local metagame -->
     <string name="metagame_title">Local metagame</string>
@@ -808,6 +812,7 @@
     <string name="matchup_editor_hide_meta">Hide the local metagame</string>
     <string name="backup_metagames">local metagames: %1$d</string>
     <string name="backup_imported_skipped_metagames">Local metagames left out because those formats already have one: %1$d.</string>
+    <string name="backup_imported_skipped_wishlist">Wish list cards left out because they are already in the list: %1$d.</string>
     <string name="coach_issue_sideboard_too_large">cards in it: %1$d, at most allowed: %2$d</string>
 
     <!-- Notification shown while AI requests run -->
@@ -933,6 +938,16 @@
     <string name="matchups_broken_badge">Cards missing</string>
     <string name="search_syntax_link">Scryfall search syntax</string>
     <string name="card_search_title">Card search</string>
+    <string name="wishlist_title">Wish list</string>
+    <string name="wishlist_add">Add to wish list</string>
+    <string name="wishlist_added">Added to the wish list: %1$s</string>
+    <string name="wishlist_open_card">Open the card</string>
+    <string name="wishlist_empty_title">The wish list is empty</string>
+    <string name="wishlist_empty_message">Open a card and tap its cart to add it.</string>
+    <string name="wishlist_more_copies">More copies</string>
+    <string name="wishlist_less_copies">Fewer copies</string>
+    <string name="wishlist_update_prices">Update prices</string>
+    <string name="wishlist_updating_prices">Updating prices…</string>
     <string name="settings_update_cards">Update data of all cards</string>
     <string name="settings_update_cards_description">Data, legality and rulings of the cards of all decks, from Scryfall.</string>
 
@@ -961,6 +976,10 @@
     <string name="card_prices_group_title">%1$s · %2$s</string>
     <string name="card_prices_figures">Positions: %1$d · min %2$s · avg %3$s · max %4$s</string>
     <string name="card_prices_rubles" translatable="false">%1$s ₽</string>
+    <string name="card_prices_range" translatable="false">%1$d-%2$d</string>
+    <!-- Quoted: the spaces around the bar belong to the text. -->
+    <string name="card_prices_ranges_separator" translatable="false">" | "</string>
+    <string name="card_prices_no_price" translatable="false">—</string>
     <string name="card_prices_set" translatable="false">%1$s (%2$s)</string>
     <string name="photo_search_camera">Search by photo</string>
     <string name="photo_deck_camera">Deck from photo</string>

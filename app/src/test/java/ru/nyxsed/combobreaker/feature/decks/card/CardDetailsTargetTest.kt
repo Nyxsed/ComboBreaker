@@ -27,6 +27,7 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetails
 import ru.nyxsed.combobreaker.feature.combos.details.ComboDetailsViewModel
 import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
+import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
 import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeComboProvider
 import ru.nyxsed.combobreaker.testutil.FakeComboRepository
@@ -78,7 +79,16 @@ class CardDetailsTargetTest {
     }
 
     private fun TestScope.cardDetails(vararg arguments: Pair<String, Any?>): UiState<CardDetails> {
-        val viewModel = CardDetailsViewModel(SavedStateHandle(mapOf("deckId" to 1L, *arguments)), decks, combos, FakeCardRepository(), matchups, RefreshCardDataUseCase(decks, FakeCardRepository(), FakeCardDataSource()), noPrices)
+        val viewModel = CardDetailsViewModel(
+            SavedStateHandle(mapOf("deckId" to 1L, *arguments)),
+            decks,
+            combos,
+            FakeCardRepository(),
+            matchups,
+            RefreshCardDataUseCase(decks, FakeCardRepository(), FakeCardDataSource()),
+            noPrices,
+            FakeCardPriceCache(),
+        )
         keepActive(viewModel.uiState)
         return viewModel.uiState.value
     }

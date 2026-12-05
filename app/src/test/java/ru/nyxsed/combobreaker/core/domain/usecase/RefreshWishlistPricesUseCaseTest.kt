@@ -1,0 +1,79 @@
+package ru.nyxsed.combobreaker.core.domain.usecase
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
+import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
+import ru.nyxsed.combobreaker.core.domain.price.PriceRange
+import ru.nyxsed.combobreaker.core.model.PriceListing
+import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
+import java.time.LocalDate
+
+class RefreshWishlistPricesUseCaseTest {
+
+    private class FakeShop : CardPriceSource {
+        override val shopName = "Shop"
+        override fun offersPageUrl(cardName: String) = "https://shop.test/offers"
+        override fun salesPageUrl(cardName: String) = "https://shop.test/sales"
+        val offers = mutableMapOf<String, AppResult<List<PriceListing>>>()
+        val offered = mutableListOf<String>()
+        val sold = mutableListOf<String>()
+
+        override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> {
+            offered += cardName
+            return offers[cardName] ?: AppResult.Success(emptyList())
+        }
+
+        override suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult> {
+            sold += cardName
+            return AppResult.Success(SalesResult(emptyList()))
+        }
+    }
+
+    private val shop = FakeShop()
+    private val cache = FakeCardPriceCache()
+    private val refresh = RefreshWishlistPricesUseCase(shop, cache)
+
+    @Test
+    fun `the offers of every card are asked from the shop and saved without Scryfall`() = runTest {
+        shop.offers["Opt"] = AppResult.Success(listOf(PriceListing(100, "M20 NM"), PriceListing(300, "m20")))
+        shop.offers["Shock"] = AppResult.Success(listOf(PriceListing(500, "FOIL M20")))
+
+        val update = refresh(listOf("Opt", "Shock"))
+
+        assertEquals(listOf("Opt", "Shock"), shop.offered)
+        assertTrue(shop.sold.isEmpty())
+        assertEquals(2, update.updated)
+        assertEquals(0, update.failed)
+        assertEquals(CardPriceRanges(PriceRange(200, 200), null), cache.saved[0].second)
+        assertEquals(CardPriceRanges(null, PriceRange(500, 500)), cache.saved[1].second)
+    }
+
+    @Test
+    fun `a card that could not be asked does not stop the others`() = runTest {
+        shop.offers["Opt"] = AppResult.Failure(AppError.Network)
+        shop.offers["Shock"] = AppResult.Success(listOf(PriceListing(500, "M20")))
+
+        val update = refresh(listOf("Opt", "Shock"))
+
+        assertEquals(listOf("Opt", "Shock"), shop.offered)
+        assertEquals(1, update.updated)
+        assertEquals(1, update.failed)
+        assertEquals(AppError.Network, update.firstError)
+        assertEquals(listOf("Shock"), cache.saved.map { it.first })
+    }
+
+    @Test
+    fun `no offers remove the earlier prices`() = runTest {
+        shop.offers["Opt"] = AppResult.Success(emptyList())
+
+        refresh(listOf("Opt"))
+
+        assertEquals(listOf<Pair<String, CardPriceRanges?>>("Opt" to null), cache.saved)
+    }
+}

@@ -10,6 +10,8 @@ data class BackupContents(
     val analyses: Int = 0,
     /** Local metagames of formats. */
     val metagames: Int = 0,
+    /** Cards of the wish list. */
+    val wishlist: Int = 0,
 )
 
 /** A backup written as text, ready to be saved to a file. */
@@ -33,7 +35,13 @@ enum class DuplicateDecks {
 }
 
 /** @param skippedMetagames left out because the library has its own for those formats. */
-data class ImportReport(val added: BackupContents, val skippedDecks: Int, val skippedMetagames: Int = 0)
+data class ImportReport(
+    val added: BackupContents,
+    val skippedDecks: Int,
+    val skippedMetagames: Int = 0,
+    /** Wish list cards left out because the list already has a card of that name. */
+    val skippedWishlist: Int = 0,
+)
 
 sealed interface BackupProblem {
     /** The file is not a backup of this app. */

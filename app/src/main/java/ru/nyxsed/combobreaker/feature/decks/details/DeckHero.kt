@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -64,14 +63,10 @@ internal fun DeckHero(
             .testTag(DeckDetailsTestTags.HERO),
     ) {
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Bottom) {
-                DeckFaceImage(faceCards, deck.name, width = 116.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // The icon buttons are larger than their icons: the shift puts the icons in line with the text.
-                    Row(
-                        Modifier.offset(x = (-14).dp, y = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                    ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    DeckFaceImage(faceCards, deck.name, width = 116.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         deck.source.externalUrl?.let { url ->
                             ThemedIconButton(onClick = { uriHandler.openUri(url) }) {
                                 Icon(
@@ -89,6 +84,8 @@ internal fun DeckHero(
                             )
                         }
                     }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         deck.name,
                         style = MaterialTheme.typography.headlineSmall,

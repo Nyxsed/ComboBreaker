@@ -18,12 +18,15 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
+import ru.nyxsed.combobreaker.core.domain.price.PriceRange
 import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
 import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.PriceListing
 import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
+import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
 import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeComboRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
@@ -57,6 +60,7 @@ class CardDetailsPricesTest {
 
     private val shop = ControlledShop()
     private val decks = FakeDeckRepository()
+    private val cache = FakeCardPriceCache()
 
     @Before
     fun setUp() {
@@ -72,6 +76,7 @@ class CardDetailsPricesTest {
             FakeMatchupRepository(),
             RefreshCardDataUseCase(decks, FakeCardRepository(), FakeCardDataSource()),
             FindCardPricesUseCase(shop, NoSets, TestData.CLOCK),
+            cache,
         )
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         return viewModel
@@ -83,6 +88,60 @@ class CardDetailsPricesTest {
 
         assertEquals(CardPricesState.Idle, viewModel.prices.value)
         assertTrue(shop.names.isEmpty())
+    }
+
+    @Test
+    fun `the prices saved earlier are shown before a new search`() = runTest {
+        val saved = CardPriceRanges(PriceRange(900, 1200), foil = PriceRange(3000, 3000))
+        cache.saveRanges("Field of the Dead", saved)
+
+        val viewModel = viewModel()
+
+        assertEquals(saved, viewModel.cachedRanges.value)
+        assertEquals(CardPricesState.Idle, viewModel.prices.value)
+    }
+
+    @Test
+    fun `the answer of the search is saved and replaces the earlier prices`() = runTest {
+        cache.saveRanges("Field of the Dead", CardPriceRanges(PriceRange(1, 2), null))
+        val viewModel = viewModel()
+
+        viewModel.onFindPrices()
+        shop.offers.complete(AppResult.Success(listOf(PriceListing(1200, "M20"), PriceListing(1400, "m20"))))
+
+        assertEquals(CardPriceRanges(PriceRange(1300, 1300), null), cache.saved.last().second)
+        assertEquals(cache.saved.last().second, viewModel.cachedRanges.value)
+    }
+
+    @Test
+    fun `the prices are saved again when the sets regroup them`() = runTest {
+        val offer = PriceListing(1200, "M20 NM")
+        shop.offers = CompletableDeferred(AppResult.Success(listOf(offer)))
+        val sets = CompletableDeferred<AppResult<List<CardSet>>>()
+        val viewModel = CardDetailsViewModel(
+            SavedStateHandle(mapOf("deckId" to 1L, "cardId" to 10L)),
+            decks,
+            FakeComboRepository(),
+            FakeCardRepository(),
+            FakeMatchupRepository(),
+            RefreshCardDataUseCase(decks, FakeCardRepository(), FakeCardDataSource()),
+            FindCardPricesUseCase(
+                shop,
+                object : CardSetSource {
+                    override suspend fun setsOf(cardName: String) = sets.await()
+                },
+                TestData.CLOCK,
+            ),
+            cache,
+        )
+        viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+
+        viewModel.onFindPrices()
+        assertEquals(1, cache.saved.size)
+
+        sets.complete(AppResult.Success(listOf(CardSet("m20", "Core Set 2020"))))
+
+        assertEquals(2, cache.saved.size)
     }
 
     @Test
@@ -139,6 +198,7 @@ class CardDetailsPricesTest {
                 },
                 TestData.CLOCK,
             ),
+            cache,
         )
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
 

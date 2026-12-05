@@ -27,7 +27,14 @@ class CardDetailsLayoutTest {
     private fun show(card: Card) {
         composeRule.setContent {
             ComboBreakerTheme {
-                CardDetailsContent(UiState.Success(CardDetails(card, emptyList())), onNavigateBack = {}, onRetry = {}, prices = CardPricesState.Idle, onFindPrices = {})
+                CardDetailsContent(
+                    UiState.Success(CardDetails(card, emptyList())),
+                    onNavigateBack = {},
+                    onRetry = {},
+                    prices = CardPricesState.Idle,
+                    onFindPrices = {},
+                    onAddToWishlist = {},
+                )
             }
         }
     }
