@@ -135,7 +135,7 @@ class RoomBackupRepository @Inject constructor(
         val used = decks.flatMapTo(mutableSetOf()) { it.mentionedCards() }
         val cards = dao.cards().filter { it.id in used }.map { it.toBackup() }
         val metagames = dao.metagames().map { BackupMetagame(it.format, it.text, it.updatedAt) }
-        val wishlist = dao.wishlist().map { BackupWishlistItem(it.cardName, it.quantity) }
+        val wishlist = dao.wishlist().map { BackupWishlistItem(it.cardName, it.quantity, it.printing) }
         return BackupFile(
             createdAt = clock.millis(),
             cards = cards,
@@ -223,7 +223,7 @@ class RoomBackupRepository @Inject constructor(
         // A card that is already in the wish list keeps its own number of copies.
         val listed = library.wishlist.mapTo(mutableSetOf()) { it.name.trim().lowercase() }
         val wishlist = file.wishlist.filterNot { it.name.trim().lowercase() in listed }
-        dao.insertWishlist(wishlist.map { WishlistItemEntity(cardName = it.name.trim(), quantity = it.quantity) })
+        dao.insertWishlist(wishlist.map { WishlistItemEntity(cardName = it.name.trim(), quantity = it.quantity, printing = it.printing) })
         return ImportReport(
             added = BackupContents(
                 decks = decks.size,

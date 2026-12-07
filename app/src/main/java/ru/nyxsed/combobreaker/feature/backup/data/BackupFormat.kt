@@ -50,9 +50,9 @@ data class BackupFile(
 @Serializable
 data class BackupMetagame(val format: DeckFormat, val text: String, val updatedAt: Long)
 
-/** A card of the wish list: the exact name and how many copies are needed. */
+/** A card of the wish list: the exact name, how many copies are needed and the printing, if chosen. */
 @Serializable
-data class BackupWishlistItem(val name: String, val quantity: Int)
+data class BackupWishlistItem(val name: String, val quantity: Int, val printing: String? = null)
 
 @Serializable
 data class BackupCard(

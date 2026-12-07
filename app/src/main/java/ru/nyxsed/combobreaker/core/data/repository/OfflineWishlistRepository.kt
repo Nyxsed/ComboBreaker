@@ -20,7 +20,7 @@ class OfflineWishlistRepository @Inject constructor(
     private val dao = db.wishlistDao()
 
     override val items: Flow<List<WishlistItem>> = dao.observeAll()
-        .map { rows -> rows.map { WishlistItem(it.cardName, it.quantity) } }
+        .map { rows -> rows.map { WishlistItem(it.cardName, it.quantity, it.printing) } }
         .mapLocalErrors()
 
     override suspend fun add(cardName: String): AppResult<Unit> = localCall<Unit> {
@@ -34,6 +34,15 @@ class OfflineWishlistRepository @Inject constructor(
         val name = cardName.trim()
         if (name.isNotEmpty()) {
             if (quantity <= 0) dao.delete(name) else dao.setQuantity(name, quantity)
+        }
+    }
+
+    override suspend fun replaceAll(items: List<WishlistItem>): AppResult<Unit> = localCall<Unit> {
+        db.withTransaction {
+            dao.deleteAll()
+            items.forEach {
+                dao.insert(WishlistItemEntity(cardName = it.name, quantity = it.quantity, printing = it.printing))
+            }
         }
     }
 

@@ -948,6 +948,12 @@
     <string name="wishlist_less_copies">Fewer copies</string>
     <string name="wishlist_update_prices">Update prices</string>
     <string name="wishlist_updating_prices">Updating prices…</string>
+    <string name="wishlist_edit_text">Edit as text</string>
+    <string name="wishlist_text_title">Wish list as text</string>
+    <string name="wishlist_text_hint">One card per line: 1 Abrupt Decay (RTR) 141</string>
+    <string name="wishlist_text_unrecognized">Lines not understood:\n%1$s</string>
+    <string name="wishlist_text_replace">Replace list</string>
+    <string name="wishlist_text_copy">Copy</string>
     <string name="settings_update_cards">Update data of all cards</string>
     <string name="settings_update_cards_description">Data, legality and rulings of the cards of all decks, from Scryfall.</string>
 

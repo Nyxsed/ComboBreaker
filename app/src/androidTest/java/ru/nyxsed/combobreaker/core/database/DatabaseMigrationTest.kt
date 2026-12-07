@@ -588,6 +588,23 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate18To19_addsThePrintingOfWishListCardsAndKeepsData() {
+        helper.createDatabase(testDbName, 18).apply {
+            execSQL("INSERT INTO wishlist_items (card_name, quantity) VALUES ('Opt', 2)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 19, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_name, quantity, printing FROM wishlist_items").use {
+            it.moveToFirst()
+            assertEquals("Opt", it.getString(0))
+            assertEquals(2, it.getInt(1))
+            assertTrue(it.isNull(2))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

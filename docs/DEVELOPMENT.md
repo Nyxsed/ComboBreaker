@@ -191,6 +191,8 @@ Tokens
 
 Список — таблица `wishlist_items` базы Room: `id` задаёт порядок добавления, `card_name` (уникальный индекс без учёта регистра) и `quantity`. Он переживает перезапуск и входит в экспорт в файл; при импорте карты, название которых уже есть в списке, не добавляются, остальные добавляются со своим количеством. Сбой записи показывается сообщением на экране списка.
 
+Значок карандаша в шапке списка открывает его текстом в формате Moxfield (`1 Abrupt Decay (RTR) 141`, `WishlistText`): текст можно скопировать или отредактировать и заменить им весь список. Издание и пометки фойла хранятся как написаны (колонка `printing`) и входят в экспорт в файл. Стороны двусторонней карты в тексте разделяются ` / `, в приложении — ` // `. Повторы одной карты складываются, издание берётся из первой строки. Пока есть непонятные строки, замена недоступна.
+
 ## Распознавание карт по фото
 
 Пакет `feature/photo`. Значок фотоаппарата открывает окно с выбором «камера или галерея». Он стоит в поле поиска карт (после крестика) и в правом нижнем углу поля списка новой колоды (режим «Текст»); при обновлении колоды его нет.
@@ -1001,6 +1003,8 @@ Data-слой переводит исключения в `AppError`. Для им
 Версия 18 добавила `card_price_ranges` — последнюю показанную строку цен продавцов: `card_key` (первичный ключ, нормализованное название карты), `nonfoil_min`, `nonfoil_max`, `foil_min`, `foil_max` (INTEGER, nullable). Это `@AutoMigration(17, 18)`; существующие данные не меняются (`DatabaseMigrationTest.migrate17To18_addsThePriceCacheAndKeepsData`). Таблица — кэш: в резервную копию она не входит и запрашивается заново. На диаграмме ниже её нет.
 
 Версия 17 добавила `wishlist_items` — список покупок: `id` (первичный ключ, AUTOINCREMENT), `card_name` (TEXT, уникальный индекс без учёта регистра), `quantity` (INTEGER). Это `@AutoMigration(16, 17)`; существующие данные не меняются (`DatabaseMigrationTest.migrate16To17_addsTheWishListAndKeepsData`). На диаграмме ниже этой таблицы нет.
+
+Версия 19 добавила `wishlist_items.printing` (TEXT, может быть NULL) — `@AutoMigration(18, 19)` (`DatabaseMigrationTest.migrate18To19_addsThePrintingOfWishListCardsAndKeepsData`).
 
 Версия 16 добавила `cards.legalities` (TEXT), `cards.scryfall_synced_at`, `cards.rulings_synced_at` (оба INTEGER, nullable) и таблицу `card_rulings`: `id`, `card_id` (FK на `cards`, CASCADE), `source`, `published_at`, `comment`. Это `@AutoMigration(15, 16)`; существующие карты не меняются (`DatabaseMigrationTest.migrate15To16_addsLegalitiesAndRulingsAndKeepsCards`). На диаграмме ниже этих полей и таблицы нет.
 

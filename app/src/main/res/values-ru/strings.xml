@@ -917,6 +917,12 @@
     <string name="wishlist_less_copies">Меньше копий</string>
     <string name="wishlist_update_prices">Обновить цены</string>
     <string name="wishlist_updating_prices">Обновляем цены…</string>
+    <string name="wishlist_edit_text">Редактировать текстом</string>
+    <string name="wishlist_text_title">Список покупок текстом</string>
+    <string name="wishlist_text_hint">Одна карта на строку: 1 Abrupt Decay (RTR) 141</string>
+    <string name="wishlist_text_unrecognized">Непонятные строки:\n%1$s</string>
+    <string name="wishlist_text_replace">Заменить список</string>
+    <string name="wishlist_text_copy">Копировать</string>
     <string name="settings_update_cards">Обновить данные всех карт</string>
     <string name="settings_update_cards_description">Данные, легальность и рулинги карт всех колод из Scryfall.</string>
 

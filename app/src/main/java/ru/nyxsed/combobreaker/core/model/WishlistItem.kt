@@ -11,4 +11,6 @@ data class WishlistItem(
     /** The exact name of the card, as Scryfall writes it. */
     val name: String,
     val quantity: Int = 1,
+    /** The printing as a text list writes it, `(RTR) 141 *F*`; `null` when any printing will do. */
+    val printing: String? = null,
 )

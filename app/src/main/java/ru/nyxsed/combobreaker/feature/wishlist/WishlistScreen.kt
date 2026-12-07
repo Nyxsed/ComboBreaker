@@ -2,12 +2,14 @@ package ru.nyxsed.combobreaker.feature.wishlist
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,19 +18,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,14 +61,20 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.PricePalette
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.wishlist.WishlistText
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.WishlistItem
+import ru.nyxsed.combobreaker.core.ui.copyToClipboard
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 
 object WishlistTestTags {
     const val LIST = "wishlist_list"
     const val UPDATE_PRICES = "wishlist_update_prices"
+    const val EDIT_TEXT = "wishlist_edit_text"
+    const val TEXT_FIELD = "wishlist_text_field"
+    const val TEXT_COPY = "wishlist_text_copy"
+    const val TEXT_REPLACE = "wishlist_text_replace"
     fun item(name: String) = "wishlist_item_$name"
     fun less(name: String) = "wishlist_less_$name"
     fun more(name: String) = "wishlist_more_$name"
@@ -71,6 +86,7 @@ data class WishlistActions(
     val onMore: (WishlistItem) -> Unit = {},
     val onLess: (WishlistItem) -> Unit = {},
     val onUpdatePrices: () -> Unit = {},
+    val onReplace: (List<WishlistItem>) -> Unit = {},
     val onErrorShown: () -> Unit = {},
 )
 
@@ -93,6 +109,7 @@ fun WishlistScreen(
             onMore = viewModel::onMore,
             onLess = viewModel::onLess,
             onUpdatePrices = viewModel::onUpdatePrices,
+            onReplace = viewModel::onReplace,
             onErrorShown = viewModel::onErrorShown,
         ),
     )
@@ -125,9 +142,28 @@ fun WishlistContent(
             actions.onErrorShown()
         }
     }
+    var isTextShown by rememberSaveable { mutableStateOf(false) }
+    if (isTextShown) {
+        WishlistTextDialog(
+            items = items,
+            onReplace = {
+                actions.onReplace(it)
+                isTextShown = false
+            },
+            onDismiss = { isTextShown = false },
+        )
+    }
     ScreenScaffold(
         title = stringResource(R.string.wishlist_title),
         onNavigateBack = actions.onNavigateBack,
+        actions = {
+            ThemedIconButton(
+                onClick = { isTextShown = true },
+                modifier = Modifier.testTag(WishlistTestTags.EDIT_TEXT),
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.wishlist_edit_text))
+            }
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         if (items.isEmpty()) {
@@ -160,6 +196,70 @@ fun WishlistContent(
             }
         }
     }
+}
+
+/** The whole list as text: it can be copied out, or edited and put in place of the list. */
+@Composable
+private fun WishlistTextDialog(
+    items: List<WishlistItem>,
+    onReplace: (List<WishlistItem>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val label = stringResource(R.string.wishlist_title)
+    var text by rememberSaveable { mutableStateOf(WishlistText.format(items)) }
+    val parsed = remember(text) { WishlistText.parse(text) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wishlist_text_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    supportingText = {
+                        Text(stringResource(R.string.wishlist_text_hint))
+                    },
+                    isError = parsed.unrecognizedLines.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .testTag(WishlistTestTags.TEXT_FIELD),
+                )
+                if (parsed.unrecognizedLines.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.wishlist_text_unrecognized,
+                            parsed.unrecognizedLines.take(3).joinToString("\n"),
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            // An unread line would be a card lost from the list, so nothing is replaced until all are read.
+            TextButton(
+                onClick = { onReplace(parsed.items) },
+                enabled = parsed.unrecognizedLines.isEmpty(),
+                modifier = Modifier.testTag(WishlistTestTags.TEXT_REPLACE),
+            ) {
+                Text(stringResource(R.string.wishlist_text_replace))
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(
+                    onClick = { context.copyToClipboard(label, text) },
+                    modifier = Modifier.testTag(WishlistTestTags.TEXT_COPY),
+                ) {
+                    Text(stringResource(R.string.wishlist_text_copy))
+                }
+            }
+        },
+    )
 }
 
 /**

@@ -76,6 +76,16 @@ class OfflineWishlistRepositoryTest {
     }
 
     @Test
+    fun `the whole list can be replaced, keeping the printings and the order`() = runBlocking {
+        wishlist.add("Opt")
+        val replacement = listOf(WishlistItem("Shock", 2, "(M21) 159"), WishlistItem("Opt", 1))
+
+        assertTrue(wishlist.replaceAll(replacement) is AppResult.Success)
+
+        assertEquals(replacement, wishlist.items.first())
+    }
+
+    @Test
     fun `a card name is matched without regard to case`() = runBlocking {
         wishlist.add("Opt")
         wishlist.add("opt")

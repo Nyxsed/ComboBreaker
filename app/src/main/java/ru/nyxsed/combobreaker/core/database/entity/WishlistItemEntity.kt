@@ -20,4 +20,5 @@ data class WishlistItemEntity(
     @ColumnInfo(name = "card_name", collate = ColumnInfo.NOCASE)
     val cardName: String,
     val quantity: Int,
+    val printing: String? = null,
 )

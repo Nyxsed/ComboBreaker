@@ -14,4 +14,7 @@ interface WishlistRepository {
 
     /** Sets how many copies are needed; zero or less removes the card from the list. */
     suspend fun setQuantity(cardName: String, quantity: Int): AppResult<Unit>
+
+    /** Replaces the whole list with [items], in their order; the names must not repeat. */
+    suspend fun replaceAll(items: List<WishlistItem>): AppResult<Unit>
 }

@@ -24,4 +24,7 @@ interface WishlistDao {
 
     @Query("DELETE FROM wishlist_items WHERE card_name = :cardName")
     suspend fun delete(cardName: String)
+
+    @Query("DELETE FROM wishlist_items")
+    suspend fun deleteAll()
 }

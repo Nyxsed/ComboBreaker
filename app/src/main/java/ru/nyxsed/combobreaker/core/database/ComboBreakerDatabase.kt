@@ -56,7 +56,7 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
         WishlistItemEntity::class,
         CardPriceRangeEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -92,6 +92,8 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
         AutoMigration(from = 16, to = 17),
         // v18: the last price ranges read from the shop (new table only).
         AutoMigration(from = 17, to = 18),
+        // v19: the printing of a wish list card, kept from a text list.
+        AutoMigration(from = 18, to = 19),
     ],
 )
 @TypeConverters(InstantConverter::class)

@@ -55,6 +55,9 @@ class WishlistViewModel @Inject constructor(
     /** The last copy taken away removes the card from the list. */
     fun onLess(item: WishlistItem) = change { wishlist.setQuantity(item.name, item.quantity - 1) }
 
+    /** Replaces the list with the cards of a text list that was read without unknown lines. */
+    fun onReplace(items: List<WishlistItem>) = change { wishlist.replaceAll(items) }
+
     /** Asks the shop for the prices of every card of the list, one by one. */
     fun onUpdatePrices() {
         if (_updatingPrices.value) return
