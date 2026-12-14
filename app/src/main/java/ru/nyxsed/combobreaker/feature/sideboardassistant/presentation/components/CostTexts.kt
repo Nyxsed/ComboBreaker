@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.ui.formatAsLocalDateTime
@@ -59,13 +60,15 @@ fun costEstimateText(
 ): String {
     if (estimate == null) return stringResource(R.string.ai_cost_unknown)
     val lines = mutableListOf(
-        stringResource(
-            R.string.ai_cost_estimate_input,
+        pluralStringResource(
+            R.plurals.ai_cost_estimate_input,
+            estimate.inputTokens,
             formatMoney(estimate.inputUsd, display),
             estimate.inputTokens,
         ),
-        stringResource(
-            R.string.ai_cost_estimate_output,
+        pluralStringResource(
+            R.plurals.ai_cost_estimate_output,
+            estimate.maxOutputTokens,
             formatMoney(estimate.maxOutputUsd, display),
             estimate.maxOutputTokens,
         ),

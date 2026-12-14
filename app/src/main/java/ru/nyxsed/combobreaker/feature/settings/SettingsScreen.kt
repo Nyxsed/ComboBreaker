@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalUriHandler
@@ -26,7 +29,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -36,6 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.BuildConfig
 import ru.nyxsed.combobreaker.R
+import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
@@ -43,8 +51,10 @@ import ru.nyxsed.combobreaker.core.designsystem.theme.CoffeePalette
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.message
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
+import ru.nyxsed.combobreaker.core.model.AppStorageInfo
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.ui.UiState
+import ru.nyxsed.combobreaker.core.ui.formatBytes
 
 object SettingsTestTags {
     const val APPEARANCE = "settings_appearance"
@@ -52,6 +62,9 @@ object SettingsTestTags {
     const val METAGAME = "settings_metagame"
     const val BACKUP = "settings_backup"
     const val UPDATE_CARDS = "settings_update_cards"
+    const val CARD_IMAGES = "settings_card_images"
+    const val CLEAR_IMAGES = "settings_clear_images"
+    const val DATABASE = "settings_database"
     const val COFFEE = "settings_coffee"
 }
 
@@ -66,9 +79,11 @@ fun SettingsScreen(
     onOpenBackup: () -> Unit,
     viewModel: AppearanceViewModel = hiltViewModel(),
     cardUpdateViewModel: CardUpdateViewModel = hiltViewModel(),
+    storageViewModel: StorageViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cardUpdate by cardUpdateViewModel.uiState.collectAsStateWithLifecycle()
+    val storage by storageViewModel.uiState.collectAsStateWithLifecycle()
     SettingsContent(
         theme = (state.settings as? UiState.Success)?.data?.theme,
         onNavigateBack = onNavigateBack,
@@ -79,6 +94,9 @@ fun SettingsScreen(
         cardUpdate = cardUpdate,
         onUpdateCards = cardUpdateViewModel::onUpdate,
         onCancelCardUpdate = cardUpdateViewModel::onCancel,
+        storage = storage,
+        onClearImages = storageViewModel::onClearImages,
+        onStorageErrorShown = storageViewModel::onErrorShown,
     )
 }
 
@@ -94,10 +112,25 @@ fun SettingsContent(
     cardUpdate: CardUpdateUiState = CardUpdateUiState(),
     onUpdateCards: () -> Unit = {},
     onCancelCardUpdate: () -> Unit = {},
+    storage: StorageUiState = StorageUiState(),
+    onClearImages: () -> Unit = {},
+    onStorageErrorShown: () -> Unit = {},
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val storageError = storage.error
+    val storageErrorMessage = if (storageError != null) storageError.message() else null
+    LaunchedEffect(storageErrorMessage) {
+        if (storageErrorMessage != null) {
+            snackbarHostState.showSnackbar(storageErrorMessage)
+            onStorageErrorShown()
+        }
+    }
+    var showClearImagesDialog by remember { mutableStateOf(false) }
+
     ScreenScaffold(
         title = stringResource(R.string.settings_title),
         onNavigateBack = onNavigateBack,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
             Modifier
@@ -133,6 +166,7 @@ fun SettingsContent(
                 tag = SettingsTestTags.BACKUP,
             )
             CardUpdateEntry(cardUpdate, onUpdateCards, onCancelCardUpdate)
+            StorageEntries(storage, onClearImages = { showClearImagesDialog = true })
             SectionHeader(stringResource(R.string.settings_section_about))
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_local_data)) },
@@ -141,6 +175,52 @@ fun SettingsContent(
             CoffeeButton()
         }
     }
+
+    if (showClearImagesDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearImagesDialog = false },
+            title = { Text(stringResource(R.string.settings_storage_clear_images_title)) },
+            text = { Text(stringResource(R.string.settings_storage_clear_images_message)) },
+            confirmButton = {
+                DestructiveButton(
+                    onClick = {
+                        showClearImagesDialog = false
+                        onClearImages()
+                    },
+                ) { Text(stringResource(R.string.action_clear)) }
+            },
+            dismissButton = {
+                TertiaryButton(onClick = { showClearImagesDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+/** Sizes of the card images cache and the database; only the images can be cleared. */
+@Composable
+private fun StorageEntries(state: StorageUiState, onClearImages: () -> Unit) {
+    val info = state.info
+    val size = info?.let { formatBytes(it.cardImagesBytes) }
+        ?: stringResource(R.string.settings_storage_calculating)
+    ListItem(
+        modifier = Modifier.testTag(SettingsTestTags.CARD_IMAGES),
+        headlineContent = { Text(stringResource(R.string.settings_storage_card_images, size)) },
+        trailingContent = {
+            TertiaryButton(
+                onClick = onClearImages,
+                enabled = !state.isClearing && info != null && info.cardImagesBytes > 0L,
+                modifier = Modifier.testTag(SettingsTestTags.CLEAR_IMAGES),
+            ) { Text(stringResource(R.string.action_clear)) }
+        },
+    )
+    val databaseSize = info?.let { formatBytes(it.databaseBytes) }
+        ?: stringResource(R.string.settings_storage_calculating)
+    ListItem(
+        modifier = Modifier.testTag(SettingsTestTags.DATABASE),
+        headlineContent = { Text(stringResource(R.string.settings_storage_database, databaseSize)) },
+    )
 }
 
 /** Asks Scryfall about all cards of the decks: their data, legality and rulings. */
@@ -248,6 +328,7 @@ private fun SettingsPreview() {
             onOpenAiSettings = {},
             onOpenMetagame = {},
             onOpenBackup = {},
+            storage = StorageUiState(info = AppStorageInfo(cardImagesBytes = 12_800, databaseBytes = 2_500_000)),
         )
     }
 }

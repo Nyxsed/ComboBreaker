@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -79,6 +80,9 @@ class DeckEditorFlowTest {
     lateinit var scryfall: TestCardDataSource
 
     private fun string(@StringRes id: Int, vararg args: Any) = composeRule.activity.getString(id, *args)
+
+    private fun plural(@PluralsRes id: Int, count: Int, vararg args: Any) =
+        composeRule.activity.resources.getQuantityString(id, count, *args)
 
     @Before
     fun setUp() {
@@ -350,7 +354,7 @@ class DeckEditorFlowTest {
 
         // Four cards are not a Pauper deck: the one place the rules are reported is after an update.
         waitForText(string(R.string.validation_title))
-        composeRule.onNode(hasText(string(R.string.issue_too_few_cards, 4, 60), substring = true)).assertExists()
+        composeRule.onNode(hasText(plural(R.plurals.issue_too_few_cards, 4, 4, 60), substring = true)).assertExists()
         composeRule.onNodeWithText(string(R.string.diff_close)).performClick()
         assertEquals(listOf("Linked Elf"), runBlocking { decks.observeDeckCards(deckId).first() }.map { it.card.name })
     }
@@ -374,7 +378,7 @@ class DeckEditorFlowTest {
         composeRule.onAllNodesWithText(string(R.string.diff_apply)).onLast().performClick()
 
         // The result lists what the new version breaks.
-        waitForText(string(R.string.issue_too_few_cards, 4, 60))
+        waitForText(plural(R.plurals.issue_too_few_cards, 4, 4, 60))
         composeRule.onNodeWithText(string(R.string.import_done_open)).performClick()
         waitForTag(DeckDetailsTestTags.MENU)
         assertEquals(listOf("Linked Elf"), runBlocking { decks.observeDeckCards(deckId).first() }.map { it.card.name })

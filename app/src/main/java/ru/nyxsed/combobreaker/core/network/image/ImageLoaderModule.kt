@@ -42,7 +42,7 @@ object ImageLoaderModule {
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(context.cacheDir.resolve(CACHE_DIR))
+                    .directory(context.cacheDir.resolve(CARD_IMAGE_CACHE_DIR))
                     .maxSizeBytes(CACHE_SIZE_BYTES)
                     .build()
             }
@@ -51,6 +51,8 @@ object ImageLoaderModule {
 
     /** At most two requests per second. */
     private const val SCRYFALL_INTERVAL_MILLIS = 500L
-    private const val CACHE_DIR = "card_images"
     private const val CACHE_SIZE_BYTES = 200L * 1024 * 1024
 }
+
+/** Directory under `cacheDir` where Coil keeps the pictures of cards. */
+internal const val CARD_IMAGE_CACHE_DIR = "card_images"

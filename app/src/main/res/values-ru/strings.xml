@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian translation of values/strings.xml. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Common actions and statuses -->
     <string name="action_back">Назад</string>
     <string name="action_retry">Повторить</string>
@@ -511,8 +511,18 @@
     <string name="ai_settings_rate">Рублей за доллар</string>
     <string name="ai_settings_rate_hint">Введите курс сами, например курс вашей карты. Приложение его не загружает и не обновляет.</string>
     <string name="ai_cost_unknown">Цена этой модели приложению неизвестна.</string>
-    <string name="ai_cost_estimate_input">Запрос: примерно %1$s (около %2$d токенов, без скидки за кэш).</string>
-    <string name="ai_cost_estimate_output">Ответ: не больше %1$s (лимит %2$d токенов; короткий ответ дешевле).</string>
+    <plurals name="ai_cost_estimate_input">
+        <item quantity="one">Запрос: примерно %1$s (около %2$d токена, без скидки за кэш).</item>
+        <item quantity="few">Запрос: примерно %1$s (около %2$d токенов, без скидки за кэш).</item>
+        <item quantity="many">Запрос: примерно %1$s (около %2$d токенов, без скидки за кэш).</item>
+        <item quantity="other">Запрос: примерно %1$s (около %2$d токена, без скидки за кэш).</item>
+    </plurals>
+    <plurals name="ai_cost_estimate_output">
+        <item quantity="one">Ответ: не больше %1$s (лимит %2$d токен; короткий ответ дешевле).</item>
+        <item quantity="few">Ответ: не больше %1$s (лимит %2$d токена; короткий ответ дешевле).</item>
+        <item quantity="many">Ответ: не больше %1$s (лимит %2$d токенов; короткий ответ дешевле).</item>
+        <item quantity="other">Ответ: не больше %1$s (лимит %2$d токена; короткий ответ дешевле).</item>
+    </plurals>
     <string name="ai_cost_estimate_total">Всего: не больше примерно %1$s.</string>
     <string name="ai_cost_peak_now">Сейчас часы пик: повышенная цена действует до %1$s.</string>
     <string name="ai_cost_regular_now">Сейчас обычная цена. Часы пик начнутся %1$s.</string>
@@ -840,7 +850,7 @@
     <string name="diff_removed">УДАЛЕНО</string>
     <string name="diff_changed">ИЗМЕНЕНО КОЛИЧЕСТВО</string>
     <string name="diff_line">%1$s (%2$s)</string>
-    <string name="diff_more">…и ещё %1$d</string>
+    <string name="diff_more" tools:ignore="PluralsCandidate">…и ещё %1$d</string>
     <string name="diff_note">Заметки, матчапы и планы сайдборда сохранятся. Карты, которых нет в источнике, будут удалены, в том числе добавленные вручную.</string>
     <string name="import_unchanged">В картах ничего не изменилось: колода уже совпадает с источником.</string>
     <string name="import_warning_cards_not_found">В Scryfall нет карт с такими названиями, поэтому их не удалось проверить: %1$s</string>
@@ -851,7 +861,7 @@
     <string name="deck_action_compare">Сравнить с источником</string>
     <string name="card_refresh_done">Данные карт обновлены: %1$d.</string>
     <string name="card_refresh_not_found">Нет в Scryfall (%1$d): %2$s.</string>
-    <string name="card_refresh_rulings_failed">Рулинги %1$d карт загрузить не удалось.</string>
+    <string name="card_refresh_rulings_failed">Не удалось загрузить рулинги для карт: %1$d.</string>
     <string name="busy_refreshing">Загрузка данных карт из Scryfall: %1$d из %2$d</string>
     <string name="busy_refreshing_start">Загрузка данных карт из Scryfall…</string>
     <string name="busy_comparing">Чтение колоды из источника…</string>
@@ -870,18 +880,48 @@
     <string name="validation_ok_details">Ничто не нарушает правила формата.</string>
     <string name="validation_errors">Замечаний: %1$d</string>
     <string name="validation_unchecked">Проверена не полностью</string>
-    <string name="issue_too_few_cards">В основной колоде %1$d карт, формат требует не меньше %2$d.</string>
-    <string name="issue_wrong_size">В колоде %1$d карт, формат требует ровно %2$d (вместе с командирами).</string>
-    <string name="issue_sideboard_too_large">В сайдборде (вместе с компаньоном) %1$d карт, допустимо не больше %2$d.</string>
+    <plurals name="issue_too_few_cards">
+        <item quantity="one">В основной колоде %1$d карта, формат требует не меньше %2$d.</item>
+        <item quantity="few">В основной колоде %1$d карты, формат требует не меньше %2$d.</item>
+        <item quantity="many">В основной колоде %1$d карт, формат требует не меньше %2$d.</item>
+        <item quantity="other">В основной колоде %1$d карты, формат требует не меньше %2$d.</item>
+    </plurals>
+    <plurals name="issue_wrong_size">
+        <item quantity="one">В колоде %1$d карта, формат требует ровно %2$d (вместе с командирами).</item>
+        <item quantity="few">В колоде %1$d карты, формат требует ровно %2$d (вместе с командирами).</item>
+        <item quantity="many">В колоде %1$d карт, формат требует ровно %2$d (вместе с командирами).</item>
+        <item quantity="other">В колоде %1$d карты, формат требует ровно %2$d (вместе с командирами).</item>
+    </plurals>
+    <plurals name="issue_sideboard_too_large">
+        <item quantity="one">В сайдборде (вместе с компаньоном) %1$d карта, допустимо не больше %2$d.</item>
+        <item quantity="few">В сайдборде (вместе с компаньоном) %1$d карты, допустимо не больше %2$d.</item>
+        <item quantity="many">В сайдборде (вместе с компаньоном) %1$d карт, допустимо не больше %2$d.</item>
+        <item quantity="other">В сайдборде (вместе с компаньоном) %1$d карты, допустимо не больше %2$d.</item>
+    </plurals>
     <string name="issue_commanders_exact">Командиров: %1$d, формат требует %2$d.</string>
     <string name="issue_commanders_range">Командиров: %1$d, формат требует от %2$d до %3$d.</string>
     <string name="issue_signature_spell">Фирменных заклинаний: %1$d, формат требует ровно одно.</string>
-    <string name="issue_copies">%1$s: копий %2$d, допустимо не больше %3$d.</string>
+    <plurals name="issue_copies">
+        <item quantity="one">%1$s: %2$d копия, допустимо не больше %3$d.</item>
+        <item quantity="few">%1$s: %2$d копии, допустимо не больше %3$d.</item>
+        <item quantity="many">%1$s: %2$d копий, допустимо не больше %3$d.</item>
+        <item quantity="other">%1$s: %2$d копии, допустимо не больше %3$d.</item>
+    </plurals>
     <string name="issue_banned">%1$s запрещена в этом формате.</string>
     <string name="issue_not_legal">%1$s не разрешена в этом формате.</string>
-    <string name="issue_restricted">%1$s ограничена: копий %2$d, разрешена одна.</string>
+    <plurals name="issue_restricted">
+        <item quantity="one">%1$s ограничена: %2$d копия, разрешена одна.</item>
+        <item quantity="few">%1$s ограничена: %2$d копии, разрешена одна.</item>
+        <item quantity="many">%1$s ограничена: %2$d копий, разрешена одна.</item>
+        <item quantity="other">%1$s ограничена: %2$d копии, разрешена одна.</item>
+    </plurals>
     <string name="issue_color_identity">%1$s не входит в цветовую идентичность командира.</string>
-    <string name="issue_unverified">Не проверено: у %1$d карт нет данных Scryfall (%2$s).</string>
+    <plurals name="issue_unverified">
+        <item quantity="one">Не проверено: у %1$d карты нет данных Scryfall (%2$s).</item>
+        <item quantity="few">Не проверено: у %1$d карт нет данных Scryfall (%2$s).</item>
+        <item quantity="many">Не проверено: у %1$d карт нет данных Scryfall (%2$s).</item>
+        <item quantity="other">Не проверено: у %1$d карт нет данных Scryfall (%2$s).</item>
+    </plurals>
     <string name="legality_legal">Разрешена</string>
     <string name="legality_restricted">Ограничена в этом формате</string>
     <string name="legality_banned">Запрещена в этом формате</string>
@@ -958,6 +998,11 @@
     <string name="wishlist_manual_later">Позже</string>
     <string name="settings_update_cards">Обновить данные всех карт</string>
     <string name="settings_update_cards_description">Данные, легальность и рулинги карт всех колод из Scryfall.</string>
+    <string name="settings_storage_card_images">Кэш картинок: %1$s</string>
+    <string name="settings_storage_database">База данных: %1$s</string>
+    <string name="settings_storage_calculating">подсчёт…</string>
+    <string name="settings_storage_clear_images_title">Очистить кэш картинок?</string>
+    <string name="settings_storage_clear_images_message">Картинки загрузятся снова при следующем показе. Офлайн-картинки пропадут до загрузки.</string>
 
     <string name="matchups_selected">Выбрано: %1$d</string>
     <string name="matchups_select_all">Выбрать все</string>

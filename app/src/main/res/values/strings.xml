@@ -4,7 +4,7 @@
     Strings with translatable="false" are the same in every language (names, formats, examples
     in the syntax understood by the app) and must not be copied into translations.
 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">ComboBreaker</string>
 
     <!-- Common actions and statuses -->
@@ -549,8 +549,14 @@
     <string name="ai_settings_rate">Roubles per dollar</string>
     <string name="ai_settings_rate_hint">Type the rate yourself, e.g. the one of your card. The app does not load or update it.</string>
     <string name="ai_cost_unknown">The app does not know the price of this model.</string>
-    <string name="ai_cost_estimate_input">Request: about %1$s (about %2$d tokens, without the cache discount).</string>
-    <string name="ai_cost_estimate_output">Answer: up to %1$s (the limit is %2$d tokens; a shorter answer costs less).</string>
+    <plurals name="ai_cost_estimate_input">
+        <item quantity="one">Request: about %1$s (about %2$d token, without the cache discount).</item>
+        <item quantity="other">Request: about %1$s (about %2$d tokens, without the cache discount).</item>
+    </plurals>
+    <plurals name="ai_cost_estimate_output">
+        <item quantity="one">Answer: up to %1$s (the limit is %2$d token; a shorter answer costs less).</item>
+        <item quantity="other">Answer: up to %1$s (the limit is %2$d tokens; a shorter answer costs less).</item>
+    </plurals>
     <string name="ai_cost_estimate_total">Total: up to about %1$s.</string>
     <string name="ai_cost_peak_now">It is peak time now: the higher price applies until %1$s.</string>
     <string name="ai_cost_regular_now">The regular price applies now. Peak hours begin %1$s.</string>
@@ -871,7 +877,7 @@
     <string name="diff_removed">REMOVED</string>
     <string name="diff_changed">NUMBER CHANGED</string>
     <string name="diff_line">%1$s (%2$s)</string>
-    <string name="diff_more">…and %1$d more</string>
+    <string name="diff_more" tools:ignore="PluralsCandidate">…and %1$d more</string>
     <string name="diff_note">Notes, matchups and sideboard plans stay. Cards the source does not have are removed, including the ones you added by hand.</string>
     <string name="import_unchanged">Nothing changed in the cards: the deck already matches the source.</string>
     <string name="import_warning_cards_not_found">Scryfall has no card of these names, so they could not be checked: %1$s</string>
@@ -882,7 +888,7 @@
     <string name="deck_action_compare">Compare with source</string>
     <string name="card_refresh_done">Card data updated: %1$d.</string>
     <string name="card_refresh_not_found">Not found on Scryfall (%1$d): %2$s.</string>
-    <string name="card_refresh_rulings_failed">Rulings of %1$d cards could not be loaded.</string>
+    <string name="card_refresh_rulings_failed">Could not load rulings for cards: %1$d.</string>
     <string name="busy_refreshing">Loading card data from Scryfall: %1$d of %2$d</string>
     <string name="busy_refreshing_start">Loading card data from Scryfall…</string>
     <string name="busy_comparing">Reading the deck from its source…</string>
@@ -901,18 +907,36 @@
     <string name="validation_ok_details">Nothing breaks the rules of the format.</string>
     <string name="validation_errors">Issues: %1$d</string>
     <string name="validation_unchecked">Not fully checked</string>
-    <string name="issue_too_few_cards">The main deck has %1$d cards, the format needs at least %2$d.</string>
-    <string name="issue_wrong_size">The deck has %1$d cards, the format needs exactly %2$d (commanders included).</string>
-    <string name="issue_sideboard_too_large">The sideboard (with the companion) has %1$d cards, at most %2$d are allowed.</string>
+    <plurals name="issue_too_few_cards">
+        <item quantity="one">The main deck has %1$d card, the format needs at least %2$d.</item>
+        <item quantity="other">The main deck has %1$d cards, the format needs at least %2$d.</item>
+    </plurals>
+    <plurals name="issue_wrong_size">
+        <item quantity="one">The deck has %1$d card, the format needs exactly %2$d (commanders included).</item>
+        <item quantity="other">The deck has %1$d cards, the format needs exactly %2$d (commanders included).</item>
+    </plurals>
+    <plurals name="issue_sideboard_too_large">
+        <item quantity="one">The sideboard (with the companion) has %1$d card, at most %2$d are allowed.</item>
+        <item quantity="other">The sideboard (with the companion) has %1$d cards, at most %2$d are allowed.</item>
+    </plurals>
     <string name="issue_commanders_exact">Commanders: %1$d, the format needs %2$d.</string>
     <string name="issue_commanders_range">Commanders: %1$d, the format needs %2$d to %3$d.</string>
     <string name="issue_signature_spell">Signature spells: %1$d, the format needs exactly one.</string>
-    <string name="issue_copies">%1$s: %2$d copies, at most %3$d are allowed.</string>
+    <plurals name="issue_copies">
+        <item quantity="one">%1$s: %2$d copy, at most %3$d are allowed.</item>
+        <item quantity="other">%1$s: %2$d copies, at most %3$d are allowed.</item>
+    </plurals>
     <string name="issue_banned">%1$s is banned in this format.</string>
     <string name="issue_not_legal">%1$s is not legal in this format.</string>
-    <string name="issue_restricted">%1$s is restricted: %2$d copies, only one is allowed.</string>
+    <plurals name="issue_restricted">
+        <item quantity="one">%1$s is restricted: %2$d copy, only one is allowed.</item>
+        <item quantity="other">%1$s is restricted: %2$d copies, only one is allowed.</item>
+    </plurals>
     <string name="issue_color_identity">%1$s is outside the color identity of the commander.</string>
-    <string name="issue_unverified">Not checked: %1$d cards have no data from Scryfall (%2$s).</string>
+    <plurals name="issue_unverified">
+        <item quantity="one">Not checked: %1$d card has no data from Scryfall (%2$s).</item>
+        <item quantity="other">Not checked: %1$d cards have no data from Scryfall (%2$s).</item>
+    </plurals>
     <string name="legality_legal">Legal</string>
     <string name="legality_restricted">Restricted in this format</string>
     <string name="legality_banned">Banned in this format</string>
@@ -935,7 +959,7 @@
     <string name="editor_load_more">Show more</string>
     <string name="editor_in_deck">In the deck: %1$d</string>
     <string name="editor_save_errors_title">The deck breaks the rules</string>
-    <string name="editor_save_errors_message">The deck has %1$d issues with the rules of its format. Save it anyway?</string>
+    <string name="editor_save_errors_message">Format rule issues: %1$d. Save anyway?</string>
     <string name="editor_save_anyway">Save anyway</string>
     <string name="editor_keep_editing">Keep editing</string>
     <string name="editor_discard_title">Reset the changes?</string>
@@ -989,13 +1013,18 @@
     <string name="wishlist_manual_later">Later</string>
     <string name="settings_update_cards">Update data of all cards</string>
     <string name="settings_update_cards_description">Data, legality and rulings of the cards of all decks, from Scryfall.</string>
+    <string name="settings_storage_card_images">Card images cache: %1$s</string>
+    <string name="settings_storage_database">Database: %1$s</string>
+    <string name="settings_storage_calculating">calculating…</string>
+    <string name="settings_storage_clear_images_title">Clear the card images cache?</string>
+    <string name="settings_storage_clear_images_message">Card images will be downloaded again the next time they are shown. Offline images will be missing until then.</string>
 
     <string name="matchups_selected">Selected: %1$d</string>
     <string name="matchups_select_all">Select all</string>
     <string name="matchups_bulk_update">Update with AI</string>
     <string name="bulk_title">Update plans</string>
     <string name="bulk_intro">New plans of these matchups (%1$d) will be asked from the AI with the same rules. Each request carries the current plan and the match comments of its own matchup.</string>
-    <string name="bulk_send">Ask for %1$d plans</string>
+    <string name="bulk_send">Ask for plans: %1$d</string>
 
     <!-- Card prices -->
     <string name="card_prices_find">Find price</string>

@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.BadgeStyle
@@ -22,9 +23,9 @@ import ru.nyxsed.combobreaker.core.model.Legality
 /** The issue as one sentence. */
 @Composable
 fun DeckIssue.text(): String = when (this) {
-    is DeckIssue.TooFewCards -> stringResource(R.string.issue_too_few_cards, have, minimum)
-    is DeckIssue.WrongDeckSize -> stringResource(R.string.issue_wrong_size, have, expected)
-    is DeckIssue.SideboardTooLarge -> stringResource(R.string.issue_sideboard_too_large, have, maximum)
+    is DeckIssue.TooFewCards -> pluralStringResource(R.plurals.issue_too_few_cards, have, have, minimum)
+    is DeckIssue.WrongDeckSize -> pluralStringResource(R.plurals.issue_wrong_size, have, have, expected)
+    is DeckIssue.SideboardTooLarge -> pluralStringResource(R.plurals.issue_sideboard_too_large, have, have, maximum)
     is DeckIssue.WrongCommanderCount ->
         if (minimum == maximum) {
             stringResource(R.string.issue_commanders_exact, have, minimum)
@@ -32,15 +33,16 @@ fun DeckIssue.text(): String = when (this) {
             stringResource(R.string.issue_commanders_range, have, minimum, maximum)
         }
     is DeckIssue.WrongSignatureSpellCount -> stringResource(R.string.issue_signature_spell, have)
-    is DeckIssue.TooManyCopies -> stringResource(R.string.issue_copies, cardName, have, maximum)
+    is DeckIssue.TooManyCopies -> pluralStringResource(R.plurals.issue_copies, have, cardName, have, maximum)
     is DeckIssue.NotLegal -> stringResource(
         if (legality == Legality.BANNED) R.string.issue_banned else R.string.issue_not_legal,
         cardName,
     )
-    is DeckIssue.RestrictedCopies -> stringResource(R.string.issue_restricted, cardName, have)
+    is DeckIssue.RestrictedCopies -> pluralStringResource(R.plurals.issue_restricted, have, cardName, have)
     is DeckIssue.OutsideColorIdentity -> stringResource(R.string.issue_color_identity, cardName)
-    is DeckIssue.UnverifiedCards -> stringResource(
-        R.string.issue_unverified,
+    is DeckIssue.UnverifiedCards -> pluralStringResource(
+        R.plurals.issue_unverified,
+        cardNames.size,
         cardNames.size,
         cardNames.take(MAX_NAMES).joinToString(", ") + if (cardNames.size > MAX_NAMES) ", …" else "",
     )
