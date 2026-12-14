@@ -6,6 +6,8 @@ data class DeckCard(
     val quantity: Int,
     val board: DeckBoard,
     val printing: CardPrinting = CardPrinting.Unknown,
+    /** The card must stay in the main deck: sideboard plans never take it out. */
+    val isProtected: Boolean = false,
 )
 
 /**

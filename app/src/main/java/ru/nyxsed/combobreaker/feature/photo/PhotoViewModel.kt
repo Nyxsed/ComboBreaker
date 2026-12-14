@@ -20,7 +20,7 @@ sealed interface PhotoState {
     data class DeckRead(val deck: RecognizedDeck) : PhotoState
 
     /** The cards are in the list of the form; what is left is to say what to check. */
-    data class DeckAdded(val notFound: List<String>?) : PhotoState
+    data class DeckAdded(val notFound: List<String>) : PhotoState
 
     data class Failed(val error: PhotoError) : PhotoState
 }

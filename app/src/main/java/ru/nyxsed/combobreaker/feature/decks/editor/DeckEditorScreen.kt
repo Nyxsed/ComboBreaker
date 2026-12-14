@@ -73,6 +73,7 @@ object DeckEditorTestTags {
     const val SEARCH_FIELD = "deck_editor_search"
     fun tab(tab: EditorTab) = "deck_editor_tab_$tab"
     fun entry(key: String) = "deck_editor_entry_$key"
+    fun protection(key: String) = "deck_editor_protection_$key"
     fun result(name: String) = "deck_editor_result_$name"
 }
 
@@ -96,6 +97,7 @@ fun DeckEditorScreen(
             onTabSelected = viewModel::onTabSelected,
             onQuantityChange = viewModel::onQuantityChange,
             onRemove = viewModel::onRemove,
+            onProtectionChange = viewModel::onProtectionChange,
             onAdd = viewModel::onAdd,
             onOpenCard = onOpenCard,
             onQueryChange = viewModel::onQueryChange,
@@ -119,6 +121,7 @@ data class DeckEditorActions(
     val onTabSelected: (EditorTab) -> Unit = {},
     val onQuantityChange: (key: String, delta: Int) -> Unit = { _, _ -> },
     val onRemove: (key: String) -> Unit = {},
+    val onProtectionChange: (key: String, value: Boolean) -> Unit = { _, _ -> },
     val onOpenCard: (scryfallId: String) -> Unit = {},
     val onAdd: (ScryfallCard) -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
@@ -256,10 +259,24 @@ private fun EntryRow(entry: EditorEntry, state: DeckEditorUiState, actions: Deck
         headlineMaxLines = 2,
         manaCost = entry.card.manaCost,
         modifier = Modifier.testTag(DeckEditorTestTags.entry(entry.key)),
-        supportingContent = if (issues.isEmpty()) {
-            null
-        } else {
-            { IssueLines(issues) }
+        supportingContent = {
+            Column {
+                IssueLines(issues)
+                if (entry.board == DeckBoard.MAIN) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        ThemedSwitch(
+                            checked = entry.isProtected,
+                            onCheckedChange = { actions.onProtectionChange(entry.key, it) },
+                            modifier = Modifier.testTag(DeckEditorTestTags.protection(entry.key)),
+                        )
+                        Text(
+                            stringResource(R.string.editor_protected),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = Spacing.s),
+                        )
+                    }
+                }
+            }
         },
         trailingContent = {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

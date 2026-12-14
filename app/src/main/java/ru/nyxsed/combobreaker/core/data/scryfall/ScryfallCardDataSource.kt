@@ -26,6 +26,8 @@ import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingBatch
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingRef
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.CardRuling
@@ -112,6 +114,29 @@ class ScryfallCardDataSource(
     }
 
     /**
+     * `POST /cards/collection` with the set code and collector number of each printing. The answer
+     * carries the printing that was asked for, so the reference is taken before a foreign printing
+     * gives way to the English one.
+     */
+    override suspend fun findByPrintings(printings: List<PrintingRef>): AppResult<PrintingBatch> = remoteCall {
+        require(printings.size <= CardDataSource.MAX_NAMES)
+        if (printings.isEmpty()) return@remoteCall PrintingBatch(emptyMap(), emptyList())
+        val identifiers = printings.map { printing ->
+            JsonObject(
+                mapOf(
+                    "set" to JsonPrimitive(printing.setCode.lowercase()),
+                    "collector_number" to JsonPrimitive(printing.collectorNumber),
+                ),
+            )
+        }
+        val asked = collection(identifiers)
+        val found = asked.zip(inEnglish(asked)).mapNotNull { (askedCard, card) ->
+            askedCard.printingRef()?.let { it to card.toCard() }
+        }.toMap()
+        PrintingBatch(found = found, notFound = printings.filter { it !in found })
+    }
+
+    /**
      * A query with Cyrillic letters is matched against the printings of all languages
      * (`include_multilingual`); the cards found are then replaced with their English printings.
      */
@@ -134,9 +159,12 @@ class ScryfallCardDataSource(
     }
 
     /** `POST /cards/collection`: at most [CardDataSource.MAX_NAMES] cards, each known by [key]. */
-    private suspend fun collection(key: String, values: List<String>): List<CardDto> {
-        val identifiers = JsonArray(values.map { JsonObject(mapOf(key to JsonPrimitive(it))) })
-        val body = JsonObject(mapOf("identifiers" to identifiers)).toString()
+    private suspend fun collection(key: String, values: List<String>): List<CardDto> =
+        collection(values.map { value -> JsonObject(mapOf(key to JsonPrimitive(value))) })
+
+    /** `POST /cards/collection`; the identifiers are as the API describes them. */
+    private suspend fun collection(identifiers: List<JsonObject>): List<CardDto> {
+        val body = JsonObject(mapOf("identifiers" to JsonArray(identifiers))).toString()
             .toRequestBody("application/json".toMediaType())
         val url = baseUrl.newBuilder().addPathSegments("cards/collection").build()
         val list = call(Request.Builder().url(url).post(body)) { response ->
@@ -161,6 +189,12 @@ class ScryfallCardDataSource(
     }
 
     private fun CardDto.anyOracleId(): String? = oracleId ?: faces.firstNotNullOfOrNull { it.oracleId }
+
+    private fun CardDto.printingRef(): PrintingRef? {
+        val setCode = set ?: return null
+        val number = collectorNumber ?: return null
+        return PrintingRef(setCode.uppercase(), number)
+    }
 
     override suspend fun card(scryfallId: String): AppResult<ScryfallCard> = remoteCall {
         val url = baseUrl.newBuilder().addPathSegments("cards").addPathSegment(scryfallId).build()

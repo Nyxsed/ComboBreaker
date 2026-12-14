@@ -1,8 +1,11 @@
 package ru.nyxsed.combobreaker.feature.deckcoach.presentation.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -27,11 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -98,7 +105,47 @@ fun rememberChapterSelectorState(): ChapterSelectorState {
     return remember(minVelocity) { ChapterSelectorState(minVelocity) }
 }
 
-/** A small translucent list of chapters, gone after a pause in scrolling. */
+/**
+ * Scrolls the report with a swipe that started on the selector: the selector takes what it needs
+ * for itself and lets the rest through, so the page does not freeze under the finger. Nested
+ * scroll deltas point with the finger, while the list's raw delta points with the content, hence
+ * the minus sign.
+ */
+private class ReportScrollForwarder(
+    private val listState: LazyListState,
+    private val density: Density,
+) : NestedScrollConnection {
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        val scrolled = listState.dispatchRawDelta(-available.y)
+        return Offset(0f, -scrolled)
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        if (abs(available.y) > 1f) {
+            var lastValue = 0f
+            AnimationState(initialValue = 0f, initialVelocity = -available.y).animateDecay(
+                splineBasedDecay(density),
+            ) {
+                val delta = value - lastValue
+                lastValue = value
+                if (abs(delta - listState.dispatchRawDelta(delta)) > 0.5f) cancelAnimation()
+            }
+        }
+        return available
+    }
+}
+
+@Composable
+private fun rememberReportScrollForwarder(listState: LazyListState): ReportScrollForwarder {
+    val density = LocalDensity.current
+    return remember(listState, density) { ReportScrollForwarder(listState, density) }
+}
+
+/** A small translucent list of chapters, gone after a short pause in scrolling. */
 @Composable
 fun ChapterSelector(
     state: ChapterSelectorState,
@@ -108,6 +155,7 @@ fun ChapterSelector(
 ) {
     val scope = rememberCoroutineScope()
     val panelScroll = rememberScrollState()
+    val forwarder = rememberReportScrollForwarder(listState)
     val isBusy = listState.isScrollInProgress || panelScroll.isScrollInProgress
     LaunchedEffect(state.isVisible, isBusy) {
         if (state.isVisible && !isBusy) {
@@ -120,7 +168,9 @@ fun ChapterSelector(
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
             shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.testTag(CoachReportTestTags.CHAPTERS),
+            modifier = Modifier
+                .nestedScroll(forwarder)
+                .testTag(CoachReportTestTags.CHAPTERS),
         ) {
             Column(
                 Modifier
@@ -156,6 +206,6 @@ fun ChapterSelector(
 }
 
 /** Speed of a fling, per second, from which the reader is taken to be looking for a place. */
-private val FastFling = 1500.dp
+private val FastFling = 5_000.dp
 
-private const val HideAfterMillis = 2_000L
+private const val HideAfterMillis = 1_200L

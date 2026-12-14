@@ -25,6 +25,13 @@ class RoomCardPriceCacheRepository @Inject constructor(
             .map { it?.toRanges() }
             .mapLocalErrors()
 
+    override fun observeAllRanges(): Flow<Map<String, CardPriceRanges>> =
+        dao.observeAll()
+            .map { rows ->
+                rows.mapNotNull { row -> row.toRanges()?.let { row.cardKey to it } }.toMap()
+            }
+            .mapLocalErrors()
+
     override suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?): AppResult<Unit> =
         localCall {
             val key = key(cardName)

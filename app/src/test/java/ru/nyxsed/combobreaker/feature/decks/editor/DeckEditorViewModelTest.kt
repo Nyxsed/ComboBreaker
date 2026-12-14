@@ -183,6 +183,23 @@ class DeckEditorViewModelTest {
     }
 
     @Test
+    fun `a main deck card can be marked as never sideboarded out and the mark is saved`() = runTest {
+        val viewModel = editorFor(card(1, "Land Grant", 4), card(2, "Pyroblast", 1, DeckBoard.SIDEBOARD))
+        val key = viewModel.uiState.value.entries.single { it.card.name == "Land Grant" }.key
+
+        viewModel.onProtectionChange(key, true)
+
+        assertTrue(viewModel.uiState.value.entries.single { it.card.name == "Land Grant" }.isProtected)
+        assertTrue(viewModel.uiState.value.isDirty)
+
+        viewModel.onSaveRequest()
+        viewModel.onSaveConfirm()
+
+        val saved = decks.cardsUpdated.single().second.associateBy { it.cardName }
+        assertEquals(true, saved.getValue("Land Grant").isProtected)
+    }
+
+    @Test
     fun `a deck that breaks the rules is saved only after a second confirmation`() = runTest {
         val viewModel = editorFor(card(1, "Opt", 4))
         viewModel.onQuantityChange(viewModel.uiState.value.entries.single().key, +1)

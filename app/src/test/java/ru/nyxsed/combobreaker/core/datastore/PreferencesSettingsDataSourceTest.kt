@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.model.AppThemeSettings
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.ThemeMode
 import java.io.File
 
@@ -57,6 +58,16 @@ class PreferencesSettingsDataSourceTest {
         dataSource.setTheme(AppTheme.STARDUST)
 
         assertEquals(AppThemeSettings(AppTheme.STARDUST, ThemeMode.LIGHT), dataSource.settings.first())
+    }
+
+    @Test
+    fun `the last library format is restored and can be cleared`() = testScope.runTest {
+        val dataStore = createDataStore()
+        PreferencesSettingsDataSource(dataStore).setLibraryFormat(DeckFormat.COMMANDER)
+        assertEquals(DeckFormat.COMMANDER, PreferencesSettingsDataSource(dataStore).libraryFormat.first())
+
+        PreferencesSettingsDataSource(dataStore).setLibraryFormat(null)
+        assertEquals(null, PreferencesSettingsDataSource(dataStore).libraryFormat.first())
     }
 
     @Test

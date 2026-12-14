@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.PlayOrder.ON_THE_DRAW
@@ -330,6 +331,26 @@ class ParserAndValidatorTest {
 
         assertEquals(
             listOf(PlanWarning.SameCardInAndOut(ON_THE_PLAY, "Lightning Bolt"), PlanWarning.UnverifiedPercentages),
+            validation.warnings,
+        )
+    }
+
+    @Test
+    fun `taking out a protected card is a warning`() {
+        val cards = AssistantFixtures.cards.map {
+            if (it.card.name == "Lava Spike" && it.board == DeckBoard.MAIN) it.copy(isProtected = true) else it
+        }
+        val snapshot = DeckSnapshotFactory.create(AssistantFixtures.deck, cards)
+        val draft = plan(planJson(fingerprint = snapshot.fingerprint))
+
+        val validation = validator.validate(draft, DeckSnapshotFactory.request(snapshot, RequestParameters(opponentName = "Mono Blue")))
+
+        assertTrue(validation.isValid)
+        assertEquals(
+            listOf(
+                PlanWarning.ProtectedCardRemoved(ON_THE_PLAY, "Lava Spike", 2),
+                PlanWarning.ProtectedCardRemoved(ON_THE_DRAW, "Lava Spike", 1),
+            ),
             validation.warnings,
         )
     }

@@ -83,24 +83,6 @@ fun ImportDeckScreen(
         viewModel.onPhotoCards(read.deck.cards)
         photoViewModel.onDeckTaken()
     }
-    // A photo waits here until the user agrees to send it.
-    var photoToSend by rememberSaveable { mutableStateOf<String?>(null) }
-    photoToSend?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { photoToSend = null },
-            title = { Text(stringResource(R.string.photo_confirm_title)) },
-            text = { Text(stringResource(R.string.photo_confirm_text)) },
-            confirmButton = {
-                TertiaryButton(onClick = {
-                    photoToSend = null
-                    photoViewModel.onDeckPhoto(uri)
-                }) { Text(stringResource(R.string.photo_confirm_send)) }
-            },
-            dismissButton = {
-                TertiaryButton(onClick = { photoToSend = null }) { Text(stringResource(R.string.photo_confirm_cancel)) }
-            },
-        )
-    }
     // Said once, also if the screen is recreated while the deck is loading.
     val context = LocalContext.current
     var isClipboardAnnounced by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +115,7 @@ fun ImportDeckScreen(
         photoButton = { modifier ->
             PhotoIconButton(
                 description = stringResource(R.string.photo_deck_camera),
-                onPhoto = { photoToSend = it },
+                onPhoto = photoViewModel::onDeckPhoto,
                 modifier = modifier,
                 enabled = !state.isImporting && photo != PhotoState.Working,
             )

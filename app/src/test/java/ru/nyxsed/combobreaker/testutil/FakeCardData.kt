@@ -10,6 +10,8 @@ import ru.nyxsed.combobreaker.core.domain.integration.CardBatch
 import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingBatch
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingRef
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.model.Card
@@ -28,15 +30,26 @@ class FakeCardDataSource : CardDataSource {
     var rulingsFailure: AppError? = null
 
     val lookups = mutableListOf<List<String>>()
+    val printingLookups = mutableListOf<List<PrintingRef>>()
     val searches = mutableListOf<Pair<String, Int>>()
     var searchPages: List<List<ScryfallCard>> = emptyList()
 
-    fun add(name: String, legalities: Map<DeckFormat, Legality> = emptyMap(), typeLine: String = "Sorcery"): ScryfallCard {
+    fun add(
+        name: String,
+        legalities: Map<DeckFormat, Legality> = emptyMap(),
+        typeLine: String = "Sorcery",
+        setCode: String? = null,
+        collectorNumber: String? = null,
+    ): ScryfallCard {
         val card = ScryfallCard(
             id = "id-${CardNames.identityKey(name)}",
             name = name,
             data = ImportedCardData(typeLine = typeLine, legalities = legalities.ifEmpty { mapOf(DeckFormat.MODERN to Legality.LEGAL) }),
-            printing = CardPrinting(printingId = "id-${CardNames.identityKey(name)}"),
+            printing = CardPrinting(
+                printingId = "id-${CardNames.identityKey(name)}",
+                setCode = setCode,
+                collectorNumber = collectorNumber,
+            ),
         )
         cards[CardNames.identityKey(name)] = card
         return card
@@ -48,6 +61,16 @@ class FakeCardDataSource : CardDataSource {
         val found = names.mapNotNull { cards[CardNames.identityKey(it)] }
         val foundKeys = found.map { CardNames.identityKey(it.name) }.toSet()
         return AppResult.Success(CardBatch(found, names.filter { CardNames.identityKey(it) !in foundKeys }))
+    }
+
+    override suspend fun findByPrintings(printings: List<PrintingRef>): AppResult<PrintingBatch> {
+        printingLookups += printings
+        failure?.let { return AppResult.Failure(it) }
+        val byPrinting = cards.values.associateBy { card ->
+            PrintingRef(card.printing.setCode.orEmpty().uppercase(), card.printing.collectorNumber.orEmpty())
+        }
+        val found = printings.mapNotNull { ref -> byPrinting[ref]?.let { ref to it } }.toMap()
+        return AppResult.Success(PrintingBatch(found, printings.filter { it !in found }))
     }
 
     override suspend fun search(query: String, page: Int): AppResult<CardSearchPage> {

@@ -49,6 +49,7 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 object SettingsTestTags {
     const val APPEARANCE = "settings_appearance"
     const val AI_SETTINGS = "settings_ai"
+    const val METAGAME = "settings_metagame"
     const val BACKUP = "settings_backup"
     const val UPDATE_CARDS = "settings_update_cards"
     const val COFFEE = "settings_coffee"
@@ -61,6 +62,7 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenMetagame: () -> Unit,
     onOpenBackup: () -> Unit,
     viewModel: AppearanceViewModel = hiltViewModel(),
     cardUpdateViewModel: CardUpdateViewModel = hiltViewModel(),
@@ -72,6 +74,7 @@ fun SettingsScreen(
         onNavigateBack = onNavigateBack,
         onOpenAppearance = onOpenAppearance,
         onOpenAiSettings = onOpenAiSettings,
+        onOpenMetagame = onOpenMetagame,
         onOpenBackup = onOpenBackup,
         cardUpdate = cardUpdate,
         onUpdateCards = cardUpdateViewModel::onUpdate,
@@ -86,6 +89,7 @@ fun SettingsContent(
     onNavigateBack: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenMetagame: () -> Unit,
     onOpenBackup: () -> Unit,
     cardUpdate: CardUpdateUiState = CardUpdateUiState(),
     onUpdateCards: () -> Unit = {},
@@ -114,6 +118,12 @@ fun SettingsContent(
                 description = stringResource(R.string.ai_settings_entry_description),
                 onClick = onOpenAiSettings,
                 tag = SettingsTestTags.AI_SETTINGS,
+            )
+            Entry(
+                title = stringResource(R.string.metagame_title),
+                description = stringResource(R.string.settings_metagame_description),
+                onClick = onOpenMetagame,
+                tag = SettingsTestTags.METAGAME,
             )
             SectionHeader(stringResource(R.string.settings_section_data))
             Entry(
@@ -231,6 +241,13 @@ private fun Entry(title: String, description: String?, onClick: () -> Unit, tag:
 @Composable
 private fun SettingsPreview() {
     ComboBreakerTheme {
-        SettingsContent(AppTheme.MOXFIELD, onNavigateBack = {}, onOpenAppearance = {}, onOpenAiSettings = {}, onOpenBackup = {})
+        SettingsContent(
+            AppTheme.MOXFIELD,
+            onNavigateBack = {},
+            onOpenAppearance = {},
+            onOpenAiSettings = {},
+            onOpenMetagame = {},
+            onOpenBackup = {},
+        )
     }
 }

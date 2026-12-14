@@ -40,6 +40,13 @@ android {
         compose = true
         buildConfig = true
     }
+    packaging {
+        jniLibs {
+            // The native OCR library of ML Kit is 40 MB for the four ABIs and packs about 2.4 times
+            // smaller. Android unpacks it once at install; the APK is what is downloaded.
+            useLegacyPackaging = true
+        }
+    }
     testOptions {
         // Robolectric needs merged Android resources for JVM tests (Room, DataStore, Context).
         unitTests.isIncludeAndroidResources = true
@@ -93,6 +100,9 @@ dependencies {
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
+
+    // Text recognition of photos on the device, without a network request
+    implementation(libs.mlkit.text.recognition)
 
     // Card pictures
     implementation(libs.coil.compose)

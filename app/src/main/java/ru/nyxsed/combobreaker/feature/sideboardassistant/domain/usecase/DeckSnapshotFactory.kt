@@ -50,6 +50,7 @@ object DeckSnapshotFactory {
                         colors = card.colors.takeIf { it.isNotEmpty() }?.letters(),
                         oracleText = card.oracleText?.ifBlank { null },
                         colorIdentity = card.colorIdentity.takeIf { it.isNotEmpty() }?.letters(),
+                        isProtected = deckCard.isProtected,
                         printing = deckCard.printing,
                     )
                 }

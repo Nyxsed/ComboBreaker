@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.testutil
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
@@ -40,6 +41,8 @@ class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : C
     }
 
     override fun observeRanges(cardName: String): Flow<CardPriceRanges?> = flow(cardName)
+
+    override fun observeAllRanges(): Flow<Map<String, CardPriceRanges>> = flowOf(emptyMap())
 
     override suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?): AppResult<Unit> {
         saved += cardName to ranges

@@ -54,6 +54,7 @@ fun AIProviderType.displayName(): String = when (this) {
     AIProviderType.GEMINI -> "Google Gemini"
     AIProviderType.OPENROUTER -> "OpenRouter"
     AIProviderType.DEEPSEEK -> "DeepSeek"
+    AIProviderType.OPENCODE -> "OpenCode"
     AIProviderType.CUSTOM -> "Custom"
 }
 
@@ -128,6 +129,8 @@ fun planWarningText(warning: PlanWarning): String = when (warning) {
     is PlanWarning.NoChanges -> inPlan(warning.order, stringResource(R.string.ai_warning_no_changes))
     is PlanWarning.SameCardInAndOut ->
         inPlan(warning.order, stringResource(R.string.ai_warning_same_card, warning.cardName))
+    is PlanWarning.ProtectedCardRemoved ->
+        inPlan(warning.order, stringResource(R.string.ai_warning_protected_card, warning.cardName, warning.quantity))
     PlanWarning.UnverifiedPercentages -> stringResource(R.string.ai_warning_percentages)
 }
 

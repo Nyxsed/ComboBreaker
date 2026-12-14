@@ -21,4 +21,7 @@ data class WishlistItemEntity(
     val cardName: String,
     val quantity: Int,
     val printing: String? = null,
+    /** `1` for a card added in the app, `0` for a card kept in step with a linked Moxfield wish list. */
+    @ColumnInfo(name = "is_manual", defaultValue = "1")
+    val isManual: Boolean = true,
 )

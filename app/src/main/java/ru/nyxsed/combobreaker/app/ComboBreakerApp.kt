@@ -19,6 +19,7 @@ import ru.nyxsed.combobreaker.feature.combos.navigateToComboDetails
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.deckCoachScreen
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.navigateToDeckCoach
 import ru.nyxsed.combobreaker.feature.decks.navigation.DecksGraph
+import ru.nyxsed.combobreaker.feature.decks.navigation.WishlistRoute
 import ru.nyxsed.combobreaker.feature.decks.navigation.decksGraph
 import ru.nyxsed.combobreaker.feature.matchups.navigation.matchupEditorScreen
 import ru.nyxsed.combobreaker.feature.settings.AiSettingsRoute
@@ -26,7 +27,6 @@ import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToBulkPlans
 import ru.nyxsed.combobreaker.feature.matchups.navigation.bulkPlansScreen
 import ru.nyxsed.combobreaker.feature.matchups.navigation.navigateToMatchupEditor
 import ru.nyxsed.combobreaker.feature.metagame.metagameScreens
-import ru.nyxsed.combobreaker.feature.metagame.navigateToMetagame
 import ru.nyxsed.combobreaker.feature.playmode.navigation.navigateToPlayMode
 import ru.nyxsed.combobreaker.feature.playmode.navigation.playModeScreens
 import ru.nyxsed.combobreaker.feature.settings.navigateToSettings
@@ -62,7 +62,7 @@ fun ComboBreakerApp(
                 onOpenAssistant = navController::navigateToSideboardAssistant,
                 onOpenCoach = navController::navigateToDeckCoach,
                 onOpenPlayMode = navController::navigateToPlayMode,
-                onOpenMetagame = navController::navigateToMetagame,
+                onOpenWishlist = { navController.navigate(WishlistRoute) { launchSingleTop = true } },
                 onOpenSettings = navController::navigateToSettings,
                 nestedDestinations = {
                     sideboardAssistantScreen(navController)

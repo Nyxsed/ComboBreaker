@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.feature.backup.presentation.BackupScreen
+import ru.nyxsed.combobreaker.feature.metagame.navigateToMetagame
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AiSettingsScreen
 
 @Serializable
@@ -27,6 +28,7 @@ fun NavGraphBuilder.settingsScreens(navController: NavController) {
             onNavigateBack = { navController.popBackStack() },
             onOpenAppearance = { navController.navigate(AppearanceRoute) { launchSingleTop = true } },
             onOpenAiSettings = { navController.navigate(AiSettingsRoute) { launchSingleTop = true } },
+            onOpenMetagame = { navController.navigateToMetagame() },
             onOpenBackup = { navController.navigate(BackupRoute) { launchSingleTop = true } },
         )
     }

@@ -92,8 +92,10 @@ data class SideboardRow(
     /** Printing listed in the source section of the deck, for the picture. */
     val printing: CardPrinting = CardPrinting.Unknown,
     val playOrder: PlayOrder = PlayOrder.ON_THE_PLAY,
+    /** The card is marked as never going out of the main deck, so it cannot be added to OUT. */
+    val isProtected: Boolean = false,
 ) {
-    val canIncrement: Boolean get() = quantity < available
+    val canIncrement: Boolean get() = quantity < available && !isProtected
     val canDecrement: Boolean get() = quantity > 0
 }
 
@@ -109,6 +111,8 @@ data class EditorContent(
     val aiInfo: MatchupAiInfo? = null,
     /** The deck changed since the recommendation was made. */
     val isAiInfoOutdated: Boolean = false,
+    /** Protected cards the plan takes out, across both play orders; the plan may still be saved. */
+    val protectedOut: List<String> = emptyList(),
 ) {
     fun rows(order: PlayOrder, action: SideboardAction): List<SideboardRow> = rows[order to action].orEmpty()
 
@@ -159,6 +163,7 @@ internal fun buildRows(
     val sourceBoard = if (action == SideboardAction.IN) DeckBoard.SIDEBOARD else DeckBoard.MAIN
     // The source section's printing first; a card that has left it keeps any other printing.
     val printings = deckCards.sortedBy { it.board == sourceBoard }.associate { it.card.id to it.printing }
+    val protectedIds = deckCards.filter { it.board == DeckBoard.MAIN && it.isProtected }.map { it.card.id }.toSet()
     val selectedIds = draft.lines.filter { it.playOrder == order && it.action == action }.map { it.cardId }
     return (available.keys + selectedIds)
         .map { cardId ->
@@ -173,6 +178,7 @@ internal fun buildRows(
                 },
                 printing = printings[cardId] ?: CardPrinting.Unknown,
                 playOrder = order,
+                isProtected = action == SideboardAction.OUT && cardId in protectedIds,
             )
         }
         .sortedBy { it.name.lowercase() }

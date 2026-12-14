@@ -30,6 +30,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
+import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
 
 /**
  * Local database with all user data.
@@ -54,9 +55,10 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
         FormatMetagameEntity::class,
         CardRulingEntity::class,
         WishlistItemEntity::class,
+        WishlistSourceEntity::class,
         CardPriceRangeEntity::class,
     ],
-    version = 19,
+    version = 22,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -94,6 +96,12 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
         AutoMigration(from = 17, to = 18),
         // v19: the printing of a wish list card, kept from a text list.
         AutoMigration(from = 18, to = 19),
+        // v20: deck cards that sideboard plans must never take out.
+        AutoMigration(from = 19, to = 20),
+        // v21: a linked Moxfield wish list and the manual/source origin of a wish list card.
+        AutoMigration(from = 20, to = 21),
+        // v22: the last read attempt of the linked wish list, so a failure also waits a day.
+        AutoMigration(from = 21, to = 22),
     ],
 )
 @TypeConverters(InstantConverter::class)

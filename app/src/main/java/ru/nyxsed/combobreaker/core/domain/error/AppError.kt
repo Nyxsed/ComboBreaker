@@ -26,6 +26,9 @@ sealed interface AppError {
     /** The linked deck does not exist or is not public. */
     data object DeckNotAvailable : AppError
 
+    /** The Moxfield link points to a deck, but not to a wish list. */
+    data object NotAWishlist : AppError
+
     /** The deck list contains no recognizable cards. */
     data object EmptyDeckList : AppError
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.model.AppThemeSettings
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.ThemeMode
 import java.io.IOException
 import javax.inject.Inject
@@ -46,9 +47,26 @@ class PreferencesSettingsDataSource @Inject constructor(
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
+    override val libraryFormat: Flow<DeckFormat?> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { prefs ->
+            prefs[Keys.LIBRARY_FORMAT]?.let { stored ->
+                DeckFormat.entries.firstOrNull { it.name == stored }
+            }
+        }
+
+    override suspend fun setLibraryFormat(format: DeckFormat?) {
+        dataStore.edit { prefs ->
+            if (format == null) prefs.remove(Keys.LIBRARY_FORMAT) else prefs[Keys.LIBRARY_FORMAT] = format.name
+        }
+    }
+
     /** Key names are persisted on the device: do not rename them. */
     private object Keys {
         val THEME = stringPreferencesKey("app_theme")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val LIBRARY_FORMAT = stringPreferencesKey("library_format")
     }
 }

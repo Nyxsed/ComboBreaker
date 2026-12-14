@@ -6,7 +6,7 @@ import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 
-/** The local metagames of all formats; opened from the deck library. */
+/** The local metagames of all formats; opened from Settings and from the sideboard assistant menu. */
 @Serializable
 data object MetagameListRoute
 

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +29,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +49,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
+import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.price.PriceRange
@@ -54,6 +59,7 @@ import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.PlayOrder
+import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.ui.LocalCardImageSource
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
@@ -64,6 +70,7 @@ import ru.nyxsed.combobreaker.core.ui.rarityLabelRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.decks.details.printingLabel
 import ru.nyxsed.combobreaker.feature.wishlist.WishlistAddedToast
+import ru.nyxsed.combobreaker.feature.wishlist.WishlistManualPromptHost
 import ru.nyxsed.combobreaker.feature.wishlist.WishlistViewModel
 
 object CardDetailsTestTags {
@@ -73,6 +80,9 @@ object CardDetailsTestTags {
     const val POWER_TOUGHNESS = "card_details_power_toughness"
     const val SCRYFALL = "card_details_scryfall"
     const val WISHLIST = "card_details_wishlist"
+    const val WISHLIST_LESS = "card_details_wishlist_less"
+    const val WISHLIST_MORE = "card_details_wishlist_more"
+    const val WISHLIST_QUANTITY = "card_details_wishlist_quantity"
     const val NO_FIGURES = "card_details_no_figures"
     const val RULING = "card_details_ruling"
     const val RULINGS_HINT = "card_details_rulings_hint"
@@ -90,15 +100,20 @@ fun CardDetailsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
     val cachedRanges by viewModel.cachedRanges.collectAsStateWithLifecycle()
+    val wishlistItems by wishlistViewModel.items.collectAsStateWithLifecycle()
     WishlistAddedToast(wishlistViewModel)
+    WishlistManualPromptHost(wishlistViewModel)
     CardDetailsContent(
         state = state,
         onNavigateBack = onNavigateBack,
         onRetry = viewModel::onRetry,
         prices = prices,
         cachedRanges = cachedRanges,
+        wishlistItems = wishlistItems,
         onFindPrices = viewModel::onFindPrices,
         onAddToWishlist = wishlistViewModel::onAdd,
+        onLessWishlist = wishlistViewModel::onLess,
+        onMoreWishlist = wishlistViewModel::onMore,
     )
 }
 
@@ -115,6 +130,9 @@ fun CardDetailsContent(
     onFindPrices: () -> Unit,
     onAddToWishlist: (cardName: String) -> Unit,
     cachedRanges: CardPriceRanges? = null,
+    wishlistItems: List<WishlistItem> = emptyList(),
+    onLessWishlist: (WishlistItem) -> Unit = {},
+    onMoreWishlist: (WishlistItem) -> Unit = {},
 ) {
     // The name of the card is the large title of the page, so the bar does not repeat it.
     ScreenScaffold(
@@ -139,6 +157,11 @@ fun CardDetailsContent(
             // answers, then its own grouping (a failed search keeps the saved one).
             val offers = (prices as? CardPricesState.Loaded)?.prices?.offers
             val priceRanges = if (offers is AppResult.Success) offers.data.priceRanges() else cachedRanges
+            val wishlistItem = remember(wishlistItems, details.card.name) {
+                wishlistItems.firstOrNull {
+                    CardNames.identityKey(it.name) == CardNames.identityKey(details.card.name)
+                }
+            }
             Box(modifier) {
                 ArtBackdrop(urls.firstOrNull(), heightAbove, { bannerHeight }, { scrollState.value })
                 Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
@@ -147,7 +170,10 @@ fun CardDetailsContent(
                         printing = printing,
                         urls = urls,
                         priceRanges = priceRanges,
+                        wishlistItem = wishlistItem,
                         onAddToWishlist = onAddToWishlist,
+                        onLessWishlist = onLessWishlist,
+                        onMoreWishlist = onMoreWishlist,
                         modifier = Modifier.onSizeChanged { bannerHeight = it.height },
                     )
                     Column(
@@ -174,7 +200,10 @@ private fun CardBanner(
     printing: CardPrinting,
     urls: List<String>,
     priceRanges: CardPriceRanges?,
+    wishlistItem: WishlistItem?,
     onAddToWishlist: (cardName: String) -> Unit,
+    onLessWishlist: (WishlistItem) -> Unit,
+    onMoreWishlist: (WishlistItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.tokens
@@ -232,9 +261,15 @@ private fun CardBanner(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             ScryfallLink(details.card.name, printing)
-            WishlistButton(details.card.name, onAddToWishlist)
-            priceRanges?.let { PriceRangeLine(it) }
+            WishlistButton(
+                cardName = details.card.name,
+                quantity = wishlistItem?.quantity ?: 0,
+                onAddToWishlist = onAddToWishlist,
+                onLess = { wishlistItem?.let(onLessWishlist) },
+                onMore = { wishlistItem?.let(onMoreWishlist) },
+            )
         }
+        priceRanges?.let { PriceRangeLine(it) }
     }
 }
 
@@ -404,16 +439,48 @@ private fun ScryfallLink(cardName: String, printing: CardPrinting) {
 
 /** Puts a copy of the card into the wish list, next to the link to the card's page. */
 @Composable
-private fun WishlistButton(cardName: String, onAddToWishlist: (cardName: String) -> Unit) {
-    ThemedIconButton(
-        onClick = { onAddToWishlist(cardName) },
-        modifier = Modifier.testTag(CardDetailsTestTags.WISHLIST),
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_add_shopping_cart),
-            contentDescription = stringResource(R.string.wishlist_add),
-            tint = MaterialTheme.tokens.colors.primary,
-        )
+private fun WishlistButton(
+    cardName: String,
+    quantity: Int,
+    onAddToWishlist: (cardName: String) -> Unit,
+    onLess: () -> Unit,
+    onMore: () -> Unit,
+) {
+    val lessLabel = stringResource(R.string.wishlist_less_copies)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ThemedIconButton(
+            onClick = { onAddToWishlist(cardName) },
+            modifier = Modifier.testTag(CardDetailsTestTags.WISHLIST),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_add_shopping_cart),
+                contentDescription = stringResource(R.string.wishlist_add),
+                tint = MaterialTheme.tokens.colors.primary,
+            )
+        }
+        if (quantity > 0) {
+            ThemedIconButton(
+                onClick = onLess,
+                modifier = Modifier.testTag(CardDetailsTestTags.WISHLIST_LESS),
+            ) {
+                Text(
+                    "−",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { contentDescription = lessLabel },
+                )
+            }
+            Text(
+                quantity.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(CardDetailsTestTags.WISHLIST_QUANTITY),
+            )
+            ThemedIconButton(
+                onClick = onMore,
+                modifier = Modifier.testTag(CardDetailsTestTags.WISHLIST_MORE),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.wishlist_more_copies))
+            }
+        }
     }
 }
 
@@ -423,9 +490,11 @@ private fun WishlistButton(cardName: String, onAddToWishlist: (cardName: String)
  * Auctions are not counted. A finish without offers is a dash.
  */
 @Composable
-private fun PriceRangeLine(ranges: CardPriceRanges) {
+fun PriceRangeLine(
+    ranges: CardPriceRanges,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+) {
     val tokens = MaterialTheme.tokens
-    val style = MaterialTheme.typography.bodyMedium
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             if (ranges.nonfoil == null) stringResource(R.string.card_prices_no_price) else priced(rangeText(ranges.nonfoil)),

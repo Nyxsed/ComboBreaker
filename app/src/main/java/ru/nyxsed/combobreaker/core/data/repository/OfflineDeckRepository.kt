@@ -95,10 +95,11 @@ class OfflineDeckRepository @Inject constructor(
                     // notes and createdAt are kept as they are.
                 ),
             )
+            val protected = protectedCards(deckId, content.replacedBoards)
             if (content.replacedBoards.isNotEmpty()) {
                 deckCardDao.deleteBoards(deckId, content.replacedBoards)
             }
-            insertCards(deckId, content.cards.filter { it.board in content.replacedBoards })
+            insertCards(deckId, content.cards.filter { it.board in content.replacedBoards }, protected)
             updateFaceCards(deckId)
         }
     }
@@ -111,8 +112,9 @@ class OfflineDeckRepository @Inject constructor(
         db.withTransaction {
             val existing = deckDao.getDeck(deckId) ?: throw AppException(AppError.NotFound)
             deckDao.update(existing.copy(updatedAt = clock.instant()))
+            val protected = protectedCards(deckId, replacedBoards)
             deckCardDao.deleteBoards(deckId, replacedBoards)
-            insertCards(deckId, cards.filter { it.board in replacedBoards })
+            insertCards(deckId, cards.filter { it.board in replacedBoards }, protected)
             updateFaceCards(deckId)
         }
     }
@@ -143,14 +145,32 @@ class OfflineDeckRepository @Inject constructor(
         }
     }
 
-    /** Must be called inside a transaction. Cards are shared by name and created on demand. */
-    private suspend fun insertCards(deckId: Long, cards: List<ImportedDeckCard>) {
+    /** Must be called inside a transaction, before the rows of [boards] are deleted. */
+    private suspend fun protectedCards(deckId: Long, boards: Set<DeckBoard>): Set<Pair<Long, DeckBoard>> =
+        deckCardDao.getDeckCards(deckId)
+            .filter { it.isProtected && it.board in boards }
+            .map { it.card.id to it.board }
+            .toSet()
+
+    /**
+     * Must be called inside a transaction. Cards are shared by name and created on demand.
+     *
+     * @param protected cards a sideboard plan may never take out, as stored before an import
+     *   replaced them; an import does not know the choice and must not clear it.
+     */
+    private suspend fun insertCards(
+        deckId: Long,
+        cards: List<ImportedDeckCard>,
+        protected: Set<Pair<Long, DeckBoard>> = emptySet(),
+    ) {
         val entities = cards.map { imported ->
+            val cardId = resolveCardId(imported)
             DeckCardEntity(
                 deckId = deckId,
-                cardId = resolveCardId(imported),
+                cardId = cardId,
                 board = imported.board,
                 quantity = imported.quantity,
+                isProtected = imported.isProtected ?: ((cardId to imported.board) in protected),
                 printing = imported.printing.toEmbedded(),
             )
         }

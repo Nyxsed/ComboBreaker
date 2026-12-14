@@ -426,6 +426,7 @@ private fun SideboardRowItem(row: SideboardRow, actions: MatchupEditorActions) {
         supportingContent = {
             Column {
                 Text(stringResource(R.string.matchup_editor_available, row.available))
+                if (row.isProtected) Text(stringResource(R.string.matchup_editor_protected_card))
                 if (issueText != null) Text(issueText, color = MaterialTheme.colorScheme.error)
             }
         },
@@ -523,6 +524,16 @@ private fun SaveBar(editor: EditorContent, order: PlayOrder, isSaving: Boolean, 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.testTag(MatchupEditorTestTags.BALANCE_WARNING),
+                )
+            }
+            if (editor.protectedOut.isNotEmpty()) {
+                Text(
+                    stringResource(
+                        R.string.matchup_editor_protected_warning,
+                        editor.protectedOut.joinToString(", "),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
                 )
             }
             PrimaryButton(

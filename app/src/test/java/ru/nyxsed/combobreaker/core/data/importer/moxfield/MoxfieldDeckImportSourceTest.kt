@@ -78,6 +78,7 @@ class MoxfieldDeckImportSourceTest {
     fun `recognizes moxfield deck links only`() {
         assertEquals("AbC-12_x", MoxfieldDeckImportSource.parseDeckId("https://www.moxfield.com/decks/AbC-12_x"))
         assertEquals("abc", MoxfieldDeckImportSource.parseDeckId("  https://moxfield.com/decks/abc/  "))
+        assertEquals("abc", MoxfieldDeckImportSource.parseDeckId("https://moxfield.com/decks/abc/edit"))
         assertNull(MoxfieldDeckImportSource.parseDeckId("https://moxfield.com/users/abc"))
         assertNull(MoxfieldDeckImportSource.parseDeckId("https://archidekt.com/decks/123"))
         assertFalse(source.canHandle("4 Lightning Bolt"))

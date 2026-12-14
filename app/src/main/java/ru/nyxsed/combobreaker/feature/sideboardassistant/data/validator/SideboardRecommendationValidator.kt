@@ -71,6 +71,9 @@ sealed interface PlanWarning {
 
     data class SameCardInAndOut(val order: PlayOrder, val cardName: String) : PlanWarning
 
+    /** The plan takes out a card the player marked as one that never leaves the main deck. */
+    data class ProtectedCardRemoved(val order: PlayOrder, val cardName: String, val quantity: Int) : PlanWarning
+
     /** The texts give percentages and there is no source they could be checked against. */
     data object UnverifiedPercentages : PlanWarning
 }
@@ -207,6 +210,8 @@ class SideboardRecommendationValidator @Inject constructor() {
                 }
             }
             if (variant.cardsIn.isEmpty() && variant.cardsOut.isEmpty()) add(PlanWarning.NoChanges(order))
+            own.filter { !it.isIn && it.card.isProtected }
+                .forEach { add(PlanWarning.ProtectedCardRemoved(order, it.card.name, it.quantity)) }
             val cameIn = own.filter { it.isIn }.map { it.card.cardId }.toSet()
             own.filter { !it.isIn && it.card.cardId in cameIn }
                 .forEach { add(PlanWarning.SameCardInAndOut(order, it.card.name)) }

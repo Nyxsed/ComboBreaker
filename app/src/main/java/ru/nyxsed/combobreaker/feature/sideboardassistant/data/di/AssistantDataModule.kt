@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.DeepSeekProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.GeminiProvider
+import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.OpenCodeProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.OpenRouterProvider
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.provider.llmHttpClient
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.repository.OfflineAiMatchupRepository
@@ -62,7 +63,12 @@ object LlmProviderModule {
     fun provideLlmProviders(shared: OkHttpClient): LLMProviders {
         val client = llmHttpClient(shared)
         return LLMProviders(
-            listOf(GeminiProvider(client), OpenRouterProvider(client), DeepSeekProvider(client)),
+            listOf(
+                GeminiProvider(client),
+                OpenRouterProvider(client),
+                DeepSeekProvider(client),
+                OpenCodeProvider(client),
+            ),
         )
     }
 }

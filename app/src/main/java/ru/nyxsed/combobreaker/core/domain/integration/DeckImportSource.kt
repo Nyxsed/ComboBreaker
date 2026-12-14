@@ -67,6 +67,11 @@ data class ImportedDeckCard(
     val printing: CardPrinting = CardPrinting.Unknown,
     /** Printing-independent card data, if the source provides it. */
     val cardData: ImportedCardData? = null,
+    /**
+     * Whether sideboard plans may never take the card out. `null` keeps the choice stored in the
+     * deck: an import does not know it and must not clear it.
+     */
+    val isProtected: Boolean? = null,
 )
 
 /** Printing-independent card data from a source; stored on the shared card row. */

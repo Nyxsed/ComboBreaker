@@ -24,6 +24,7 @@ enum class AIProviderType {
     GEMINI,
     OPENROUTER,
     DEEPSEEK,
+    OPENCODE,
 
     /** Reserved for future providers; not offered yet. */
     CUSTOM,
@@ -66,6 +67,8 @@ data class SnapshotCard(
     val oracleText: String? = null,
     /** Color identity letters; used to check cards suggested from outside the deck. */
     val colorIdentity: String? = null,
+    /** The card must stay in the main deck: sideboard plans never take it out. */
+    val isProtected: Boolean = false,
     /** The printing the deck lists, for the picture only; never sent to a model. */
     val printing: CardPrinting = CardPrinting.Unknown,
 )

@@ -2,12 +2,18 @@ package ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -15,7 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
@@ -50,6 +59,8 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.viewmodel.
 
 object AssistantTestTags {
     const val FORM = "ai_form"
+    const val MENU = "ai_menu"
+    const val METAGAME = "ai_metagame"
     const val OPPONENT = "ai_opponent"
     const val OPPONENT_LIST = "ai_opponent_list"
     const val INSTRUCTIONS = "ai_instructions"
@@ -112,6 +123,7 @@ fun SideboardAssistantScreen(
     onClose: () -> Unit,
     onOpenEditor: (deckId: Long, matchupId: Long?, draftToken: String?) -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenMetagame: () -> Unit,
     viewModel: SideboardAssistantViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,6 +150,7 @@ fun SideboardAssistantScreen(
     ScreenScaffold(
         title = stringResource(R.string.ai_title),
         onNavigateBack = viewModel::onBack,
+        actions = { AssistantMenu(onOpenMetagame) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val modifier = Modifier
@@ -178,6 +191,30 @@ fun SideboardAssistantScreen(
                 preparedData.takeIf { isDiscovery && state.preparedOpponents.isNotEmpty() },
             ).joinToString(" "),
         )
+    }
+}
+
+/** The options of the assistant itself; the plans are made below. */
+@Composable
+private fun AssistantMenu(onOpenMetagame: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        ThemedIconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.testTag(AssistantTestTags.MENU),
+        ) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.metagame_title)) },
+                onClick = {
+                    expanded = false
+                    onOpenMetagame()
+                },
+                modifier = Modifier.testTag(AssistantTestTags.METAGAME),
+            )
+        }
     }
 }
 

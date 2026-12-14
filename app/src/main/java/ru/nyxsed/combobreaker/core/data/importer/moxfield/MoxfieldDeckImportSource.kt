@@ -122,7 +122,7 @@ class MoxfieldDeckImportSource @Inject constructor(
 
     companion object {
         private val SPELLBOOK_BOARDS = setOf(DeckBoard.COMMANDER, DeckBoard.MAIN)
-        private val DECK_PATH = Regex("""^/decks/([\w-]+)/?$""")
+        private val DECK_PATH = Regex("""^/decks/([\w-]+)(?:/edit)?/?$""")
 
         fun canonicalUrl(deckId: String) = "https://moxfield.com/decks/$deckId"
 

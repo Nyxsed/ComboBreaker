@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingRef
 import ru.nyxsed.combobreaker.core.model.CardRuling
 import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -114,6 +115,38 @@ class ScryfallCardDataSourceTest {
         assertEquals(setOf(MtgColor.BLUE), card.data.colors)
         assertEquals("Delver of Secrets\nFlip it.\n\nInsectile Aberration\nFlying", card.data.oracleText)
         assertEquals(listOf("Missing Card"), batch.notFound)
+    }
+
+    @Test
+    fun `cards are asked for by set and number, and a foreign printing gives way to the English card`() = runBlocking {
+        respond(
+            200,
+            """{"object":"list","not_found":[],"data":[
+                {"id":"ru-1","oracle_id":"o1","lang":"ru","name":"Абсолютная благодать","set":"mh2","collector_number":"1"},
+                {"id":"en-2","oracle_id":"o2","lang":"en","name":"Sol Ring","set":"cmm","collector_number":"400"}]}""",
+        )
+        respond(
+            200,
+            """{"object":"list","data":[
+                {"id":"en-1","oracle_id":"o1","lang":"en","name":"Abiding Grace","set":"mh2","collector_number":"1"}]}""",
+        )
+
+        val batch = (
+            source().findByPrintings(
+                listOf(PrintingRef("MH2", "1"), PrintingRef("CMM", "400"), PrintingRef("XXX", "9")),
+            ) as AppResult.Success
+            ).data
+
+        assertEquals(
+            """{"identifiers":[{"set":"mh2","collector_number":"1"},{"set":"cmm","collector_number":"400"},{"set":"xxx","collector_number":"9"}]}""",
+            server.takeRequest().text(),
+        )
+        assertEquals(setOf(PrintingRef("MH2", "1"), PrintingRef("CMM", "400")), batch.found.keys)
+        // The Russian printing is still named by the reference it was asked for.
+        assertEquals("Abiding Grace", batch.found[PrintingRef("MH2", "1")]?.name)
+        assertEquals("en-1", batch.found[PrintingRef("MH2", "1")]?.id)
+        assertEquals("Sol Ring", batch.found[PrintingRef("CMM", "400")]?.name)
+        assertEquals(listOf(PrintingRef("XXX", "9")), batch.notFound)
     }
 
     @Test

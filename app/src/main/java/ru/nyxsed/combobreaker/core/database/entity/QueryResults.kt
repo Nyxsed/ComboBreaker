@@ -43,6 +43,9 @@ data class DeckCardRow(
     val card: CardEntity,
     val quantity: Int,
     val board: DeckBoard,
+    /** The card must stay in the main deck: sideboard plans never take it out. */
+    @ColumnInfo(name = "is_protected", defaultValue = "0")
+    val isProtected: Boolean = false,
     @Embedded
     val printing: PrintingEmbedded,
 )

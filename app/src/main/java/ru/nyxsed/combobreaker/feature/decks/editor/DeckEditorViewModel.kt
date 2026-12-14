@@ -42,6 +42,8 @@ data class EditorEntry(
     val printing: CardPrinting,
     /** What Scryfall said of a card found by search; saved with the card. `null` for a card the deck had. */
     val newData: ImportedCardData? = null,
+    /** Sideboard plans never take the card out of the main deck. */
+    val isProtected: Boolean = false,
 ) {
     /** The same card in the same section is one line, whichever way its name is written. */
     val key: String get() = CardNames.identityKey(card.name) + "|" + board.name
@@ -138,7 +140,7 @@ class DeckEditorViewModel @Inject constructor(
                 val deck = deckRepository.observeDeck(deckId).first() ?: throw AppException(AppError.NotFound)
                 val entries = deckRepository.observeDeckCards(deckId).first()
                     .filter { it.board in EDITABLE_BOARDS }
-                    .map { EditorEntry(it.card, it.board, it.quantity, it.printing) }
+                    .map { EditorEntry(it.card, it.board, it.quantity, it.printing, isProtected = it.isProtected) }
                 _uiState.update { it.copy(isLoading = false, deckName = deck.name, format = deck.format, entries = entries.sorted()) }
                 revalidate()
             } catch (e: AppException) {
@@ -154,6 +156,11 @@ class DeckEditorViewModel @Inject constructor(
     }
 
     fun onRemove(key: String) = changeEntries { entries -> entries.filterNot { it.key == key } }
+
+    /** Marks a main deck card as one a sideboard plan must never take out, or clears the mark. */
+    fun onProtectionChange(key: String, value: Boolean) = changeEntries { entries ->
+        entries.map { if (it.key == key && it.board == DeckBoard.MAIN) it.copy(isProtected = value) else it }
+    }
 
     fun onAdd(card: ScryfallCard) = changeEntries { entries ->
         val board = _uiState.value.targetBoard
@@ -295,6 +302,7 @@ class DeckEditorViewModel @Inject constructor(
                     board = it.board,
                     printing = it.printing,
                     cardData = it.newData,
+                    isProtected = it.isProtected,
                 )
             }
             val result = deckRepository.updateDeckCards(deckId, cards, EDITABLE_BOARDS.toSet())

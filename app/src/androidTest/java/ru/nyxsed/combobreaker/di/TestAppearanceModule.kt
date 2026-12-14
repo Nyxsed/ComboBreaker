@@ -10,6 +10,7 @@ import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
 import ru.nyxsed.combobreaker.core.datastore.di.SettingsDataSourceModule
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.model.AppThemeSettings
+import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.ThemeMode
 import javax.inject.Singleton
 
@@ -22,9 +23,14 @@ object TestAppearanceModule {
     @Singleton
     fun provideSettingsDataSource(): SettingsDataSource = object : SettingsDataSource {
         override val settings = MutableStateFlow(AppThemeSettings())
+        override val libraryFormat = MutableStateFlow<DeckFormat?>(null)
 
         override suspend fun setTheme(theme: AppTheme) = settings.update { it.copy(theme = theme) }
 
         override suspend fun setThemeMode(mode: ThemeMode) = settings.update { it.copy(themeMode = mode) }
+
+        override suspend fun setLibraryFormat(format: DeckFormat?) {
+            libraryFormat.value = format
+        }
     }
 }

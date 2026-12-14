@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -144,5 +145,23 @@ class CardDataRepositoryTest {
         // Sections the editor does not handle stay as they were.
         assertEquals(1, saved.getValue("Commander" to DeckBoard.COMMANDER).quantity)
         assertEquals(1, saved.getValue("Goblin" to DeckBoard.TOKENS).quantity)
+    }
+
+    @Test
+    fun `a protected card stays protected when the deck is saved again and can be cleared`() = runTest {
+        val deckId = create(ImportedDeckCard("Land Grant", 4, DeckBoard.MAIN, isProtected = true))
+        assertTrue(stored(deckId).single().isProtected)
+
+        // An import does not know the choice, so it must not clear it.
+        decks.updateDeckCards(deckId, listOf(ImportedDeckCard("Land Grant", 4, DeckBoard.MAIN)), setOf(DeckBoard.MAIN))
+        assertTrue(stored(deckId).single().isProtected)
+
+        // The editor passes the choice explicitly.
+        decks.updateDeckCards(
+            deckId,
+            listOf(ImportedDeckCard("Land Grant", 4, DeckBoard.MAIN, isProtected = false)),
+            setOf(DeckBoard.MAIN),
+        )
+        assertFalse(stored(deckId).single().isProtected)
     }
 }

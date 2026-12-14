@@ -28,6 +28,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
+import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.MatchupComment
@@ -184,7 +185,7 @@ class MatchupEditorViewModel @Inject constructor(
     /** Adds one copy, never above what the deck section has. */
     fun onIncrement(row: SideboardRow) = editDraft { draft ->
         val current = draft.quantityOf(row.playOrder, row.cardId, row.action)
-        if (current < row.available) {
+        if (!row.isProtected && current < row.available) {
             draft.withQuantity(row.playOrder, row.cardId, row.action, current + 1)
         } else {
             draft
@@ -345,6 +346,13 @@ class MatchupEditorViewModel @Inject constructor(
             isDirty = draft != original,
             aiInfo = aiInfo,
             isAiInfoOutdated = aiInfo != null && aiInfo.generation.deckFingerprint != deckFingerprint,
+            protectedOut = draft.lines
+                .filter { it.action == SideboardAction.OUT && it.quantity > 0 }
+                .mapNotNull { line ->
+                    deckCards.firstOrNull { it.card.id == line.cardId && it.board == DeckBoard.MAIN && it.isProtected }
+                        ?.card?.name
+                }
+                .distinct(),
         )
     }
 

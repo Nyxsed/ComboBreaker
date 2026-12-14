@@ -12,6 +12,8 @@ import ru.nyxsed.combobreaker.core.domain.integration.CardDataSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSearchPage
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingBatch
+import ru.nyxsed.combobreaker.core.domain.integration.PrintingRef
 import ru.nyxsed.combobreaker.core.domain.integration.ScryfallCard
 import ru.nyxsed.combobreaker.core.model.CardPrinting
 import ru.nyxsed.combobreaker.core.model.CardRuling
@@ -41,6 +43,9 @@ class TestCardDataSource : CardDataSource, CardSetSource {
                 notFound = emptyList(),
             ),
         )
+
+    override suspend fun findByPrintings(printings: List<PrintingRef>): AppResult<PrintingBatch> =
+        AppResult.Success(PrintingBatch(found = emptyMap(), notFound = printings))
 
     override suspend fun search(query: String, page: Int): AppResult<CardSearchPage> =
         AppResult.Success(CardSearchPage(searchResults, searchResults.size, hasMore = false))

@@ -14,6 +14,8 @@ import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.model.WishlistItem
+import ru.nyxsed.combobreaker.core.model.WishlistSource
+import java.time.Instant
 
 /** The wish list kept in the local Room database. */
 @RunWith(RobolectricTestRunner::class)
@@ -90,6 +92,81 @@ class OfflineWishlistRepositoryTest {
         wishlist.add("Opt")
         wishlist.add("opt")
 
+        assertEquals(listOf(WishlistItem("Opt", 2)), wishlist.items.first())
+    }
+
+    @Test
+    fun `a source refresh keeps manual cards and replaces the cards of the old source`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            name = "Wish list",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.add("Manual")
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 2, "(M21) 159", manual = false)))
+
+        assertEquals(listOf("Manual", "Opt"), wishlist.items.first().map { it.name })
+        assertEquals("abc", wishlist.source.first()?.publicId)
+
+        wishlist.applySource(
+            source.copy(lastSyncedAt = Instant.ofEpochMilli(20)),
+            listOf(
+                WishlistItem("Opt", 4, "(M21) 159", manual = false),
+                WishlistItem("Shock", 1, manual = false),
+            ),
+        )
+
+        val items = wishlist.items.first()
+        assertEquals(listOf("Manual", "Opt", "Shock"), items.map { it.name })
+        assertEquals(4, items.first { it.name == "Opt" }.quantity)
+        assertTrue(items.first { it.name == "Manual" }.manual)
+    }
+
+    @Test
+    fun `a manual card is adopted once the source has the same number of copies`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.add("Opt")
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 1, manual = false)))
+
+        val item = wishlist.items.first().single()
+        assertEquals("Opt", item.name)
+        assertEquals(1, item.quantity)
+        assertTrue(!item.manual)
+    }
+
+    @Test
+    fun `a manual card with a different number of copies stays manual`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.add("Opt")
+        wishlist.setQuantity("Opt", 4)
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 2, manual = false)))
+
+        val item = wishlist.items.first().single()
+        assertEquals(4, item.quantity)
+        assertTrue(item.manual)
+    }
+
+    @Test
+    fun `unlinking keeps every card and turns them into manual ones`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 2, manual = false)))
+
+        assertTrue(wishlist.unlinkSource() is AppResult.Success)
+
+        assertEquals(null, wishlist.source.first())
         assertEquals(listOf(WishlistItem("Opt", 2)), wishlist.items.first())
     }
 }

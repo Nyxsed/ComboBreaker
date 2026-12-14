@@ -90,7 +90,7 @@ fun NavGraphBuilder.decksGraph(
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
     onOpenPlayMode: (deckId: Long) -> Unit,
-    onOpenMetagame: () -> Unit,
+    onOpenWishlist: () -> Unit,
     onOpenSettings: () -> Unit,
     nestedDestinations: NavGraphBuilder.() -> Unit,
 ) {
@@ -100,7 +100,7 @@ fun NavGraphBuilder.decksGraph(
                 onDeckClick = navController::navigateToDeckDetails,
                 onAddDeck = { link -> navController.navigateToImport(null, link) },
                 onReimport = { deckId -> navController.navigateToImport(deckId) },
-                onOpenMetagame = onOpenMetagame,
+                onOpenWishlist = onOpenWishlist,
                 onOpenCardSearch = { navController.navigate(CardSearchRoute) { launchSingleTop = true } },
                 onOpenSettings = onOpenSettings,
             )
@@ -133,7 +133,6 @@ fun NavGraphBuilder.decksGraph(
             CardSearchScreen(
                 onNavigateBack = navController::popBackStack,
                 onOpenCard = { id -> navController.navigate(ScryfallCardRoute(id)) },
-                onOpenWishlist = { navController.navigate(WishlistRoute) { launchSingleTop = true } },
             )
         }
         composable<WishlistRoute> {

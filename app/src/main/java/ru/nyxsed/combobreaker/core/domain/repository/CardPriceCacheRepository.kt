@@ -12,6 +12,9 @@ interface CardPriceCacheRepository {
     /** The saved ranges of the card; `null` while nothing is saved. */
     fun observeRanges(cardName: String): Flow<CardPriceRanges?>
 
+    /** All saved ranges by normalized card name; one query for a list of cards. */
+    fun observeAllRanges(): Flow<Map<String, CardPriceRanges>>
+
     /**
      * Saves the ranges of the offers of the card. A finish without offers is kept as no range;
      * `null` (the shop found no offers) removes what was saved.

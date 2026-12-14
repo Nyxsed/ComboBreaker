@@ -198,7 +198,37 @@ class DeckSnapshotAndPromptTest {
 
         assertTrue("OPP_001 | 4 x Delver of Secrets" in text)
         assertTrue("base the analysis on it" in text)
+        assertTrue("Their sideboard is listed too" in text)
         assertFalse("No deck list of the opponent is given" in text)
+    }
+
+    @Test
+    fun `the plan takes the opponent's own sideboard into account`() {
+        val text = prompts.build(AssistantFixtures.request(RequestParameters(opponentName = "X"))).text
+        val normalized = text.replace(Regex("\\s+"), " ")
+
+        assertTrue("The opponent sideboards too" in text)
+        assertTrue("graveyard hate" in normalized)
+        assertTrue("land destruction" in normalized)
+        assertTrue("Choose them for the games after the opponent's sideboard" in normalized)
+        assertTrue("it belongs in \"in\" with its own reason" in normalized)
+        assertTrue("the matching cuts belong in \"out\"" in normalized)
+        assertTrue("Describing such a card only in \"gamePlan\" is not enough" in normalized)
+        assertTrue("never put them into \"in\"" in text)
+        assertTrue("Assume also the typical sideboard cards" in text)
+    }
+
+    @Test
+    fun `a protected card is marked in the deck list and may never go out`() {
+        val cards = AssistantFixtures.cards.map {
+            if (it.card.name == "Lava Spike" && it.board == DeckBoard.MAIN) it.copy(isProtected = true) else it
+        }
+        val snapshot = DeckSnapshotFactory.create(AssistantFixtures.deck, cards)
+        val text = prompts.build(DeckSnapshotFactory.request(snapshot, RequestParameters(opponentName = "X"))).text
+
+        assertTrue("MB_001 | 4 x Lava Spike [never sideboard out]" in text)
+        assertTrue("Never list such a card in \"out\"" in text)
+        assertFalse("MB_002 | 4 x Lightning Bolt [never sideboard out]" in text)
     }
 
     @Test

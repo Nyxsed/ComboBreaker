@@ -107,7 +107,8 @@ class PromptBuilder @Inject constructor() {
             we are on the draw (the opponent takes the first turn). The plans may be the same or
             differ; change them only where being on the play or on the draw really matters. Do not
             just name strong cards: find the best justified changes that can be made with the cards
-            already in our sideboard. For every change explain why the card comes in or goes out
+            already in our sideboard. Choose them for the games after the opponent's sideboard, not
+            for the first game only. For every change explain why the card comes in or goes out
             and why that number of copies is right. In each "gamePlan" explain what is taken out for
             what, why those cards are less useful here, and how to play the games of that case.
         """.trimIndent()
@@ -120,6 +121,7 @@ class PromptBuilder @Inject constructor() {
                 REVISION_TASK.takeIf { revision != null },
                 cardRules(),
                 analysisRules(),
+                OPPONENT_SIDEBOARD,
             ).joinToString("\n\n"),
             body = listOf(
                 deckSection(request.snapshot),
@@ -196,7 +198,12 @@ class PromptBuilder @Inject constructor() {
             the line of its reference, then add up "in" and "out". If anything breaks a rule, fix the
             plan, and its reasons and "gamePlan" with it, before you answer.
         """.trimIndent()
-        return listOf(changes, HONESTY, REASONING).joinToString("\n\n")
+        val protected = """
+            - A line of our deck list that ends with "never sideboard out" names the core of the
+              strategy. Never list such a card in "out", not even one copy, in either plan. If the
+              matchup seems to demand it, keep the card and explain the tension in "warnings".
+        """.trimIndent()
+        return listOf(changes, protected, HONESTY, REASONING).joinToString("\n\n")
     }
 
     /**
@@ -231,8 +238,13 @@ class PromptBuilder @Inject constructor() {
             card.manaCost?.let { cost -> card.manaValue?.let { "$cost (${number(it)})" } ?: cost },
             card.colors,
         )
-        val line = "${card.ref} | ${card.quantity} x ${card.name}" +
-            if (data.isEmpty() && card.oracleText == null) " | (no card data)" else data.joinToString("") { " | $it" }
+        val marker = if (card.isProtected) " [never sideboard out]" else ""
+        val dataPart = if (data.isEmpty() && card.oracleText == null) {
+            " | (no card data)"
+        } else {
+            data.joinToString("") { " | $it" }
+        }
+        val line = "${card.ref} | ${card.quantity} x ${card.name}$marker$dataPart"
         val text = card.oracleText?.lineSequence()?.joinToString(" / ") { it.trim() }
         return if (text == null) line else "$line\n    $text"
     }
@@ -264,9 +276,11 @@ class PromptBuilder @Inject constructor() {
         if (request.opponentCards.isEmpty() && request.unreadOpponentLines.isEmpty()) {
             lines += "No deck list of the opponent is given. Use the typical strategy of this archetype, do not " +
                 "invent a specific list of theirs, and write what you assume into \"assumptions\"."
+            lines += "Assume also the typical sideboard cards they would bring in against us, and say so there."
         } else {
             lines += "The opponent's deck list is given: base the analysis on it. Their references (OPP_) are only " +
                 "for your information and never go into \"in\" or \"out\"."
+            lines += "Their sideboard is listed too: between the games they will swap cards from it against us."
             request.opponentCards.forEach {
                 lines += "${it.ref} | ${it.quantity} x ${it.name}" + if (it.isSideboard) " | their sideboard" else ""
             }
@@ -360,8 +374,11 @@ class PromptBuilder @Inject constructor() {
          * its current plan and the player's comments about played matches. 4: as many cards go out
          * as come in, and the quantities are checked before answering. 5: only discovery gets the
          * local metagame, otherwise it assumes an open one, and it skips the prepared matchups.
+         * 6: the opponent's own sideboard is taken into account, and cards the player marked as
+         * never going out stay in the main deck. 7: the changes themselves, not only the advice,
+         * must answer the opponent's sideboard.
          */
-        const val VERSION = 5
+        const val VERSION = 7
 
         private val LOCAL_META_TASK = """
             Metagame: choose the archetypes by the decks of "LOCAL METAGAME". They are what the
@@ -389,6 +406,33 @@ class PromptBuilder @Inject constructor() {
             "warnings". In each "gamePlan" also say what changed compared with the current plan and
             why. The "gamePlan" texts replace the current advice, so keep in them whatever in it is
             still worth remembering.
+        """.trimIndent()
+
+        private val OPPONENT_SIDEBOARD = """
+            The opponent sideboards too:
+            - Between the games they bring in cards from their own sideboard, usually aimed at our
+              main strategy: graveyard hate against a deck that wins from the graveyard, land
+              destruction against a deck that needs its lands, artifact or enchantment removal
+              against a key permanent, cheap interaction or sweepers against a fast plan.
+            - If "OPPONENT" lists their sideboard, base the analysis on those cards. Otherwise name
+              the typical sideboard cards of the archetype and say in "assumptions" that you assume
+              them.
+            - Choose "in" and "out" for the games after their swaps, not only for the first game.
+              When one of our cards really helps there, it belongs in "in" with its own reason:
+              * an answer to a card they will bring in, such as removal for their hate permanent,
+                discard or a counter for their key spell, protection, or an extra threat that
+                survives their answer;
+              * our own hate for their main plan, when their deck is the one that needs a
+                permanent, the graveyard, the hand or the lands.
+              Describing such a card only in "gamePlan" is not enough: if it is a real change, the
+              matching cuts belong in "out". Cards that their post-sideboard plan makes worse are
+              the first to cut.
+            - If our sideboard has no real answer to one of their key cards, do not invent one: say
+              in "warnings" what we lack and how much it matters, and build the plan around playing
+              through it (more threats, another route to victory, holding a card back).
+            - In each "gamePlan" then say which of their cards we expect and how we play around
+              them. A plan that works only before their sideboard is not enough.
+            - Their sideboard cards are not ours: never put them into "in".
         """.trimIndent()
 
         private val pretty = Json { prettyPrint = true }

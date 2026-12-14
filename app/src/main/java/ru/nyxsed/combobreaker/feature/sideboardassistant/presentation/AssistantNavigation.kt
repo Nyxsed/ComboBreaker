@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
+import ru.nyxsed.combobreaker.feature.metagame.navigateToMetagame
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.AiSettingsScreen
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.screens.SideboardAssistantScreen
 
@@ -41,6 +42,7 @@ fun NavGraphBuilder.sideboardAssistantScreen(navController: NavController) {
             onOpenAiSettings = {
                 navController.navigate(AssistantAiSettingsRoute) { launchSingleTop = true }
             },
+            onOpenMetagame = { navController.navigateToMetagame() },
         )
     }
     composable<AssistantAiSettingsRoute> {

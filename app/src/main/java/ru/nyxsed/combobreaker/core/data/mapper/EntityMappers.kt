@@ -114,6 +114,7 @@ fun DeckCardRow.toModel(): DeckCard = DeckCard(
     quantity = quantity,
     board = board,
     printing = printing.toModel(),
+    isProtected = isProtected,
 )
 
 /** Rows of one query (a consistent snapshot) grouped into decks. */

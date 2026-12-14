@@ -27,6 +27,20 @@ data class CardBatch(
     val notFound: List<String>,
 )
 
+/**
+ * A printing as the card itself names it: the set code printed at its bottom and the collector
+ * number in that set. Used for cards whose name cannot be read (another language, a bad photo).
+ */
+data class PrintingRef(val setCode: String, val collectorNumber: String)
+
+/** The answer to a lookup by printings. */
+data class PrintingBatch(
+    /** The card of each printing that exists. */
+    val found: Map<PrintingRef, ScryfallCard>,
+    /** The requested printings the database has no card of. */
+    val notFound: List<PrintingRef>,
+)
+
 data class CardSearchPage(
     val cards: List<ScryfallCard>,
     /** How many cards match the query in all pages. */
@@ -39,6 +53,12 @@ interface CardDataSource {
 
     /** At most [MAX_NAMES] names at a time. A card is found by its full name or the front face's. */
     suspend fun findByNames(names: List<String>): AppResult<CardBatch>
+
+    /**
+     * At most [MAX_NAMES] printings at a time, by the set code and collector number printed on the
+     * card. The card is returned as the database writes it, in English.
+     */
+    suspend fun findByPrintings(printings: List<PrintingRef>): AppResult<PrintingBatch>
 
     /**
      * Cards matching [query] in the database's own search syntax (name, text, type, colors, ...),

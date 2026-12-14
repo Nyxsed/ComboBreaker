@@ -156,6 +156,7 @@ class RoomBackupRepository @Inject constructor(
     private fun DeckCardEntity.toBackup() = BackupDeckCard(
         cardId, board, quantity, printing.sourceCardId, printing.printingId, printing.setCode,
         printing.setName, printing.collectorNumber, printing.rarity, printing.finish, printing.flavorText,
+        isProtected,
     )
 
     private fun CardEntity.toBackup() = BackupCard(
@@ -328,6 +329,7 @@ class RoomBackupRepository @Inject constructor(
         cardId = newCardId,
         board = board,
         quantity = quantity,
+        isProtected = isProtected,
         printing = PrintingEmbedded(
             sourceCardId, printingId, setCode, setName, collectorNumber, rarity, finish, flavorText,
         ),

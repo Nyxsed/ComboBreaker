@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -32,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -63,7 +63,7 @@ import ru.nyxsed.combobreaker.core.ui.messageRes
 object DeckLibraryTestTags {
     const val ADD_DECK = "deck_library_add"
     const val SEARCH = "deck_library_search"
-    const val METAGAME = "deck_library_metagame"
+    const val WISHLIST = "deck_library_wishlist"
     const val CARD_SEARCH = "deck_library_card_search"
     const val SETTINGS = "deck_library_settings"
     fun deckItem(deckId: Long) = "deck_item_$deckId"
@@ -75,7 +75,7 @@ fun DeckLibraryScreen(
     onDeckClick: (deckId: Long) -> Unit,
     onAddDeck: (clipboardLink: String?) -> Unit,
     onReimport: (deckId: Long) -> Unit,
-    onOpenMetagame: () -> Unit,
+    onOpenWishlist: () -> Unit,
     onOpenCardSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: DeckLibraryViewModel = hiltViewModel(),
@@ -94,7 +94,7 @@ fun DeckLibraryScreen(
             onDeckClick = onDeckClick,
             onAddDeck = { viewModel.onAddDeck(context.clipboardText()) },
             onReimport = onReimport,
-            onOpenMetagame = onOpenMetagame,
+            onOpenWishlist = onOpenWishlist,
             onOpenCardSearch = onOpenCardSearch,
             onOpenSettings = onOpenSettings,
             onQueryChange = viewModel::onQueryChange,
@@ -112,7 +112,7 @@ data class DeckLibraryActions(
     val onDeckClick: (Long) -> Unit = {},
     val onAddDeck: () -> Unit = {},
     val onReimport: (Long) -> Unit = {},
-    val onOpenMetagame: () -> Unit = {},
+    val onOpenWishlist: () -> Unit = {},
     val onOpenCardSearch: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
@@ -145,10 +145,10 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
                 Icon(Icons.Filled.Search, stringResource(R.string.card_search_title))
             }
             ThemedIconButton(
-                onClick = actions.onOpenMetagame,
-                modifier = Modifier.testTag(DeckLibraryTestTags.METAGAME),
+                onClick = actions.onOpenWishlist,
+                modifier = Modifier.testTag(DeckLibraryTestTags.WISHLIST),
             ) {
-                Icon(painterResource(R.drawable.ic_metagame), stringResource(R.string.metagame_title))
+                Icon(Icons.Filled.ShoppingCart, stringResource(R.string.wishlist_title))
             }
             ThemedIconButton(
                 onClick = actions.onOpenSettings,

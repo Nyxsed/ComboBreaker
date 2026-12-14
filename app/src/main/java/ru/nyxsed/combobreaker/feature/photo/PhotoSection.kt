@@ -33,13 +33,14 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.ui.message
-import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.llmErrorText
 
 object PhotoTestTags {
     const val ICON = "photo_icon"
     const val CAMERA = "photo_camera"
     const val GALLERY = "photo_gallery"
 }
+
+private const val MAX_NAMES_SHOWN = 6
 
 /**
  * A camera icon that asks where the picture comes from: the camera or the gallery.
@@ -116,14 +117,12 @@ fun PhotoStatus(state: PhotoState, modifier: Modifier = Modifier) {
             is PhotoState.Failed -> ErrorNote(photoErrorText(state.error))
             is PhotoState.DeckAdded -> {
                 Note(stringResource(R.string.photo_deck_check))
-                val notFound = state.notFound
-                if (notFound == null) {
-                    Note(stringResource(R.string.photo_deck_not_checked))
-                } else if (notFound.isNotEmpty()) {
-                    ErrorNote(stringResource(R.string.import_warning_cards_not_found, notFound.joinToString("; ")))
+                if (state.notFound.isNotEmpty()) {
+                    val names = state.notFound.take(MAX_NAMES_SHOWN).joinToString("; ") +
+                        if (state.notFound.size > MAX_NAMES_SHOWN) "; …" else ""
+                    ErrorNote(stringResource(R.string.photo_not_found, names))
                 }
             }
-            else -> Unit
         }
     }
 }
@@ -146,7 +145,5 @@ private fun ErrorNote(text: String) = Text(
 private fun photoErrorText(error: PhotoError): String = when (error) {
     PhotoError.UnreadablePhoto -> stringResource(R.string.photo_unreadable)
     PhotoError.NoCard -> stringResource(R.string.photo_no_card)
-    is PhotoError.UnknownCard -> stringResource(R.string.photo_unknown_card, error.name)
-    is PhotoError.Ai -> llmErrorText(error.error)
     is PhotoError.Data -> error.error.message()
 }

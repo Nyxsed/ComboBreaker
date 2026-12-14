@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
 import ru.nyxsed.combobreaker.core.domain.deck.DeckLibraryFilter
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -50,11 +52,13 @@ data class AddDeckRequest(val clipboardLink: String?)
 class DeckLibraryViewModel @Inject constructor(
     private val deckRepository: DeckRepository,
     private val findNewDeckLink: FindNewDeckLinkUseCase,
+    private val settings: SettingsDataSource,
 ) : ViewModel() {
 
     private val retryTrigger = RetryTrigger()
     private val query = MutableStateFlow("")
     private val formatFilter = MutableStateFlow<DeckFormat?>(null)
+    private var formatFilterChosen = false
     private val pendingDeletion = MutableStateFlow<DeckSummary?>(null)
     private val actionError = MutableStateFlow<AppError?>(null)
     private val addDeck = MutableStateFlow<AddDeckRequest?>(null)
@@ -79,6 +83,15 @@ class DeckLibraryViewModel @Inject constructor(
         combine(library, addDeck) { state, request -> state.copy(addDeck = request) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckLibraryUiState())
 
+    init {
+        // The last opened format survives app restarts; a tap beats a late read.
+        viewModelScope.launch {
+            settings.libraryFormat.firstOrNull()?.let { stored ->
+                if (!formatFilterChosen) formatFilter.value = stored
+            }
+        }
+    }
+
     /** @param clipboardText what the clipboard holds at the moment of the tap. */
     fun onAddDeck(clipboardText: String?) {
         if (addDeckJob?.isActive == true || addDeck.value != null) return
@@ -92,7 +105,11 @@ class DeckLibraryViewModel @Inject constructor(
 
     fun onQueryChange(value: String) = query.update { value }
 
-    fun onFormatFilterChange(format: DeckFormat?) = formatFilter.update { format }
+    fun onFormatFilterChange(format: DeckFormat?) {
+        formatFilterChosen = true
+        formatFilter.update { format }
+        viewModelScope.launch { settings.setLibraryFormat(format) }
+    }
 
 
     fun onDeleteRequest(deck: DeckSummary) = pendingDeletion.update { deck }

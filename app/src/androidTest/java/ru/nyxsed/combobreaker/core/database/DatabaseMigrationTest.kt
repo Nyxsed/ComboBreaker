@@ -605,6 +605,82 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate19To20_addsTheProtectionOfDeckCardsAndKeepsData() {
+        helper.createDatabase(testDbName, 19).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Spy Walls', 'PAUPER', 'TEXT', 10, 20)",
+            )
+            execSQL("INSERT INTO cards (id, name, color_identity) VALUES (1, 'Land Grant', 'G')")
+            execSQL("INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (1, 1, 'MAIN', 4)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 20, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT quantity, is_protected FROM deck_cards").use {
+            it.moveToFirst()
+            assertEquals(4, it.getInt(0))
+            assertEquals(0, it.getInt(1))
+        }
+        db.execSQL("UPDATE deck_cards SET is_protected = 1")
+        db.query("SELECT is_protected FROM deck_cards").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun migrate20To21_addsTheWishlistSourceAndKeepsTheManualFlag() {
+        helper.createDatabase(testDbName, 20).apply {
+            execSQL("INSERT INTO wishlist_items (card_name, quantity) VALUES ('Opt', 2)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 21, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_name, quantity, is_manual FROM wishlist_items").use {
+            it.moveToFirst()
+            assertEquals("Opt", it.getString(0))
+            assertEquals(2, it.getInt(1))
+            assertEquals(1, it.getInt(2))
+        }
+        db.query("SELECT COUNT(*) FROM wishlist_source").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+        db.execSQL(
+            "INSERT INTO wishlist_source (id, public_id, url, last_synced_at) " +
+                "VALUES (1, 'abc', 'https://moxfield.com/decks/abc', 10)",
+        )
+        db.query("SELECT public_id, url FROM wishlist_source").use {
+            it.moveToFirst()
+            assertEquals("abc", it.getString(0))
+            assertEquals("https://moxfield.com/decks/abc", it.getString(1))
+        }
+    }
+
+    @Test
+    fun migrate21To22_addsTheAttemptTimeOfTheWishlistSource() {
+        helper.createDatabase(testDbName, 21).apply {
+            execSQL(
+                "INSERT INTO wishlist_source (id, public_id, url, name, last_synced_at) " +
+                    "VALUES (1, 'abc', 'https://moxfield.com/decks/abc', 'Wish list', 10)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 22, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT public_id, last_synced_at, last_attempt_at FROM wishlist_source").use {
+            it.moveToFirst()
+            assertEquals("abc", it.getString(0))
+            assertEquals(10L, it.getLong(1))
+            assertTrue(it.isNull(2))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

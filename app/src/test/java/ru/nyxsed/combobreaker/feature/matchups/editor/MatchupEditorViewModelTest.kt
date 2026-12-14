@@ -181,6 +181,40 @@ class MatchupEditorViewModelTest {
     }
 
     @Test
+    fun `a protected card cannot be added to OUT`() = runTest {
+        decks.cards.value = mapOf(
+            1L to listOf(
+                TestData.deckCard(1, "Land Grant", 4, DeckBoard.MAIN).copy(isProtected = true),
+                TestData.deckCard(2, "Pyroblast", 2, DeckBoard.SIDEBOARD),
+            ),
+        )
+        val viewModel = createViewModel()
+
+        repeat(2) { viewModel.onIncrement(viewModel.row("Land Grant", OUT)) }
+
+        assertEquals(0, viewModel.row("Land Grant", OUT).quantity)
+        assertTrue(viewModel.row("Land Grant", OUT).isProtected)
+        assertFalse(viewModel.row("Land Grant", OUT).canIncrement)
+    }
+
+    @Test
+    fun `a saved plan that takes out a protected card is shown with a warning`() = runTest {
+        decks.cards.value = mapOf(
+            1L to listOf(
+                TestData.deckCard(1, "Land Grant", 4, DeckBoard.MAIN).copy(isProtected = true),
+                TestData.deckCard(2, "Pyroblast", 2, DeckBoard.SIDEBOARD),
+            ),
+        )
+        matchups.plans.value = listOf(
+            TestData.plan(7, deckId = 1, changes = listOf(TestData.change(1, "Land Grant", OUT, 1))),
+        )
+
+        val viewModel = createViewModel(matchupId = 7)
+
+        assertEquals(listOf("Land Grant"), viewModel.content.protectedOut)
+    }
+
+    @Test
     fun `save sends the draft and finishes`() = runTest {
         val viewModel = createViewModel()
         viewModel.onOpponentNameChange("Tron")
