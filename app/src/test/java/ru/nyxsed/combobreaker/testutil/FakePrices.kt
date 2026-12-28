@@ -3,11 +3,13 @@ package ru.nyxsed.combobreaker.testutil
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceHistoryPoint
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceInfo
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
@@ -36,6 +38,7 @@ object NoSets : CardSetSource {
 class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : CardPriceCacheRepository {
 
     private val ranges = mutableMapOf<String, MutableStateFlow<CardPriceRanges?>>()
+    private val histories = mutableMapOf<String, MutableStateFlow<List<CardPriceHistoryPoint>>>()
     val saved = mutableListOf<Pair<String, CardPriceRanges?>>()
     var savedSource: String? = null
     var priceInfo: Map<String, CardPriceInfo> = emptyMap()
@@ -54,9 +57,26 @@ class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : C
         saved += cardName to ranges
         savedSource = source
         flow(cardName).value = ranges
+        if (ranges != null) {
+            val point = CardPriceHistoryPoint(TestData.CLOCK.instant(), ranges, source)
+            historyFlow(cardName).update { listOf(point) + it }
+        }
         return AppResult.Success(Unit)
+    }
+
+    override fun observeHistory(cardName: String): Flow<List<CardPriceHistoryPoint>> = historyFlow(cardName)
+
+    override suspend fun history(cardName: String): AppResult<List<CardPriceHistoryPoint>> =
+        AppResult.Success(historyFlow(cardName).value)
+
+    /** Adds an earlier saved point so a test can set the price history before a refresh. */
+    fun seedHistory(cardName: String, points: List<CardPriceHistoryPoint>) {
+        historyFlow(cardName).value = points
     }
 
     private fun flow(cardName: String): MutableStateFlow<CardPriceRanges?> =
         ranges.getOrPut(CardNames.identityKey(cardName)) { MutableStateFlow(null) }
+
+    private fun historyFlow(cardName: String): MutableStateFlow<List<CardPriceHistoryPoint>> =
+        histories.getOrPut(CardNames.identityKey(cardName)) { MutableStateFlow(emptyList()) }
 }

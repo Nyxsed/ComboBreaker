@@ -9,18 +9,22 @@ import ru.nyxsed.combobreaker.core.data.repository.DefaultAppThemeRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineCardRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineComboRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchGameRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupCommentRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMetagameRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineWishlistAuctionRepository
 import ru.nyxsed.combobreaker.core.data.repository.RoomCardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.domain.integration.CardImageSource
 import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.ComboRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchGameRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
+import ru.nyxsed.combobreaker.core.domain.repository.WishlistAuctionRepository
 import ru.nyxsed.combobreaker.core.domain.repository.AppThemeRepository
 import javax.inject.Singleton
 
@@ -54,6 +58,10 @@ abstract class DataModule {
 
     @Binds
     @Singleton
+    abstract fun bindMatchGameRepository(impl: OfflineMatchGameRepository): MatchGameRepository
+
+    @Binds
+    @Singleton
     abstract fun bindMetagameRepository(impl: OfflineMetagameRepository): MetagameRepository
 
     @Binds
@@ -63,4 +71,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindCardPriceCache(impl: RoomCardPriceCacheRepository): CardPriceCacheRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWishlistAuctionRepository(impl: OfflineWishlistAuctionRepository): WishlistAuctionRepository
 }

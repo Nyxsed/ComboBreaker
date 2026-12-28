@@ -87,6 +87,7 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
+import ru.nyxsed.combobreaker.core.ui.UndoDeletionEffect
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.cardfinder.CardFinderPanel
@@ -104,6 +105,9 @@ object DeckDetailsTestTags {
     const val EDIT = "deck_details_edit"
     const val CARD_LIST = "deck_details_cards"
     const val HERO = "deck_details_hero"
+    const val FACE = "deck_details_face"
+    const val FACE_LIST = "deck_face_list"
+    const val FACE_AUTO = "deck_face_auto"
     const val PLAY = "deck_details_play"
     const val GENERATE_PLANS = "deck_details_generate_plans"
     const val NOTES_FIELD = "deck_details_notes_field"
@@ -111,6 +115,7 @@ object DeckDetailsTestTags {
     fun card(board: DeckBoard, cardId: Long) = "deck_card_${board}_$cardId"
     fun sideboardUsage(cardId: Long) = "deck_sideboard_usage_$cardId"
     fun type(board: DeckBoard, category: CardTypeCategory) = "deck_type_${board}_$category"
+    fun faceCardOption(cardId: Long) = "deck_face_option_$cardId"
 }
 
 data class DeckDetailsActions(
@@ -124,10 +129,15 @@ data class DeckDetailsActions(
     val onNotesDraftChange: (String) -> Unit = {},
     val onNotesSave: () -> Unit = {},
     val onNotesDismiss: () -> Unit = {},
+    val onFaceCardRequest: () -> Unit = {},
+    val onFaceCardDismiss: () -> Unit = {},
+    val onFaceCardChoose: (Long?) -> Unit = {},
     val onTabSelected: (DeckDetailsTab) -> Unit = {},
     val matchups: MatchupListActions = MatchupListActions(),
     val onDeleteMatchupConfirm: () -> Unit = {},
     val onDeleteMatchupDismiss: () -> Unit = {},
+    val onDeleteMatchupUndo: (deletionId: Long) -> Unit = {},
+    val onDeleteMatchupUndoDismiss: (deletionId: Long) -> Unit = {},
     val onCardClick: (Long) -> Unit = {},
     val onGeneratePlans: () -> Unit = {},
     val onPlay: () -> Unit = {},
@@ -176,6 +186,9 @@ fun DeckDetailsScreen(
             onNotesDraftChange = viewModel::onNotesDraftChange,
             onNotesSave = viewModel::onNotesSave,
             onNotesDismiss = viewModel::onNotesDismiss,
+            onFaceCardRequest = viewModel::onFaceCardRequest,
+            onFaceCardDismiss = viewModel::onFaceCardDismiss,
+            onFaceCardChoose = viewModel::onFaceCardChoose,
             onTabSelected = viewModel::onTabSelected,
             matchups = MatchupListActions(
                 onQueryChange = viewModel::onMatchupQueryChange,
@@ -197,6 +210,8 @@ fun DeckDetailsScreen(
             ),
             onDeleteMatchupConfirm = viewModel::onDeleteMatchupConfirm,
             onDeleteMatchupDismiss = viewModel::onDeleteMatchupDismiss,
+            onDeleteMatchupUndo = viewModel::onDeleteMatchupUndo,
+            onDeleteMatchupUndoDismiss = viewModel::onDeleteMatchupUndoDismiss,
             onCardClick = { cardId -> onOpenCard(deckId, cardId) },
             onGeneratePlans = { onOpenAssistant(deckId) },
             onPlay = { onOpenPlayMode(deckId) },
@@ -242,6 +257,12 @@ fun DeckDetailsContent(
             actions.onActionErrorShown()
         }
     }
+    UndoDeletionEffect(
+        deletion = state.undoDeletion,
+        snackbarHostState = snackbarHostState,
+        onUndo = actions.onDeleteMatchupUndo,
+        onDismiss = actions.onDeleteMatchupUndoDismiss,
+    )
     val details = (state.content as? UiState.Success)?.data
     // Separate list states: each tab keeps its own scroll position.
     val cardsListState = rememberLazyListState()
@@ -319,7 +340,12 @@ fun DeckDetailsContent(
                                 // The last card can be scrolled out from under the button.
                                 contentPadding = PaddingValues(bottom = 88.dp),
                             ) {
-                                deckHeader(content, actions.onEdit, onHeroHeight = { heroHeight = it })
+                                deckHeader(
+                                    content,
+                                    actions.onEdit,
+                                    actions.onFaceCardRequest,
+                                    onHeroHeight = { heroHeight = it },
+                                )
                                 deckStatus(state.busy, actions)
                                 cardSections(content.boards, content.sideboardUsage, actions)
                             }
@@ -340,6 +366,7 @@ fun DeckDetailsContent(
                                     actions.matchups,
                                     content.aiMatchups,
                                     state.selectedMatchups,
+                                    summary = content.sideboardSummary.takeIf { it.hasPlans },
                                 )
                             }
                             DeckDetailsTab.COMBOS -> combosTab()
@@ -382,6 +409,15 @@ fun DeckDetailsContent(
             },
             confirmButton = { TertiaryButton(onClick = actions.onNotesSave) { Text(stringResource(R.string.action_save)) } },
             dismissButton = { TertiaryButton(onClick = actions.onNotesDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+
+    if (state.isPickingFaceCard && details != null) {
+        FaceCardPickerDialog(
+            cards = details.boards.flatMap { it.cards },
+            selectedCardIds = details.deck.faceCardIds.toSet(),
+            onSelect = actions.onFaceCardChoose,
+            onDismiss = actions.onFaceCardDismiss,
         )
     }
 
@@ -444,6 +480,10 @@ private fun TopBarActions(actions: DeckDetailsActions, canCompare: Boolean) {
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
+                text = { Text(stringResource(R.string.deck_face_choose)) },
+                onClick = { expanded = false; actions.onFaceCardRequest() },
+            )
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.deck_action_reimport)) },
                 onClick = { expanded = false; actions.onReimport() },
             )
@@ -461,11 +501,17 @@ private fun TopBarActions(actions: DeckDetailsActions, canCompare: Boolean) {
     }
 }
 
-private fun LazyListScope.deckHeader(details: DeckDetails, onEdit: () -> Unit, onHeroHeight: (Int) -> Unit) {
+private fun LazyListScope.deckHeader(
+    details: DeckDetails,
+    onEdit: () -> Unit,
+    onFaceCardClick: () -> Unit,
+    onHeroHeight: (Int) -> Unit,
+) {
     item(key = "header") {
         val deck = details.deck
         DeckHero(
             onEdit = onEdit,
+            onFaceCardClick = onFaceCardClick,
             deck = deck,
             faceCards = details.faceCards,
             colorIdentity = remember(details.boards) { details.colorIdentity() },

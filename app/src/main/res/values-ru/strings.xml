@@ -5,6 +5,7 @@
     <string name="action_back">Назад</string>
     <string name="action_retry">Повторить</string>
     <string name="action_cancel">Отмена</string>
+    <string name="action_undo">Отменить</string>
     <string name="action_stop">Остановить</string>
     <string name="action_save">Сохранить</string>
     <string name="action_delete">Удалить</string>
@@ -88,7 +89,8 @@
     <string name="deck_action_open">Открыть</string>
     <string name="deck_action_reimport">Обновить из источника</string>
     <string name="deck_delete_title">Удалить колоду?</string>
-    <string name="deck_delete_message">Колода «%1$s» будет удалена вместе с матчапами и заметками. Это действие нельзя отменить.</string>
+    <string name="deck_delete_message">Колода «%1$s» будет удалена вместе с матчапами и заметками. Сразу после удаления её можно будет вернуть.</string>
+    <string name="deck_deleted_undo">Колода «%1$s» удалена</string>
 
     <!-- feature/decks: import -->
     <string name="import_title_new">Добавить колоду</string>
@@ -123,6 +125,16 @@
     <string name="deck_details_tab_cards">Карты</string>
     <string name="deck_details_tab_matchups">Матчапы</string>
     <string name="deck_details_tab_combos">Комбо</string>
+    <string name="deck_face_choose">Выбрать лицевую карту</string>
+    <string name="deck_face_title">Лицевая карта колоды</string>
+    <string name="deck_face_auto">Автоматически</string>
+    <string name="deck_face_auto_description">Командир или самая частая карта основной колоды</string>
+    <string name="deck_face_search">Поиск по названию</string>
+    <string name="deck_face_search_clear">Очистить поиск</string>
+    <string name="deck_face_empty">В колоде нет карт, которые можно выбрать лицевой.</string>
+    <string name="deck_face_nothing_found">Карты с таким названием нет в колоде.</string>
+    <string name="deck_face_current">Текущая лицевая карта</string>
+    <string name="deck_face_close">Закрыть</string>
 
     <!-- feature/decks: card details -->
     <string name="card_details_title">Карта</string>
@@ -139,9 +151,24 @@
     <string name="matchups_no_notes">без заметок</string>
     <string name="matchups_needs_review">План не соответствует колоде — проверьте его</string>
     <string name="matchups_unbalanced">Добавляется и убирается разное число карт</string>
+    <string name="sideboard_summary_title">Сводка использования сайдборда</string>
+    <string name="sideboard_summary_in">Приходит из сайдборда</string>
+    <string name="sideboard_summary_unused">Не используется в матчапах</string>
+    <string name="sideboard_summary_out">Чаще всего убирается из основной колоды</string>
+    <string name="sideboard_summary_in_empty">Пока ни одна карта сайдборда не приходит.</string>
+    <string name="sideboard_summary_unused_empty">Все карты сайдборда используются.</string>
+    <string name="sideboard_summary_out_empty">Пока ничего не убирается.</string>
+    <string name="sideboard_summary_out_more">…и ещё %1$d</string>
+    <plurals name="sideboard_summary_in_matchups">
+        <item quantity="one">в %1$d матче</item>
+        <item quantity="few">в %1$d матчах</item>
+        <item quantity="many">в %1$d матчах</item>
+        <item quantity="other">в %1$d матчах</item>
+    </plurals>
     <string name="matchups_copy_name">%1$s (копия)</string>
     <string name="matchup_delete_title">Удалить матчап?</string>
-    <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда, заметками и комментариями о матчах. Это действие нельзя отменить.</string>
+    <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда, заметками и комментариями о матчах. Сразу после удаления его можно будет вернуть.</string>
+    <string name="matchup_deleted_undo">Матчап против «%1$s» удалён</string>
 
     <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">Новый матчап</string>
@@ -191,6 +218,25 @@
     <string name="play_plan_comment_hint">Пригодились ли советы, какие карты вы меняли на самом деле и т. д. Комментарии хранятся в этом матчапе на странице колоды.</string>
     <string name="play_plan_comment_add">Добавить</string>
     <string name="play_plan_comment_added">Комментарий добавлен</string>
+    <string name="play_plan_games_header">ЖУРНАЛ ИГР</string>
+    <string name="play_plan_games_summary">Игр: %1$d · Побед: %2$d · Поражений: %3$d · Ничьих: %4$d</string>
+    <string name="play_plan_games_add">Добавить игру</string>
+    <string name="play_plan_games_empty">Пока нет записей об играх.</string>
+    <string name="play_plan_game_dialog_title">Новая игра</string>
+    <string name="play_plan_game_number">Игра</string>
+    <string name="play_plan_game_result">Результат</string>
+    <string name="play_plan_game_result_win">Победа</string>
+    <string name="play_plan_game_result_loss">Поражение</string>
+    <string name="play_plan_game_result_draw">Ничья</string>
+    <string name="play_plan_game_order">Очерёдность хода</string>
+    <string name="play_plan_game_seen_label">Замеченные карты соперника</string>
+    <string name="play_plan_game_seen_hint">По одному названию в строке. Особенно полезно для 2-й игры: они попадут в запрос к ИИ при перегенерации плана.</string>
+    <string name="play_plan_game_row">Игра %1$d · %2$s · %3$s</string>
+    <string name="play_plan_game_seen_line">Замечено: %1$s</string>
+    <string name="play_plan_game_delete_title">Удалить запись об игре?</string>
+    <string name="play_plan_game_delete_message">Запись об игре будет удалена.</string>
+    <string name="play_plan_game_saved">Игра записана</string>
+    <string name="play_plan_game_deleted">Запись об игре удалена</string>
     <string name="matchup_comments_title">Комментарии о матчах · %1$d</string>
     <string name="matchup_comments_empty">Комментариев пока нет. Они добавляются в режиме игры под планом этого матчапа.</string>
     <string name="matchup_comments_show">Показать комментарии</string>
@@ -199,10 +245,10 @@
     <string name="matchup_comment_delete_title">Удалить комментарий?</string>
     <string name="matchup_comment_delete_message">Комментарий будет удалён. Это действие нельзя отменить.</string>
     <string name="matchup_regenerate">Перегенерировать план с ИИ</string>
-    <string name="matchup_regenerate_info">Новые планы сайдборда и советы. В запрос войдут текущий план и ваши комментарии о матчах (%1$d).</string>
+    <string name="matchup_regenerate_info">Новые планы сайдборда и советы. В запрос войдут текущий план, ваши комментарии о матчах (%1$d) и замеченные во 2-й игре карты соперника.</string>
     <string name="matchup_regenerate_needs_save">Сохраните изменения, чтобы перегенерировать план.</string>
-    <string name="ai_revision_notice">Перегенерация существующего матчапа. В запрос войдут его текущий план и совет и ваши комментарии о матчах (%1$d). Пока вы не сохраните результат, ничего не изменится.</string>
-    <string name="ai_revision_send_data">Провайдеру отправятся: список колоды с текстами карт, то, что вы ввели в форме, текущий план и совет этого матчапа и ваши комментарии о матчах. Ваш API-ключ отправляется только этому провайдеру.</string>
+    <string name="ai_revision_notice">Перегенерация существующего матчапа. В запрос войдут его текущий план и совет, ваши комментарии о матчах (%1$d) и замеченные во 2-й игре карты соперника (%2$d). Пока вы не сохраните результат, ничего не изменится.</string>
+    <string name="ai_revision_send_data">Провайдеру отправятся: список колоды с текстами карт, то, что вы ввели в форме, текущий план и совет этого матчапа, ваши комментарии о матчах и замеченные во 2-й игре карты. Ваш API-ключ отправляется только этому провайдеру.</string>
     <string name="ai_revision_save_title">Сохранить новый план</string>
     <string name="ai_revision_save_message">При обновлении «%1$s» его план и совет будут заменены. Комментарии о матчах останутся.</string>
     <string name="play_plan_nothing_in">Ничего не добавляем.</string>
@@ -727,7 +773,7 @@
     <string name="settings_backup_description">Сохранить данные в файл или добавить из файла</string>
     <string name="backup_title">Экспорт и импорт</string>
     <string name="backup_export_section">Экспорт в файл</string>
-    <string name="backup_export_description">Все колоды с заметками, матчапами, AI-планами и анализами колод, локальная мета форматов и список покупок — в одном файле, место для которого выбираете вы.</string>
+    <string name="backup_export_description">Все колоды с заметками, матчапами, журналом игр, AI-планами и анализами колод, локальная мета форматов и список покупок — в одном файле, место для которого выбираете вы.</string>
     <string name="backup_export_excluded">API-ключи, настройки приложения и найденные комбинации в файл не входят. Файл не зашифрован: ваши заметки записаны в нём открытым текстом.</string>
     <string name="backup_export">Экспортировать в файл</string>
     <string name="backup_import_section">Импорт из файла</string>
@@ -774,6 +820,12 @@
         <item quantity="many">%1$d карт в списке покупок</item>
         <item quantity="other">%1$d карты в списке покупок</item>
     </plurals>
+    <plurals name="backup_games">
+        <item quantity="one">%1$d запись об игре</item>
+        <item quantity="few">%1$d записи об играх</item>
+        <item quantity="many">%1$d записей об играх</item>
+        <item quantity="other">%1$d записи об играх</item>
+    </plurals>
 
     <!-- Local metagame -->
     <string name="metagame_title">Локальная мета</string>
@@ -818,6 +870,18 @@
     <string name="results_analysis_ready">«%1$s»: анализ колоды сохранён.</string>
     <string name="results_analysis_failed">«%1$s»: анализ колоды не получен.</string>
     <string name="ai_failure_invalid">Ответ не прошёл проверку по колоде, поэтому не сохранён.</string>
+
+    <!-- Уведомления сканирования списка покупок -->
+    <string name="price_drop_channel_name">Изменения списка покупок</string>
+    <string name="wishlist_notice_title_prices">Цены снизились: %1$d</string>
+    <string name="wishlist_notice_title_auctions">Новые аукционы: %1$d</string>
+    <string name="wishlist_notice_title_both">Изменения в списке покупок: %1$d</string>
+    <string name="wishlist_notice_price_line">%1$s — %2$s ₽ (было %3$s ₽)</string>
+    <string name="wishlist_notice_auction_line">Аукцион: %1$s — %2$s ₽</string>
+    <string name="wishlist_notice_auction_buy_now">, выкуп %1$s ₽</string>
+    <string name="wishlist_notice_seller">, продавец: %1$s</string>
+    <string name="wishlist_notice_more" tools:ignore="PluralsCandidate">…и ещё %1$d</string>
+    <string name="wishlist_notice_open_source">Открыть у продавца</string>
     <string name="ai_background_hint">Можно уйти с этого экрана: результат сохранится сам.</string>
     <string name="ai_background_discovery_hint">Можно уйти с этого экрана: предложенные соперники станут пустыми матчапами, планы для них можно сгенерировать позже.</string>
     <string name="ai_question_exit_empty">Для соперников без плана будут созданы пустые матчапы: %1$d. Планы для них можно сгенерировать позже. Чтобы не создавать матчап, сначала удалите соперника из списка. Идущие запросы продолжатся.</string>
@@ -970,6 +1034,11 @@
     <string name="wishlist_search">Поиск по названию карты</string>
     <string name="wishlist_search_clear">Очистить поиск</string>
     <string name="wishlist_no_matches">По запросу ничего не найдено.</string>
+    <string name="wishlist_price_history_open">История цен</string>
+    <string name="wishlist_price_history_title">История цен: %1$s</string>
+    <string name="wishlist_price_history_empty">Записей о ценах пока нет. Цены сохраняются при обновлении списка.</string>
+    <string name="wishlist_min_price">Минимум: %1$s ₽</string>
+    <string name="wishlist_best_offer_line">Минимальная позиция: %1$s ₽</string>
     <string name="wishlist_mode_text">Текст</string>
     <string name="wishlist_mode_moxfield">Moxfield</string>
     <string name="wishlist_prices_button">Обновить цены TOPdeck</string>
@@ -1013,6 +1082,8 @@
     <string name="settings_storage_clear_images_message">Картинки загрузятся снова при следующем показе. Офлайн-картинки пропадут до загрузки.</string>
     <string name="settings_background_refresh_title">Обновлять цены и данные карт в фоне</string>
     <string name="settings_background_refresh_description">Примерно раз в сутки, когда есть сеть. Android может отложить запуск и остановить его при энергосбережении или принудительной остановке приложения.</string>
+    <string name="settings_price_notifications_title">Снижение цен и новые аукционы</string>
+    <string name="settings_price_notifications_description">Уведомлять, когда карта из списка покупок дешевеет до нового минимума или появляется на аукционе. В Android 13 и новее нужно разрешение на уведомления.</string>
 
     <string name="matchups_selected">Выбрано: %1$d</string>
     <string name="matchups_select_all">Выбрать все</string>

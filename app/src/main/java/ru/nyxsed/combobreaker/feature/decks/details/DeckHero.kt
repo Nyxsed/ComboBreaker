@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker.feature.decks.details
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,7 @@ internal fun DeckHero(
     colorIdentity: Set<MtgColor>?,
     stats: DeckStats,
     onEdit: () -> Unit,
+    onFaceCardClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.tokens
@@ -65,7 +67,16 @@ internal fun DeckHero(
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    DeckFaceImage(faceCards, deck.name, width = 116.dp)
+                    Box(
+                        Modifier
+                            .clickable(
+                                onClickLabel = stringResource(R.string.deck_face_choose),
+                                onClick = onFaceCardClick,
+                            )
+                            .testTag(DeckDetailsTestTags.FACE),
+                    ) {
+                        DeckFaceImage(faceCards, deck.name, width = 116.dp)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         deck.source.externalUrl?.let { url ->
                             ThemedIconButton(onClick = { uriHandler.openUri(url) }) {

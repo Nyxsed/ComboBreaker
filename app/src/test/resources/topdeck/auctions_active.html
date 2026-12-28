@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+    topdeck.require(["auctions/ActiveAuctionsVM"], function() {
+        new ActiveAuctionsVM(
+            JSON.parse("[{\"id\":\"556066\",\"lot\":\"Leeching Sliver ENG FOIL Extended Art (SLD, #632)\",\"start_bid\":\"500\",\"current_bid\":\"600\",\"bid_amount\":\"2\",\"bin_value\":0,\"date_published\":\"1798406849\",\"date_estimated\":\"1799011649\",\"seller\":{\"id\":\"1\",\"name\":\"SellerOne\",\"city\":\"Moscow\",\"refs\":\"10\"}},{\"id\":\"556065\",\"lot\":\"Opt (M20, #1) NM\",\"start_bid\":\"100\",\"current_bid\":\"0\",\"bid_amount\":\"0\",\"bin_value\":\"250\",\"date_published\":\"1798406517\",\"date_estimated\":\"1799011317\",\"seller\":\"ShopName\"}]"),
+            {
+                base: "/apps/toptrade",
+                aucs: "/apps/toptrade/auctions"
+            }
+        ).init();
+    });
+</script>
+</body>
+</html>

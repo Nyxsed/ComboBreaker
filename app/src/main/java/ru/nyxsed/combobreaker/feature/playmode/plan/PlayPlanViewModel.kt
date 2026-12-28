@@ -15,10 +15,14 @@ import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.matchup.parseSeenCards
 import ru.nyxsed.combobreaker.core.domain.play.PlayPlan
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchGameRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.ObservePlayPlanUseCase
+import ru.nyxsed.combobreaker.core.model.GameResult
+import ru.nyxsed.combobreaker.core.model.MatchGame
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.RetryTrigger
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -41,9 +45,17 @@ data class CommentFormState(
     val error: AppError? = null,
 )
 
+/** Adding or deleting a game log record; the screen reports a finished action once. */
+data class GameFormState(
+    val isSaving: Boolean = false,
+    val isSaved: Boolean = false,
+    val isDeleted: Boolean = false,
+    val error: AppError? = null,
+)
+
 /**
- * The deck and the plan are read-only here. The only thing play mode writes is a new comment about
- * the match; comments are read and edited on the matchup in the deck.
+ * The deck and the plan are read-only here. The only things play mode writes are comments about
+ * the match and game log records; comments are read and edited on the matchup in the deck.
  */
 @HiltViewModel
 class PlayPlanViewModel @Inject constructor(
@@ -51,6 +63,7 @@ class PlayPlanViewModel @Inject constructor(
     deckRepository: DeckRepository,
     observePlayPlan: ObservePlayPlanUseCase,
     private val comments: MatchupCommentRepository,
+    private val gameRepository: MatchGameRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<PlayPlanRoute>()
@@ -62,6 +75,13 @@ class PlayPlanViewModel @Inject constructor(
 
     private val form = MutableStateFlow(CommentFormState())
     val commentForm: StateFlow<CommentFormState> = form
+
+    private val gameFormState = MutableStateFlow(GameFormState())
+    val gameForm: StateFlow<GameFormState> = gameFormState
+
+    /** The recorded games of this matchup, newest first. */
+    val games: StateFlow<List<MatchGame>> = gameRepository.observeGames(route.matchupId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val uiState: StateFlow<UiState<PlayPlanContent>> =
         retryTrigger.restartable {
@@ -102,6 +122,40 @@ class PlayPlanViewModel @Inject constructor(
     }
 
     fun onCommentMessageShown() = form.update { it.copy(isAdded = false, error = null) }
+
+    fun onAddGame(gameNumber: Int, result: GameResult, playOrder: PlayOrder, seenCardsText: String) {
+        if (gameFormState.value.isSaving) return
+        val seenCards = parseSeenCards(seenCardsText)
+        gameFormState.value = GameFormState(isSaving = true)
+        viewModelScope.launch {
+            gameFormState.value = when (
+                val added = gameRepository.addGame(
+                    deckId = route.deckId,
+                    matchupId = route.matchupId,
+                    gameNumber = gameNumber,
+                    result = result,
+                    playOrder = playOrder,
+                    seenCards = seenCards,
+                )
+            ) {
+                is AppResult.Success -> GameFormState(isSaved = true)
+                is AppResult.Failure -> GameFormState(error = added.error)
+            }
+        }
+    }
+
+    fun onDeleteGame(gameId: Long) {
+        if (gameFormState.value.isSaving) return
+        gameFormState.value = GameFormState(isSaving = true)
+        viewModelScope.launch {
+            gameFormState.value = when (val deleted = gameRepository.deleteGame(gameId)) {
+                is AppResult.Success -> GameFormState(isDeleted = true)
+                is AppResult.Failure -> GameFormState(error = deleted.error)
+            }
+        }
+    }
+
+    fun onGameMessageShown() = gameFormState.update { it.copy(isSaved = false, isDeleted = false, error = null) }
 
     private companion object {
         const val KEY_COMMENT = "match_comment"

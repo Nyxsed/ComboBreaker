@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.first
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.repository.MatchGameRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.model.MatchupPlan
@@ -26,6 +27,7 @@ import javax.inject.Inject
 class LoadMatchupRevisionUseCase @Inject constructor(
     private val matchupRepository: MatchupRepository,
     private val commentRepository: MatchupCommentRepository,
+    private val gameRepository: MatchGameRepository,
     private val aiMatchups: AiMatchupRepository,
     private val clock: Clock,
 ) {
@@ -42,6 +44,10 @@ class LoadMatchupRevisionUseCase @Inject constructor(
         val comments = commentRepository.observeComments(matchupId).first().map {
             MatchComment(it.createdAt.atZone(clock.zone).toLocalDate().toString(), it.text)
         }
+        val seenInGame2 = when (val result = gameRepository.seenCardsInGame2(matchupId)) {
+            is AppResult.Success -> result.data
+            is AppResult.Failure -> throw AppException(result.error)
+        }
         return RequestParameters(
             mode = SideboardAssistantMode.DIRECT_MATCHUP,
             opponentName = plan.matchup.opponentName,
@@ -50,6 +56,7 @@ class LoadMatchupRevisionUseCase @Inject constructor(
                 matchupId = matchupId,
                 currentPlan = PlayOrder.entries.map { plan.case(it) },
                 comments = comments,
+                seenInGame2 = seenInGame2,
             ),
         )
     }

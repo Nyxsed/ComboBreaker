@@ -7,6 +7,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.repository.SideboardEntry
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletionManager
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
@@ -48,6 +51,7 @@ class MatchupEditorViewModelTest {
     private val matchups = FakeMatchupRepository()
     private val comments = FakeMatchupCommentRepository()
     private val metagames = FakeMetagameRepository(DeckFormat.PAUPER to "Many Elves")
+    private lateinit var deletions: PendingDeletionManager
 
     @Before
     fun setUp() {
@@ -64,9 +68,10 @@ class MatchupEditorViewModelTest {
         matchupId: Long? = null,
         handle: SavedStateHandle = SavedStateHandle(route = MatchupEditorRoute(1, matchupId)),
     ): MatchupEditorViewModel {
+        deletions = PendingDeletionManager(backgroundScope)
         val viewModel = MatchupEditorViewModel(
             handle, decks, matchups, SaveMatchupUseCase(decks, matchups), FakeAiMatchupRepository(), PendingAiDraftStore(),
-            comments, metagames,
+            comments, metagames, deletions,
         )
         // Keeps the WhileSubscribed state flow active, like the screen does.
         viewModel.uiState.launchIn(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
@@ -321,8 +326,31 @@ class MatchupEditorViewModelTest {
 
         viewModel.onDeleteRequest()
         viewModel.onDeleteConfirm()
-        assertEquals(listOf(7L), matchups.deleted)
         assertTrue(viewModel.uiState.value.isFinished)
+        assertEquals(emptyList<Long>(), matchups.deleted)
+        assertEquals(listOf(7L), deletions.deletions.value.map { it.matchupId })
+
+        testScheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+        testScheduler.runCurrent()
+        assertEquals(listOf(7L), matchups.deleted)
+        assertTrue(deletions.deletions.value.isEmpty())
+    }
+
+    @Test
+    fun `deleting a matchup can be undone before the window ends`() = runTest {
+        matchups.plans.value = listOf(TestData.plan(7, opponent = "Elves"))
+        val viewModel = createViewModel(matchupId = 7)
+
+        viewModel.onDeleteConfirm()
+        assertTrue(viewModel.uiState.value.isFinished)
+        val pending = deletions.deletions.value.single()
+        assertEquals("Elves", pending.name)
+        assertTrue(deletions.undo(pending.id))
+
+        testScheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+        testScheduler.runCurrent()
+        assertEquals(emptyList<Long>(), matchups.deleted)
+        assertTrue(deletions.deletions.value.isEmpty())
     }
 
     @Test

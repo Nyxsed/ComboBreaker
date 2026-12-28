@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.core.domain.usecase
 
 import kotlinx.coroutines.flow.first
+import ru.nyxsed.combobreaker.core.domain.background.WishlistPriceDrop
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
@@ -33,6 +34,8 @@ class RefreshStaleDataUseCase @Inject constructor(
     private val refreshPrices: RefreshWishlistPricesUseCase,
     private val priceCache: CardPriceCacheRepository,
     private val refreshCardData: RefreshCardDataUseCase,
+    private val scanAuctions: ScanWishlistAuctionsUseCase,
+    private val notifyScan: NotifyWishlistScanUseCase,
     private val clock: Clock,
 ) {
 
@@ -86,12 +89,25 @@ class RefreshStaleDataUseCase @Inject constructor(
         }
 
         var pricesUpdated = 0
+        var priceDrops = emptyList<WishlistPriceDrop>()
         if (staleNames.isNotEmpty()) {
             val update = refreshPrices(staleNames)
             pricesUpdated = update.updated
-            // Network problems and limits leave work for the next run.
-            update.retryError?.let { error -> return AppResult.Failure(error) }
+            priceDrops = update.priceDrops
+            // Network problems and limits leave work for the next run. What was found before
+            // stopping is still reported once.
+            update.retryError?.let { error ->
+                notifyScan(priceDrops = priceDrops)
+                return AppResult.Failure(error)
+            }
         }
+
+        // Active auctions are checked once a day too; new lots are reported in the same summary
+        // as the price drops of this run.
+        val auctions = scanAuctions()
+        val newAuctions = (auctions as? AppResult.Success)?.data.orEmpty()
+        notifyScan(priceDrops = priceDrops, auctions = newAuctions)
+        if (auctions is AppResult.Failure) return auctions
 
         val cards = when (val result = refreshCardData.refreshStaleLibrary(now, REFRESH_TTL)) {
             is AppResult.Failure -> return result

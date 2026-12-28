@@ -41,11 +41,15 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.error.map
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupOverview
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupSearch
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardSummary
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardUsage
 import ru.nyxsed.combobreaker.core.domain.matchup.sideboardUsage
+import ru.nyxsed.combobreaker.core.domain.matchup.summarizeSideboard
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletion
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletionManager
 import ru.nyxsed.combobreaker.core.model.Deck
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -71,6 +75,12 @@ data class DeckDetails(
 ) {
     /** Where the sideboard cards are brought in, by card id; a card of no matchup is missing. */
     val sideboardUsage: Map<Long, SideboardUsage> = matchups.map { it.plan }.sideboardUsage()
+
+    /** How all matchups use the deck's sideboard and main deck. */
+    val sideboardSummary: SideboardSummary = summarizeSideboard(
+        boards.flatMap { it.cards },
+        matchups.map { it.plan },
+    )
 }
 
 /** What the deck page is waiting for. Only one thing at a time. */
@@ -105,9 +115,13 @@ data class DeckDetailsUiState(
     /** Matchups of the deck matching [matchupQuery]. */
     val visibleMatchups: List<MatchupOverview> = emptyList(),
     val matchupPendingDeletion: MatchupOverview? = null,
+    /** Deletion waiting for undo; the matchup is hidden until it ends. */
+    val undoDeletion: PendingDeletion? = null,
     /** Matchups chosen for a common update of their plans; only those the deck still has. */
     val selectedMatchups: Set<Long> = emptySet(),
     val notesDraft: NotesDraft? = null,
+    /** The list of deck cards to choose the face card from is open. */
+    val isPickingFaceCard: Boolean = false,
     val isConfirmingDelete: Boolean = false,
     /** The deck was deleted from this screen; the screen should close. */
     val isDeleted: Boolean = false,
@@ -137,12 +151,14 @@ class DeckDetailsViewModel @Inject constructor(
     private val jobs: AiJobs,
     private val importDeck: ImportDeckUseCase,
     private val refreshCardData: RefreshCardDataUseCase,
+    private val pendingDeletions: PendingDeletionManager,
 ) : ViewModel() {
 
     val deckId: Long = savedStateHandle.toRoute<DeckDetailsRoute>().deckId
 
     private val retryTrigger = RetryTrigger()
     private val notesDraft = MutableStateFlow<NotesDraft?>(null)
+    private val isPickingFaceCard = MutableStateFlow(false)
     private val isConfirmingDelete = MutableStateFlow(false)
     private val isDeleted = MutableStateFlow(false)
     private val actionError = MutableStateFlow<AppError?>(null)
@@ -180,12 +196,20 @@ class DeckDetailsViewModel @Inject constructor(
     private val matchupsControls = MutableStateFlow(MatchupsControls())
 
     private val dialogs =
-        combine(notesDraft, isConfirmingDelete, isDeleted, actionError) { draft, confirming, deleted, error ->
+        combine(
+            notesDraft,
+            isConfirmingDelete,
+            isDeleted,
+            actionError,
+            combine(pendingDeletions.lastError, isPickingFaceCard) { deletionError, picking -> deletionError to picking },
+        ) { draft, confirming, deleted, error, deletionAndPicking ->
+            val (deletionError, picking) = deletionAndPicking
             DeckDetailsUiState(
                 notesDraft = draft,
+                isPickingFaceCard = picking,
                 isConfirmingDelete = confirming,
                 isDeleted = deleted,
-                actionError = error,
+                actionError = error ?: deletionError,
             )
         }
 
@@ -193,16 +217,28 @@ class DeckDetailsViewModel @Inject constructor(
         Pending(busy, comparison, issues)
     }
 
+    private val aiAndDeletions = combine(jobs.jobs, pendingDeletions.deletions) { jobs, deletions ->
+        jobs to deletions
+    }
+
     val uiState: StateFlow<DeckDetailsUiState> =
-        combine(content, matchupsControls, dialogs, jobs.jobs, pending) { content, controls, state, jobs, pending ->
+        combine(content, matchupsControls, dialogs, aiAndDeletions, pending) { content, controls, state, aiAndDeletions, pending ->
+            val (jobs, deletions) = aiAndDeletions
             val matchups = (content as? UiState.Success)?.data?.matchups.orEmpty()
+            val pendingMatchups = deletions.filter {
+                it.kind == PendingDeletion.Kind.MATCHUP && it.deckId == deckId
+            }
+            val hiddenIds = pendingMatchups.mapNotNullTo(mutableSetOf()) { it.matchupId }
+            val visible = if (hiddenIds.isEmpty()) matchups else matchups.filterNot { it.id in hiddenIds }
+            val deletion = pendingMatchups.firstOrNull { !it.isDeleting }
             state.copy(
                 content = content,
                 tab = controls.tab,
                 matchupQuery = controls.query,
-                visibleMatchups = MatchupSearch.apply(matchups, controls.query),
+                visibleMatchups = MatchupSearch.apply(visible, controls.query),
                 matchupPendingDeletion = controls.pendingDeletion,
-                selectedMatchups = controls.selected intersect matchups.map { it.id }.toSet(),
+                undoDeletion = deletion,
+                selectedMatchups = controls.selected intersect visible.map { it.id }.toSet(),
                 // A finished one is left only until its screen has taken the result.
                 aiJobs = jobs.filter {
                     it.deckId == deckId && it.kind != AiJobKind.COACH && it.state !is AiJobState.Done
@@ -240,7 +276,17 @@ class DeckDetailsViewModel @Inject constructor(
     fun onDeleteMatchupConfirm() {
         val matchup = matchupsControls.value.pendingDeletion ?: return
         onDeleteMatchupDismiss()
-        launchAction { matchupRepository.deleteMatchup(matchup.id) }
+        pendingDeletions.scheduleMatchup(deckId, matchup.id, matchup.plan.matchup.opponentName) {
+            matchupRepository.deleteMatchup(matchup.id)
+        }
+    }
+
+    fun onDeleteMatchupUndo(id: Long) {
+        pendingDeletions.undo(id)
+    }
+
+    fun onDeleteMatchupUndoDismiss(id: Long) {
+        pendingDeletions.dismiss(id)
     }
 
     fun onRetry() = retryTrigger.retry()
@@ -259,6 +305,16 @@ class DeckDetailsViewModel @Inject constructor(
 
     fun onNotesDismiss() = notesDraft.update { null }
 
+    fun onFaceCardRequest() = isPickingFaceCard.update { true }
+
+    fun onFaceCardDismiss() = isPickingFaceCard.update { false }
+
+    /** Chooses [cardId] by hand, or the usual rules when it is `null`. */
+    fun onFaceCardChoose(cardId: Long?) {
+        isPickingFaceCard.update { false }
+        launchAction { deckRepository.setFaceCard(deckId, cardId) }
+    }
+
     fun onNotesSave() {
         val draft = notesDraft.value ?: return
         notesDraft.update { null }
@@ -271,15 +327,15 @@ class DeckDetailsViewModel @Inject constructor(
 
     fun onDeleteConfirm() {
         isConfirmingDelete.update { false }
-        viewModelScope.launch {
-            when (val result = deckRepository.deleteDeck(deckId)) {
-                is AppResult.Success -> isDeleted.update { true }
-                is AppResult.Failure -> actionError.update { result.error }
-            }
-        }
+        val name = (uiState.value.content as? UiState.Success)?.data?.deck?.name.orEmpty()
+        pendingDeletions.scheduleDeck(deckId, name) { deckRepository.deleteDeck(deckId) }
+        isDeleted.update { true }
     }
 
-    fun onActionErrorShown() = actionError.update { null }
+    fun onActionErrorShown() {
+        actionError.update { null }
+        pendingDeletions.clearError()
+    }
 
     fun onBusyCancel() {
         busyJob?.cancel()

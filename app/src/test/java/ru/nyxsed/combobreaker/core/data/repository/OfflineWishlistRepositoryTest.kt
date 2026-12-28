@@ -13,9 +13,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
+import ru.nyxsed.combobreaker.core.domain.price.PriceRange
 import ru.nyxsed.combobreaker.core.model.WishlistChange
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
+import ru.nyxsed.combobreaker.testutil.TestData
 import java.time.Instant
 
 /** The wish list kept in the local Room database. */
@@ -61,6 +64,65 @@ class OfflineWishlistRepositoryTest {
         wishlist.applySource(expected, remote, expected)
         assertEquals(null, wishlist.source.first())
         assertTrue(wishlist.items.first().isEmpty())
+    }
+
+    @Test
+    fun `price history is removed when a card leaves the wish list`() = runBlocking {
+        val cache = RoomCardPriceCacheRepository(db, TestData.CLOCK)
+        val ranges = CardPriceRanges(PriceRange(100, 200), null)
+        wishlist.add("Opt")
+        wishlist.add("Shock")
+        cache.saveRanges("Opt", ranges, "TOPdeck")
+        cache.saveRanges("Shock", ranges, "TOPdeck")
+        assertEquals(1, cache.observeHistory("Opt").first().size)
+
+        wishlist.setQuantity("Opt", 0)
+        assertTrue(cache.observeHistory("Opt").first().isEmpty())
+        assertEquals(1, cache.observeHistory("Shock").first().size)
+
+        wishlist.add("Opt")
+        cache.saveRanges("Opt", ranges, "TOPdeck")
+        wishlist.replaceAll(listOf(WishlistItem("Opt", 2)))
+        assertTrue(cache.observeHistory("Shock").first().isEmpty())
+        assertEquals(1, cache.observeHistory("Opt").first().size)
+    }
+
+    @Test
+    fun `seen auction lots of a removed card are forgotten with its price history`() = runBlocking {
+        wishlist.add("Opt")
+        wishlist.add("Shock")
+        db.wishlistSeenAuctionDao().insertAll(
+            listOf(
+                ru.nyxsed.combobreaker.core.database.entity.WishlistSeenAuctionEntity("10", "opt", 1),
+                ru.nyxsed.combobreaker.core.database.entity.WishlistSeenAuctionEntity("11", "shock", 1),
+            ),
+        )
+
+        wishlist.setQuantity("Opt", 0)
+
+        assertEquals(listOf("11"), db.wishlistSeenAuctionDao().all().map { it.auctionId })
+    }
+
+    @Test
+    fun `price history of cards dropped by the source is removed as well`() = runBlocking {
+        val cache = RoomCardPriceCacheRepository(db, TestData.CLOCK)
+        val ranges = CardPriceRanges(PriceRange(100, 200), null)
+        val source = WishlistSource("abc", "https://moxfield.com/decks/abc", lastSyncedAt = Instant.EPOCH)
+        wishlist.add("Manual")
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 1, manual = false), WishlistItem("Shock", 1, manual = false)))
+        listOf("Manual", "Opt", "Shock").forEach { cache.saveRanges(it, ranges, "TOPdeck") }
+
+        wishlist.applySource(
+            source.copy(lastSyncedAt = Instant.ofEpochSecond(1)),
+            listOf(WishlistItem("Opt", 1, manual = false)),
+        )
+        assertTrue(cache.observeHistory("Shock").first().isEmpty())
+        assertTrue(cache.observeHistory("Manual").first().isNotEmpty())
+        assertEquals(1, cache.observeHistory("Opt").first().size)
+
+        wishlist.overwriteFromSource(source.copy(lastSyncedAt = Instant.ofEpochSecond(2)), listOf(WishlistItem("Manual", 1, manual = false)))
+        assertTrue(cache.observeHistory("Opt").first().isEmpty())
+        assertEquals(1, cache.observeHistory("Manual").first().size)
     }
 
     @Test

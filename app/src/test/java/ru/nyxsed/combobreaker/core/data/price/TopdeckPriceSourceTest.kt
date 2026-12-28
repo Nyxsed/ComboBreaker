@@ -94,6 +94,18 @@ class TopdeckPriceSourceTest {
     }
 
     @Test
+    fun `asks the active auctions page and returns the lots`() = runTest {
+        respond(body = fixture("auctions_active.html"))
+
+        val lots = (source().findActiveAuctions() as AppResult.Success).data
+
+        assertEquals("/apps/toptrade/auctions", server.takeRequest().url.encodedPath)
+        assertEquals(2, lots.size)
+        assertEquals("556066", lots.first().id)
+        assertEquals(600, lots.first().price)
+    }
+
+    @Test
     fun `reads the next page of auctions until one reaches back past the date`() = runTest {
         respond(body = fixture("auctions_page1.html"))
         respond(body = fixture("auctions_page2.html"))

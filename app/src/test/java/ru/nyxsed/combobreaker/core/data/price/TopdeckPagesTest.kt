@@ -100,6 +100,58 @@ class TopdeckPagesTest {
         assertNull(urlOf(""))
     }
 
+    // --- active auctions
+
+    @Test
+    fun `reads active auction lots with their current price, buyout, seller and links`() {
+        val lots = TopdeckPages.parseActiveAuctions(fixture("auctions_active.html"))
+
+        assertEquals(2, lots.size)
+        val first = lots[0]
+        assertEquals("556066", first.id)
+        assertEquals("Leeching Sliver ENG FOIL Extended Art (SLD, #632)", first.title)
+        assertEquals("$AUCTIONS/556066", first.url)
+        assertEquals(600, first.price)
+        assertEquals(2, first.bidCount)
+        assertNull(first.buyNowPrice)
+        assertEquals("SellerOne", first.sellerName)
+        val second = lots[1]
+        assertEquals("Opt (M20, #1) NM", second.title)
+        assertEquals(100, second.price)
+        assertEquals(250, second.buyNowPrice)
+        assertEquals("ShopName", second.sellerName)
+    }
+
+    @Test
+    fun `active auctions without the script data are an unexpected page`() {
+        assertInvalid { TopdeckPages.parseActiveAuctions("<html><body>Maintenance</body></html>") }
+        assertInvalid { TopdeckPages.parseActiveAuctions("""new ActiveAuctionsVM(JSON.parse("{oops"))""") }
+    }
+
+    @Test
+    fun `sellers and shops of offers are read, the shop keeps its name`() {
+        val offers = TopdeckPages.parseOffers(fixture("singles.html"), "Field of the Dead")
+        assertTrue(offers.any { it.seller == "MtgRussia.com" })
+        // This fixture has the seller names of the forum removed, so those positions have none.
+        assertTrue(offers.any { it.seller == null })
+    }
+
+    @Test
+    fun `a forum seller name is read from its object in the script data`() {
+        val html = """new SinglesSearchVM(JSON.parse("[{\"eng_name\":\"Opt\",\"source\":\"topdeck\",""" +
+            """\"seller\":{\"id\":\"1\",\"name\":\"SellerOne\"},\"cost\":5,\"url\":\"https://topdeck.ru/forums/topic/1/\"}]"))"""
+        val offer = TopdeckPages.parseOffers(html, "Opt").single()
+        assertEquals("SellerOne", offer.seller)
+        assertEquals("https://topdeck.ru/forums/topic/1/", offer.url)
+    }
+
+    @Test
+    fun `a plain string seller of a shop is read as its name`() {
+        val html = """new SinglesSearchVM(JSON.parse("[{\"eng_name\":\"Opt\",\"source\":\"Shop\",""" +
+            """\"seller\":\"ShopName\",\"cost\":5}]"))"""
+        assertEquals("ShopName", TopdeckPages.parseOffers(html, "Opt").single().seller)
+    }
+
     // --- auctions
 
     @Test

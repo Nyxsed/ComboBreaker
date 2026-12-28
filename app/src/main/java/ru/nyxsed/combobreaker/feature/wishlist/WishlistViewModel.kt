@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -18,10 +19,12 @@ import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceHistoryPoint
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MoxfieldWishlistRepository
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
+import ru.nyxsed.combobreaker.core.domain.usecase.NotifyWishlistScanUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshWishlistPricesUseCase
 import ru.nyxsed.combobreaker.core.model.WishlistChanges
 import ru.nyxsed.combobreaker.core.model.WishlistItem
@@ -34,6 +37,12 @@ import javax.inject.Inject
 /** How often a linked Moxfield list is read again without a tap. */
 private val AUTO_REFRESH_INTERVAL: Duration = Duration.ofDays(1)
 
+/** The price history shown for one card; empty points while it is loading or not recorded yet. */
+data class PriceHistoryUi(
+    val cardName: String,
+    val points: List<CardPriceHistoryPoint> = emptyList(),
+)
+
 /** The wish list: the cards the user means to buy, and the number of copies of each. */
 @HiltViewModel
 class WishlistViewModel @Inject constructor(
@@ -41,6 +50,7 @@ class WishlistViewModel @Inject constructor(
     private val moxfield: MoxfieldWishlistRepository,
     private val priceCache: CardPriceCacheRepository,
     private val refreshPrices: RefreshWishlistPricesUseCase,
+    private val notifyScan: NotifyWishlistScanUseCase,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -85,9 +95,14 @@ class WishlistViewModel @Inject constructor(
     /** One event with the card's name for every copy that reached the list; the card page toasts it. */
     val added: Flow<String> = _added.receiveAsFlow()
 
+    private val _history = MutableStateFlow<PriceHistoryUi?>(null)
+    /** The opened price history of a card; `null` when the dialog is closed. */
+    val history: StateFlow<PriceHistoryUi?> = _history.asStateFlow()
+
     private var refreshJob: Job? = null
     private var linkJob: Job? = null
     private var priceJob: Job? = null
+    private var historyJob: Job? = null
     private var priceRunId = 0
 
     fun onQueryChange(value: String) {
@@ -230,6 +245,30 @@ class WishlistViewModel @Inject constructor(
         _linkError.value = null
     }
 
+    /** Opens the saved price history of a card and follows it until it is closed. */
+    fun onShowPriceHistory(cardName: String) {
+        historyJob?.cancel()
+        _history.value = PriceHistoryUi(cardName)
+        historyJob = viewModelScope.launch {
+            priceCache.observeHistory(cardName)
+                .catch { cause ->
+                    if (cause is AppException) {
+                        _history.value = null
+                        _error.value = cause.error
+                    } else {
+                        throw cause
+                    }
+                }
+                .collect { points -> _history.value = PriceHistoryUi(cardName, points) }
+        }
+    }
+
+    fun onDismissPriceHistory() {
+        historyJob?.cancel()
+        historyJob = null
+        _history.value = null
+    }
+
     private suspend fun currentSource(): WishlistSource? = try {
         wishlist.source.firstOrNull()
     } catch (e: AppException) {
@@ -283,6 +322,8 @@ class WishlistViewModel @Inject constructor(
             _updatingPrices.value = true
             try {
                 val update = refreshPrices(names)
+                // One summary for all drops of this update.
+                notifyScan(priceDrops = update.priceDrops)
                 // A partly failed update still saves the prices it could get.
                 if (update.failed > 0) _error.value = update.firstError ?: AppError.Storage
             } finally {

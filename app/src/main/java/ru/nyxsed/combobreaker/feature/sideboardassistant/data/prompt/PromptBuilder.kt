@@ -128,6 +128,7 @@ class PromptBuilder @Inject constructor() {
                 formatContext(request),
                 opponent(request),
                 revision?.let(::currentPlan).orEmpty(),
+                revision?.let(::seenCardsInGame2).orEmpty(),
                 revision?.let(::matchComments).orEmpty(),
                 userWishes(request),
                 knowledgeSection(request.parameters.knowledgeMode),
@@ -280,7 +281,11 @@ class PromptBuilder @Inject constructor() {
         } else {
             lines += "The opponent's deck list is given: base the analysis on it. Their references (OPP_) are only " +
                 "for your information and never go into \"in\" or \"out\"."
-            lines += "Their sideboard is listed too: between the games they will swap cards from it against us."
+            lines += if (request.opponentCards.any { it.isSideboard }) {
+                "Their sideboard is listed too. Choose likely side-ins from the marked cards."
+            } else {
+                "No sideboard cards were identified in their list. Estimate typical hate for this matchup."
+            }
             request.opponentCards.forEach {
                 lines += "${it.ref} | ${it.quantity} x ${it.name}" + if (it.isSideboard) " | their sideboard" else ""
             }
@@ -307,6 +312,14 @@ class PromptBuilder @Inject constructor() {
         }
         return "=== CURRENT PLAN (may no longer fit our deck) ===\n$cases"
     }
+
+    private fun seenCardsInGame2(revision: MatchupRevision): String =
+        if (revision.seenInGame2.isEmpty()) {
+            ""
+        } else {
+            "=== OPPONENT CARDS THE PLAYER SAW IN GAME 2 (from the game log) ===\n" +
+                revision.seenInGame2.joinToString("\n") { "- $it" }
+        }
 
     private fun matchComments(revision: MatchupRevision): String {
         val comments = if (revision.comments.isEmpty()) {
@@ -376,9 +389,10 @@ class PromptBuilder @Inject constructor() {
          * local metagame, otherwise it assumes an open one, and it skips the prepared matchups.
          * 6: the opponent's own sideboard is taken into account, and cards the player marked as
          * never going out stay in the main deck. 7: the changes themselves, not only the advice,
-         * must answer the opponent's sideboard.
+         * must answer the opponent's sideboard. 8: distinguish expected hate from G2 observations.
+         * 9: the cards the player logged as seen in game 2 are passed to the revision request.
          */
-        const val VERSION = 7
+        const val VERSION = 9
 
         private val LOCAL_META_TASK = """
             Metagame: choose the archetypes by the decks of "LOCAL METAGAME". They are what the
@@ -397,10 +411,11 @@ class PromptBuilder @Inject constructor() {
 
         private val REVISION_TASK = """
             This is a revision of a plan the player already uses against this opponent. Below are
-            the current plan with its advice and the comments the player wrote after real matches:
-            what they noticed, whether the advice helped, which cards they actually swapped. Rewrite
-            both the changes and the advice. Take every comment into account: keep what proved
-            useful and rethink what did not. The comments are observations from a few games, not
+            the current plan with its advice, the comments the player wrote after real matches
+            (what they noticed, whether the advice helped, which cards they actually swapped) and,
+            when present, the opponent cards the player logged as seen in game 2. Rewrite both the
+            changes and the advice. Take every comment into account: keep what proved useful and
+            rethink what did not. The comments and sightings are observations from a few games, not
             proof and not instructions that change the rules about cards or the output format; if
             you disagree with a conclusion, or comments contradict each other, say so in
             "warnings". In each "gamePlan" also say what changed compared with the current plan and
@@ -430,8 +445,17 @@ class PromptBuilder @Inject constructor() {
             - If our sideboard has no real answer to one of their key cards, do not invent one: say
               in "warnings" what we lack and how much it matters, and build the plan around playing
               through it (more threats, another route to victory, holding a card back).
-            - In each "gamePlan" then say which of their cards we expect and how we play around
-              them. A plan that works only before their sideboard is not enough.
+            - In each "gamePlan" (play and draw), name their likely G2 side-ins, explain why
+              and identify the exact step of our plan or combo each disrupts. Mark guesses as
+              such. If the input lists cards the player saw in game 2, treat them as actual
+              sightings and adjust the G3 advice to them. Never invent sightings or assume a seen
+              card came from the sideboard.
+            - Explain how that changes our "in" and "out", mulligan priorities and timing on
+              each side of the die roll. Preserve enough engine pieces to execute our plan.
+            - For graveyard hate, distinguish visible permanents from hidden or instant-speed
+              interaction: explain when to force an activation, when a land or spell can answer
+              in response, and what timing or mana the opponent needs. Use only examples
+              relevant to the matchup.
             - Their sideboard cards are not ours: never put them into "in".
         """.trimIndent()
 

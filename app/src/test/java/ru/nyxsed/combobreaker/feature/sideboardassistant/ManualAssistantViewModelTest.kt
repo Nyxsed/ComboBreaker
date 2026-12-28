@@ -26,6 +26,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveP
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
+import ru.nyxsed.combobreaker.testutil.FakeMatchGameRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
 import org.junit.Assert.assertFalse
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
@@ -93,7 +94,7 @@ class ManualAssistantViewModelTest {
             side.runner,
             ObserveApiTargetUseCase(FakeAiSettingsRepository(), FakeApiKeyStore()),
             TestData.CLOCK,
-            LoadMatchupRevisionUseCase(matchups, comments, ai, TestData.CLOCK),
+            LoadMatchupRevisionUseCase(matchups, comments, FakeMatchGameRepository(), ai, TestData.CLOCK),
             metagames,
             ObservePreparedOpponentsUseCase(matchups),
         )

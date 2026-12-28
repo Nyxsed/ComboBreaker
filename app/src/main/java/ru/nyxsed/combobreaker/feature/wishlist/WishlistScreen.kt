@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +75,7 @@ import ru.nyxsed.combobreaker.core.ui.formatAsLocalDateTime
 import ru.nyxsed.combobreaker.core.ui.messageRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.decks.card.PriceRangeLine
+import java.text.NumberFormat
 
 object WishlistTestTags {
     const val LIST = "wishlist_list"
@@ -95,7 +97,9 @@ object WishlistTestTags {
     const val MANUAL_EDIT = "wishlist_manual_edit"
     const val MANUAL_REFRESH = "wishlist_manual_refresh"
     const val MANUAL_OVERWRITE = "wishlist_manual_overwrite"
+    const val HISTORY_DIALOG = "wishlist_history_dialog"
     fun item(name: String) = "wishlist_item_$name"
+    fun history(name: String) = "wishlist_history_$name"
 }
 
 data class WishlistActions(
@@ -111,6 +115,8 @@ data class WishlistActions(
     val onUnlink: () -> Unit = {},
     val onErrorShown: () -> Unit = {},
     val onLinkErrorShown: () -> Unit = {},
+    val onOpenPriceHistory: (cardName: String) -> Unit = {},
+    val onDismissPriceHistory: () -> Unit = {},
 )
 
 @Composable
@@ -129,6 +135,7 @@ fun WishlistScreen(
     val updatingPrices by viewModel.updatingPrices.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val linking by viewModel.linking.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.onOpened() }
     WishlistContent(
         items = items,
@@ -141,6 +148,7 @@ fun WishlistScreen(
         isUpdatingPrices = updatingPrices,
         isRefreshing = refreshing,
         isLinking = linking,
+        history = history,
         actions = WishlistActions(
             onNavigateBack = onNavigateBack,
             onOpenCard = onOpenCard,
@@ -154,6 +162,8 @@ fun WishlistScreen(
             onUnlink = viewModel::onUnlink,
             onErrorShown = viewModel::onErrorShown,
             onLinkErrorShown = viewModel::onLinkErrorShown,
+            onOpenPriceHistory = viewModel::onShowPriceHistory,
+            onDismissPriceHistory = viewModel::onDismissPriceHistory,
         ),
     )
 }
@@ -183,6 +193,7 @@ fun WishlistContent(
     isUpdatingPrices: Boolean = false,
     isRefreshing: Boolean = false,
     isLinking: Boolean = false,
+    history: PriceHistoryUi? = null,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -209,6 +220,7 @@ fun WishlistContent(
     }
     var isEditShown by rememberSaveable { mutableStateOf(false) }
     var isChangesShown by rememberSaveable { mutableStateOf(false) }
+    history?.let { WishlistPriceHistoryDialog(it, actions.onDismissPriceHistory) }
     val copyLabel = stringResource(R.string.wishlist_changes_copy_label)
     if (isChangesShown && source != null && !changes.isEmpty) {
         WishlistChangesDialog(
@@ -703,6 +715,7 @@ private fun android.content.Context.openUrl(url: String) {
 @Composable
 private fun WishlistRow(item: WishlistItem, ranges: CardPriceRanges?, actions: WishlistActions) {
     val openLabel = stringResource(R.string.wishlist_open_card)
+    val historyLabel = stringResource(R.string.wishlist_price_history_open)
     CardListItem(
         cardName = item.name,
         imageUrls = rememberCardImageUrls(item.name, CardPrinting.Unknown),
@@ -713,14 +726,101 @@ private fun WishlistRow(item: WishlistItem, ranges: CardPriceRanges?, actions: W
             .testTag(WishlistTestTags.item(item.name)),
         trailingContent = ranges?.let {
             {
-                PriceRangeLine(
-                    ranges = it,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier
+                        .clickable(onClickLabel = historyLabel) { actions.onOpenPriceHistory(item.name) }
+                        .testTag(WishlistTestTags.history(item.name)),
+                ) {
+                    PriceRangeLine(
+                        ranges = it,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    it.bestOffer?.let { offer ->
+                        Text(
+                            stringResource(R.string.wishlist_min_price, formatPrice(offer.price)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        historyLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         },
     )
 }
+
+/** Saved price ranges of one wish list card, newest first. */
+@Composable
+private fun WishlistPriceHistoryDialog(history: PriceHistoryUi, onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag(WishlistTestTags.HISTORY_DIALOG),
+        title = { Text(stringResource(R.string.wishlist_price_history_title, history.cardName)) },
+        text = {
+            if (history.points.isEmpty()) {
+                Text(stringResource(R.string.wishlist_price_history_empty))
+            } else {
+                Column(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                ) {
+                    history.points.forEach { point ->
+                        Column {
+                            Text(
+                                point.recordedAt.formatAsLocalDateTime(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            PriceRangeLine(
+                                ranges = point.ranges,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            point.ranges.bestOffer?.let { offer ->
+                                val url = offer.url?.takeIf { it.startsWith("https://") }
+                                val text = buildString {
+                                    append(
+                                        stringResource(
+                                            R.string.wishlist_best_offer_line,
+                                            formatPrice(offer.price),
+                                        ),
+                                    )
+                                    offer.seller?.takeIf { it.isNotBlank() }?.let {
+                                        append(stringResource(R.string.wishlist_notice_seller, it))
+                                    }
+                                }
+                                Text(
+                                    text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = if (url != null) {
+                                        Modifier.clickable { uriHandler.openUri(url) }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.wishlist_changes_close))
+            }
+        },
+    )
+}
+
+private fun formatPrice(value: Int): String = NumberFormat.getIntegerInstance().format(value)
 
 @Preview(showBackground = true)
 @Composable

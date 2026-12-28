@@ -11,6 +11,7 @@
     <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_undo">Undo</string>
     <string name="action_stop">Stop</string>
     <string name="action_save">Save</string>
     <string name="action_delete">Delete</string>
@@ -114,7 +115,8 @@
     <string name="deck_action_open">Open</string>
     <string name="deck_action_reimport">Update from source</string>
     <string name="deck_delete_title">Delete deck?</string>
-    <string name="deck_delete_message">The deck “%1$s” will be deleted together with its matchups and notes. This can\'t be undone.</string>
+    <string name="deck_delete_message">The deck “%1$s” will be deleted together with its matchups and notes. You can undo this right after.</string>
+    <string name="deck_deleted_undo">Deck “%1$s” deleted</string>
 
     <!-- feature/decks: import -->
     <string name="import_title_new">Add deck</string>
@@ -154,6 +156,16 @@
     <string name="deck_details_tab_cards">Cards</string>
     <string name="deck_details_tab_matchups">Matchups</string>
     <string name="deck_details_tab_combos">Combos</string>
+    <string name="deck_face_choose">Choose face card</string>
+    <string name="deck_face_title">Deck face card</string>
+    <string name="deck_face_auto">Automatic</string>
+    <string name="deck_face_auto_description">Commander or the most frequent main deck card</string>
+    <string name="deck_face_search">Search by name</string>
+    <string name="deck_face_search_clear">Clear the search</string>
+    <string name="deck_face_empty">There are no cards that can be used as the face card.</string>
+    <string name="deck_face_nothing_found">No cards with this name in the deck.</string>
+    <string name="deck_face_current">Current face card</string>
+    <string name="deck_face_close">Close</string>
     <string name="printing_set_and_number" translatable="false">%1$s #%2$s</string>
 
     <!-- feature/decks: card details -->
@@ -172,9 +184,22 @@
     <string name="matchups_no_notes">no notes</string>
     <string name="matchups_needs_review">The plan doesn\'t match the deck. Please review it.</string>
     <string name="matchups_unbalanced">IN and OUT differ</string>
+    <string name="sideboard_summary_title">Sideboard usage summary</string>
+    <string name="sideboard_summary_in">Brought in from the sideboard</string>
+    <string name="sideboard_summary_unused">Not used in any matchup</string>
+    <string name="sideboard_summary_out">Most often taken out of the main deck</string>
+    <string name="sideboard_summary_in_empty">No sideboard cards are brought in yet.</string>
+    <string name="sideboard_summary_unused_empty">Every sideboard card is used.</string>
+    <string name="sideboard_summary_out_empty">Nothing is taken out yet.</string>
+    <string name="sideboard_summary_out_more">…and %1$d more</string>
+    <plurals name="sideboard_summary_in_matchups">
+        <item quantity="one">in %1$d matchup</item>
+        <item quantity="other">in %1$d matchups</item>
+    </plurals>
     <string name="matchups_copy_name">%1$s (copy)</string>
     <string name="matchup_delete_title">Delete matchup?</string>
-    <string name="matchup_delete_message">The matchup against “%1$s” will be deleted together with its sideboard plan, notes and match comments. This can\'t be undone.</string>
+    <string name="matchup_delete_message">The matchup against “%1$s” will be deleted together with its sideboard plan, notes and match comments. You can undo this right after.</string>
+    <string name="matchup_deleted_undo">Matchup against “%1$s” deleted</string>
 
     <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">New matchup</string>
@@ -232,6 +257,25 @@
     <string name="play_plan_comment_hint">Did the advice help, which cards did you really swap, and so on. Comments are kept on this matchup in the deck.</string>
     <string name="play_plan_comment_add">Add</string>
     <string name="play_plan_comment_added">Comment added</string>
+    <string name="play_plan_games_header">GAME LOG</string>
+    <string name="play_plan_games_summary">Games: %1$d · Wins: %2$d · Losses: %3$d · Draws: %4$d</string>
+    <string name="play_plan_games_add">Add a game</string>
+    <string name="play_plan_games_empty">No games recorded yet.</string>
+    <string name="play_plan_game_dialog_title">New game</string>
+    <string name="play_plan_game_number">Game</string>
+    <string name="play_plan_game_result">Result</string>
+    <string name="play_plan_game_result_win">Win</string>
+    <string name="play_plan_game_result_loss">Loss</string>
+    <string name="play_plan_game_result_draw">Draw</string>
+    <string name="play_plan_game_order">Play order</string>
+    <string name="play_plan_game_seen_label">Opponent cards seen</string>
+    <string name="play_plan_game_seen_hint">One card name per line. Especially useful for game 2: they are passed to the AI when the plan is regenerated.</string>
+    <string name="play_plan_game_row">Game %1$d · %2$s · %3$s</string>
+    <string name="play_plan_game_seen_line">Seen: %1$s</string>
+    <string name="play_plan_game_delete_title">Delete this game?</string>
+    <string name="play_plan_game_delete_message">The game record will be deleted.</string>
+    <string name="play_plan_game_saved">Game saved</string>
+    <string name="play_plan_game_deleted">Game record deleted</string>
     <string name="matchup_comments_title">Match comments · %1$d</string>
     <string name="matchup_comments_empty">No comments yet. Add them in play mode, below the plan of this matchup.</string>
     <string name="matchup_comments_show">Show comments</string>
@@ -240,10 +284,10 @@
     <string name="matchup_comment_delete_title">Delete comment?</string>
     <string name="matchup_comment_delete_message">The comment will be deleted. This can\'t be undone.</string>
     <string name="matchup_regenerate">Regenerate plan with AI</string>
-    <string name="matchup_regenerate_info">New sideboard plans and advice. The request includes the current plan and your match comments (%1$d).</string>
+    <string name="matchup_regenerate_info">New sideboard plans and advice. The request includes the current plan, your match comments (%1$d) and the opponent cards seen in game 2.</string>
     <string name="matchup_regenerate_needs_save">Save your changes to regenerate the plan.</string>
-    <string name="ai_revision_notice">Regeneration of an existing matchup. The request includes its current plan and advice and your match comments (%1$d). Nothing changes until you save the result.</string>
-    <string name="ai_revision_send_data">Sent to the provider: the deck list with card texts, what you entered in the form, the current plan and advice of this matchup and your match comments. Your API key is sent only to this provider.</string>
+    <string name="ai_revision_notice">Regeneration of an existing matchup. The request includes its current plan and advice, your match comments (%1$d) and the opponent cards seen in game 2 (%2$d). Nothing changes until you save the result.</string>
+    <string name="ai_revision_send_data">Sent to the provider: the deck list with card texts, what you entered in the form, the current plan and advice of this matchup, your match comments and the cards seen in game 2. Your API key is sent only to this provider.</string>
     <string name="ai_revision_save_title">Save the new plan</string>
     <string name="ai_revision_save_message">Updating “%1$s” replaces its plan and advice. Your match comments stay.</string>
     <string name="card_image_placeholder">No image</string>
@@ -762,7 +806,7 @@
     <string name="settings_backup_description">Save your data to a file or add it from one</string>
     <string name="backup_title">Export and import</string>
     <string name="backup_export_section">Export to a file</string>
-    <string name="backup_export_description">All decks with their notes, matchups, AI plans and deck analyses, the local metagames of formats and the wish list, in one file that you choose where to keep.</string>
+    <string name="backup_export_description">All decks with their notes, matchups, game logs, AI plans and deck analyses, the local metagames of formats and the wish list, in one file that you choose where to keep.</string>
     <string name="backup_export_excluded">API keys, app settings and found combos are not included. The file is not encrypted: it has your notes as plain text.</string>
     <string name="backup_export">Export to file</string>
     <string name="backup_import_section">Import from a file</string>
@@ -800,6 +844,10 @@
     <plurals name="backup_wishlist">
         <item quantity="one">%1$d wish list card</item>
         <item quantity="other">%1$d wish list cards</item>
+    </plurals>
+    <plurals name="backup_games">
+        <item quantity="one">%1$d recorded game</item>
+        <item quantity="other">%1$d recorded games</item>
     </plurals>
 
     <!-- Local metagame -->
@@ -985,6 +1033,11 @@
     <string name="wishlist_search">Search by card name</string>
     <string name="wishlist_search_clear">Clear the search</string>
     <string name="wishlist_no_matches">No cards match the search.</string>
+    <string name="wishlist_price_history_open">Price history</string>
+    <string name="wishlist_price_history_title">Price history: %1$s</string>
+    <string name="wishlist_price_history_empty">No price records yet. Prices are saved when the list is updated.</string>
+    <string name="wishlist_min_price">Lowest: %1$s ₽</string>
+    <string name="wishlist_best_offer_line">Lowest offer: %1$s ₽</string>
     <string name="wishlist_mode_text">Text</string>
     <string name="wishlist_mode_moxfield">Moxfield</string>
     <string name="wishlist_prices_button">Update TOPdeck prices</string>
@@ -1028,6 +1081,20 @@
     <string name="settings_storage_clear_images_message">Card images will be downloaded again the next time they are shown. Offline images will be missing until then.</string>
     <string name="settings_background_refresh_title">Refresh prices and card data in the background</string>
     <string name="settings_background_refresh_description">About once a day when there is a network connection. Android may put the run off and stop it in battery saving or when the app is force-stopped.</string>
+    <string name="settings_price_notifications_title">Wish list price drops and auctions</string>
+    <string name="settings_price_notifications_description">Notify when a wish list card reaches a new lowest price or appears in an auction. Android 13 and newer needs notification permission.</string>
+
+    <!-- Wish list scan notifications -->
+    <string name="price_drop_channel_name">Wish list changes</string>
+    <string name="wishlist_notice_title_prices">Price drops: %1$d</string>
+    <string name="wishlist_notice_title_auctions">New auctions: %1$d</string>
+    <string name="wishlist_notice_title_both">Wish list updates: %1$d</string>
+    <string name="wishlist_notice_price_line">%1$s — %2$s ₽ (was %3$s ₽)</string>
+    <string name="wishlist_notice_auction_line">Auction: %1$s — %2$s ₽</string>
+    <string name="wishlist_notice_auction_buy_now">, buyout %1$s ₽</string>
+    <string name="wishlist_notice_seller">, seller: %1$s</string>
+    <string name="wishlist_notice_more" tools:ignore="PluralsCandidate">…and %1$d more</string>
+    <string name="wishlist_notice_open_source">Open at the seller</string>
 
     <string name="matchups_selected">Selected: %1$d</string>
     <string name="matchups_select_all">Select all</string>

@@ -760,6 +760,102 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate25To26_addsGameLogAndPriceHistoryTables() {
+        helper.createDatabase(testDbName, 25).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'MODERN', 'TEXT', 10, 20)",
+            )
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'MODERN', 10, 20)",
+            )
+            execSQL("INSERT INTO wishlist_items (card_name, quantity, is_manual) VALUES ('Opt', 2, 1)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 26, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT name FROM decks WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Burn", it.getString(0))
+        }
+        db.query("SELECT opponent_name FROM matchups WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("Tron", it.getString(0))
+        }
+        db.execSQL(
+            "INSERT INTO match_games (deck_id, matchup_id, game_number, result, play_order, seen_cards, played_at) " +
+                "VALUES (1, 1, 2, 'WIN', 'ON_THE_DRAW', 'Relic of Progenitus\nBojuka Bog', 30)",
+        )
+        db.query("SELECT game_number, result, seen_cards FROM match_games").use {
+            it.moveToFirst()
+            assertEquals(2, it.getInt(0))
+            assertEquals("WIN", it.getString(1))
+            assertEquals("Relic of Progenitus\nBojuka Bog", it.getString(2))
+        }
+        db.execSQL(
+            "INSERT INTO wishlist_price_history " +
+                "(card_key, recorded_at, nonfoil_min, nonfoil_max, foil_min, foil_max, source) " +
+                "VALUES ('opt', 30, 100, 200, NULL, NULL, 'TOPdeck')",
+        )
+        db.query("SELECT card_key, nonfoil_min, source FROM wishlist_price_history").use {
+            it.moveToFirst()
+            assertEquals("opt", it.getString(0))
+            assertEquals(100, it.getInt(1))
+            assertEquals("TOPdeck", it.getString(2))
+        }
+    }
+
+    @Test
+    fun migrate26To27_addsBestOfferAndSeenAuctions() {
+        helper.createDatabase(testDbName, 26).apply {
+            execSQL(
+                "INSERT INTO wishlist_items (card_name, quantity, is_manual) VALUES ('Opt', 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO card_price_ranges (card_key, nonfoil_min, nonfoil_max, fetched_at, source) " +
+                    "VALUES ('opt', 100, 200, 10, 'TOPdeck')",
+            )
+            execSQL(
+                "INSERT INTO wishlist_price_history " +
+                    "(card_key, recorded_at, nonfoil_min, nonfoil_max, source) " +
+                    "VALUES ('opt', 10, 100, 200, 'TOPdeck')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 27, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_key, nonfoil_min, best_price, best_seller, best_url FROM card_price_ranges").use {
+            it.moveToFirst()
+            assertEquals("opt", it.getString(0))
+            assertEquals(100, it.getInt(1))
+            assertTrue(it.isNull(2))
+            assertTrue(it.isNull(3))
+            assertTrue(it.isNull(4))
+        }
+        db.query("SELECT card_key, nonfoil_min, best_price FROM wishlist_price_history").use {
+            it.moveToFirst()
+            assertEquals("opt", it.getString(0))
+            assertEquals(100, it.getInt(1))
+            assertTrue(it.isNull(2))
+        }
+        db.execSQL(
+            "UPDATE card_price_ranges SET best_price = 90, best_seller = 'Seller', best_url = 'https://topdeck.ru/x'",
+        )
+        db.execSQL(
+            "INSERT INTO wishlist_seen_auctions (auction_id, card_key, seen_at) VALUES ('556066', 'opt', 30)",
+        )
+        db.query("SELECT auction_id, card_key, seen_at FROM wishlist_seen_auctions").use {
+            it.moveToFirst()
+            assertEquals("556066", it.getString(0))
+            assertEquals("opt", it.getString(1))
+            assertEquals(30L, it.getLong(2))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

@@ -51,6 +51,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.matchup.MatchupOverview
+import ru.nyxsed.combobreaker.core.domain.matchup.SideboardSummary
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.playOrderCounts
 
@@ -59,6 +60,7 @@ object MatchupListTestTags {
     const val SEARCH = "matchups_search"
     const val SELECTED = "matchups_selected"
     const val BULK_UPDATE = "matchups_bulk_update"
+    const val SUMMARY = "matchups_sideboard_summary"
     fun item(matchupId: Long) = "matchup_item_$matchupId"
     fun aiBadge(matchupId: Long) = "matchup_ai_$matchupId"
     fun brokenBadge(matchupId: Long) = "matchup_broken_$matchupId"
@@ -115,6 +117,8 @@ fun LazyListScope.matchupList(
     aiMatchups: Map<Long, AiMatchupMark> = emptyMap(),
     /** The matchups chosen for a common update; while any is chosen, a tap chooses instead of opening. */
     selected: Set<Long> = emptySet(),
+    /** Usage summary of the deck's sideboard across all matchups; hidden by the caller when not useful. */
+    summary: SideboardSummary? = null,
 ) {
     if (selected.isNotEmpty()) {
         item(key = "matchup_selection") {
@@ -156,6 +160,16 @@ fun LazyListScope.matchupList(
                         .testTag(MatchupListTestTags.SEARCH),
                 )
             }
+        }
+    }
+    if (summary != null) {
+        item(key = "matchup_summary") {
+            SideboardSummaryCard(
+                summary = summary,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.m)
+                    .padding(bottom = MatchupControlGap),
+            )
         }
     }
     if (matchups.isEmpty()) {

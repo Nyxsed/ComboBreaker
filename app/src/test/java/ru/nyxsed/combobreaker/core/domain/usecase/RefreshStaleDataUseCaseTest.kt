@@ -8,12 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.background.WishlistPriceDrop
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceHistoryPoint
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceInfo
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceOffer
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
+import ru.nyxsed.combobreaker.core.domain.price.PriceRange
 import ru.nyxsed.combobreaker.core.domain.repository.MoxfieldWishlistRepository
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
+import ru.nyxsed.combobreaker.core.model.ActiveAuctionLot
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.MoxfieldWishlist
 import ru.nyxsed.combobreaker.core.model.PriceListing
@@ -24,6 +29,9 @@ import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
 import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
 import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeSettingsDataSource
+import ru.nyxsed.combobreaker.testutil.FakeWishlistAuctionRepository
+import ru.nyxsed.combobreaker.testutil.FakeWishlistScanNotifier
 import ru.nyxsed.combobreaker.testutil.TestData
 import java.time.Duration
 import java.time.LocalDate
@@ -44,6 +52,10 @@ class RefreshStaleDataUseCaseTest {
 
         override suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult> =
             AppResult.Success(SalesResult(emptyList()))
+
+        var activeAuctions: AppResult<List<ActiveAuctionLot>> = AppResult.Success(emptyList())
+
+        override suspend fun findActiveAuctions(): AppResult<List<ActiveAuctionLot>> = activeAuctions
     }
 
     private class FakeMoxfield : MoxfieldWishlistRepository {
@@ -101,8 +113,12 @@ class RefreshStaleDataUseCaseTest {
     private val cards = FakeCardRepository()
     private val cardSource = FakeCardDataSource()
     private val refreshCards = RefreshCardDataUseCase(decks, cards, cardSource)
+    private val seenAuctions = FakeWishlistAuctionRepository()
+    private val notifier = FakeWishlistScanNotifier()
+    private val scanAuctions = ScanWishlistAuctionsUseCase(shop, wishlist, seenAuctions, TestData.CLOCK)
+    private val notifyScan = NotifyWishlistScanUseCase(FakeSettingsDataSource(), notifier)
     private val useCase = RefreshStaleDataUseCase(
-        wishlist, moxfield, refreshPrices, prices, refreshCards, TestData.CLOCK,
+        wishlist, moxfield, refreshPrices, prices, refreshCards, scanAuctions, notifyScan, TestData.CLOCK,
     )
 
     private fun freshness(name: String) = ru.nyxsed.combobreaker.core.domain.card.CardNames.identityKey(name)
@@ -229,6 +245,40 @@ class RefreshStaleDataUseCaseTest {
         assertEquals(listOf(TestData.NOW), wishlist.attempts)
         assertEquals(listOf("Opt", "Shock"), wishlist.items.value.map { it.name })
         assertEquals(listOf("Opt", "Shock"), shop.offered)
+    }
+
+    @Test
+    fun `price drops and new auctions of one run arrive in one summary`() = runTest {
+        wishlist.items.value = listOf(WishlistItem("Opt", 1))
+        prices.seedHistory(
+            "Opt",
+            listOf(
+                CardPriceHistoryPoint(
+                    TestData.NOW,
+                    CardPriceRanges(PriceRange(100, 200), null, CardPriceOffer(200)),
+                    "Shop",
+                ),
+            ),
+        )
+        shop.offers["Opt"] = AppResult.Success(listOf(PriceListing(150, "M20 NM")))
+        shop.activeAuctions = AppResult.Success(
+            listOf(
+                ActiveAuctionLot(
+                    id = "10",
+                    title = "Opt (M20 #1) NM",
+                    url = "https://topdeck.ru/apps/toptrade/auctions/10",
+                    price = 500,
+                ),
+            ),
+        )
+
+        assertTrue(useCase() is AppResult.Success)
+
+        assertEquals(1, notifier.notices.size)
+        val notice = notifier.notices.single()
+        assertEquals(listOf(WishlistPriceDrop("Opt", 200, 150)), notice.priceDrops)
+        assertEquals(listOf("Opt"), notice.auctions.map { it.cardName })
+        assertEquals("10", notice.auctions.single().lot.id)
     }
 
     @Test

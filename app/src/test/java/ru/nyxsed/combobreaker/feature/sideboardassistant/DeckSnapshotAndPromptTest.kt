@@ -13,6 +13,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.AssistantFixtures.card
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.Prompt
 import ru.nyxsed.combobreaker.feature.sideboardassistant.data.prompt.PromptBuilder
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.KnowledgeMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupRevision
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.RequestParameters
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SideboardAssistantMode
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.SnapshotSection
@@ -92,6 +93,10 @@ class DeckSnapshotAndPromptTest {
 
         assertEquals(listOf("OPP_001", "OPP_002", "OPP_003"), request.opponentCards.map { it.ref })
         assertEquals(listOf(false, false, true), request.opponentCards.map { it.isSideboard })
+        val prompt = prompts.build(request)
+        assertTrue("Choose likely side-ins from the marked cards" in prompt.content)
+        assertTrue("Blue Elemental Blast | their sideboard" in prompt.taskMessage)
+        assertFalse("Estimate typical hate" in prompt.content)
         assertEquals(listOf("not a card line"), request.unreadOpponentLines)
     }
 
@@ -198,7 +203,8 @@ class DeckSnapshotAndPromptTest {
 
         assertTrue("OPP_001 | 4 x Delver of Secrets" in text)
         assertTrue("base the analysis on it" in text)
-        assertTrue("Their sideboard is listed too" in text)
+        assertFalse("Their sideboard is listed too" in text)
+        assertTrue("Estimate typical hate" in text)
         assertFalse("No deck list of the opponent is given" in text)
     }
 
@@ -216,6 +222,25 @@ class DeckSnapshotAndPromptTest {
         assertTrue("Describing such a card only in \"gamePlan\" is not enough" in normalized)
         assertTrue("never put them into \"in\"" in text)
         assertTrue("Assume also the typical sideboard cards" in text)
+        assertTrue("likely G2 side-ins" in normalized)
+        assertTrue("If the input lists cards the player saw in game 2" in normalized)
+        assertTrue("mulligan priorities and timing" in normalized)
+        assertTrue("visible permanents from hidden or instant-speed" in normalized)
+    }
+
+    @Test
+    fun `a revision prompt carries the cards the player saw in game 2`() {
+        val revision = MatchupRevision(
+            matchupId = 1,
+            seenInGame2 = listOf("Relic of Progenitus", "Bojuka Bog"),
+        )
+        val text = prompts.build(
+            AssistantFixtures.request(RequestParameters(opponentName = "X", revision = revision)),
+        ).text
+
+        assertTrue("=== OPPONENT CARDS THE PLAYER SAW IN GAME 2" in text)
+        assertTrue("- Relic of Progenitus" in text)
+        assertTrue("- Bojuka Bog" in text)
     }
 
     @Test

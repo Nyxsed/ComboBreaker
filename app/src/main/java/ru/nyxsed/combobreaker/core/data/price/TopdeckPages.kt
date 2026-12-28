@@ -8,11 +8,17 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
+import ru.nyxsed.combobreaker.core.model.ActiveAuctionLot
 import ru.nyxsed.combobreaker.core.model.PriceListing
 import ru.nyxsed.combobreaker.core.network.topdeck.TopdeckApi
+import java.time.Instant
 import java.time.LocalDate
 
 /** One row of the offers, as the page's script receives it; only what the app reads. */
@@ -24,6 +30,22 @@ private data class SingleDto(
     val source: String? = null,
     @SerialName("eng_name") val engName: String? = null,
     val url: String? = null,
+    /** Forum sellers have an object with `name`, shops have a plain string. */
+    val seller: JsonElement? = null,
+)
+
+/** One active auction lot, as the active auctions page's script receives it. */
+@Serializable
+private data class ActiveAuctionDto(
+    val id: JsonElement? = null,
+    val lot: JsonElement? = null,
+    @SerialName("start_bid") val startBid: JsonElement? = null,
+    @SerialName("current_bid") val currentBid: JsonElement? = null,
+    @SerialName("bid_amount") val bidAmount: JsonElement? = null,
+    @SerialName("bin_value") val binValue: JsonElement? = null,
+    @SerialName("date_published") val datePublished: JsonElement? = null,
+    @SerialName("date_estimated") val dateEstimated: JsonElement? = null,
+    val seller: JsonElement? = null,
 )
 
 /**
@@ -44,15 +66,16 @@ internal object TopdeckPages {
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    /** The JSON the page passes to its script, still written as a string literal of the script. */
+    /** The JSON the pages pass to their scripts, still written as a string literal of the script. */
     private val SINGLES_DATA_START = Regex("""new SinglesSearchVM\(\s*JSON\.parse\(""" + "\"")
+    private val ACTIVE_AUCTIONS_DATA_START = Regex("""new ActiveAuctionsVM\(\s*JSON\.parse\(""" + "\"")
 
     /**
      * The body of that literal, up to its closing quote. It is read by hand: a regular expression
      * for a string with escapes overflows the stack on a literal as long as a page of offers.
      */
-    private fun singlesLiteral(html: String): String? {
-        val start = (SINGLES_DATA_START.find(html) ?: return null).range.last + 1
+    private fun jsonLiteral(html: String, marker: Regex): String? {
+        val start = (marker.find(html) ?: return null).range.last + 1
         var index = start
         while (index < html.length) {
             when (html[index]) {
@@ -69,7 +92,7 @@ internal object TopdeckPages {
      * finds other cards whose names contain the query.
      */
     fun parseOffers(html: String, cardName: String): List<PriceListing> {
-        val literal = singlesLiteral(html) ?: throw AppException(AppError.InvalidData)
+        val literal = jsonLiteral(html, SINGLES_DATA_START) ?: throw AppException(AppError.InvalidData)
         val rows = try {
             // The script's string literal uses only the escapes of JSON, so JSON reads it.
             json.decodeFromString(
@@ -86,8 +109,55 @@ internal object TopdeckPages {
                 val cost = row.cost?.takeIf { it > 0 } ?: return@mapNotNull null
                 // A forum seller's page is on the site itself; a shop's is on its own.
                 val page = if (row.source == FORUM_SOURCE) pageOnSite(row.url) else shopPage(row.url)
-                PriceListing(cost, row.line.orEmpty().trim(), page)
+                PriceListing(
+                    rubles = cost,
+                    description = row.line.orEmpty().trim(),
+                    url = page,
+                    seller = sellerName(row.seller) ?: row.source?.takeUnless { it == FORUM_SOURCE },
+                )
             }
+    }
+
+    /** Reads every live auction lot of the main auctions page. */
+    fun parseActiveAuctions(html: String): List<ActiveAuctionLot> {
+        val literal = jsonLiteral(html, ACTIVE_AUCTIONS_DATA_START) ?: throw AppException(AppError.InvalidData)
+        val rows = try {
+            json.decodeFromString(
+                ListSerializer(ActiveAuctionDto.serializer()),
+                json.decodeFromString(String.serializer(), "\"$literal\""),
+            )
+        } catch (e: SerializationException) {
+            throw AppException(AppError.InvalidData, e)
+        }
+        return rows.mapNotNull { row ->
+            val id = row.id.text()?.trim()?.takeIf { it.matches(ID) } ?: return@mapNotNull null
+            val title = row.lot.text()?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val current = row.currentBid.text()?.toIntOrNull()?.takeIf { it > 0 }
+            val start = row.startBid.text()?.toIntOrNull()?.takeIf { it > 0 }
+            val buyNow = row.binValue.text()?.toIntOrNull()?.takeIf { it > 0 }
+            val price = current ?: start ?: buyNow ?: return@mapNotNull null
+            ActiveAuctionLot(
+                id = id,
+                title = title,
+                url = "${TopdeckApi.BASE_URL}apps/toptrade/auctions/$id",
+                price = price,
+                bidCount = row.bidAmount.text()?.toIntOrNull(),
+                buyNowPrice = buyNow,
+                sellerName = sellerName(row.seller),
+                publishedAt = row.datePublished.text()?.toLongOrNull()?.let(Instant::ofEpochSecond),
+                endsAt = row.dateEstimated.text()?.toLongOrNull()?.let(Instant::ofEpochSecond),
+            )
+        }
+    }
+
+    private val ID = Regex("\\d{1,12}")
+
+    private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull
+
+    private fun sellerName(seller: JsonElement?): String? = when (seller) {
+        is JsonObject -> seller["name"].text()
+        is JsonPrimitive -> seller.contentOrNull
+        else -> null
     }
 
     private val ROW = Regex("""<tr>(.*?)</tr>""", RegexOption.DOT_MATCHES_ALL)

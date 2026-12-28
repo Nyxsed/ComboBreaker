@@ -1,6 +1,7 @@
 package ru.nyxsed.combobreaker.core.domain.integration
 
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.model.ActiveAuctionLot
 import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.PriceListing
 import java.time.LocalDate
@@ -25,6 +26,9 @@ interface CardPriceSource {
 
     /** What the card was sold for at finished auctions on or after [since]. */
     suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult>
+
+    /** Every auction lot that is open right now, or an empty list if the shop has no auctions. */
+    suspend fun findActiveAuctions(): AppResult<List<ActiveAuctionLot>> = AppResult.Success(emptyList())
 }
 
 data class SalesResult(

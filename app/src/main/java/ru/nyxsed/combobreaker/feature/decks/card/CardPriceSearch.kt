@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceOffer
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.price.CardPrices
 import ru.nyxsed.combobreaker.core.domain.price.priceRanges
@@ -62,6 +63,9 @@ internal class CardPriceSearch(
      */
     private suspend fun remember(cardName: String, prices: CardPrices) {
         val offers = prices.offers as? AppResult.Success ?: return
-        cache.saveRanges(cardName, offers.data.priceRanges(), prices.shopName)
+        val bestOffer = offers.data.groups.minByOrNull { it.min }?.let {
+            CardPriceOffer(price = it.min, seller = null, url = it.cheapestUrl)
+        }
+        cache.saveRanges(cardName, offers.data.priceRanges()?.copy(bestOffer = bestOffer), prices.shopName)
     }
 }

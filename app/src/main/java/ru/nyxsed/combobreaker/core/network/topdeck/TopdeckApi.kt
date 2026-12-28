@@ -23,6 +23,10 @@ interface TopdeckApi {
     @GET("apps/toptrade/singles/search")
     suspend fun singles(@Query("q") query: String): ResponseBody
 
+    /** Every active auction lot of the site; the whole list is in the page's script data. */
+    @GET("apps/toptrade/auctions")
+    suspend fun activeAuctions(): ResponseBody
+
     @GET("apps/toptrade/auctions/search")
     suspend fun auctions(@Query("q") query: String): ResponseBody
 

@@ -74,11 +74,22 @@ class PreferencesSettingsDataSource @Inject constructor(
         dataStore.edit { it[Keys.BACKGROUND_REFRESH] = enabled }
     }
 
+    override val wishlistPriceNotificationsEnabled: Flow<Boolean> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { prefs -> prefs[Keys.WISHLIST_PRICE_NOTIFICATIONS] ?: true }
+
+    override suspend fun setWishlistPriceNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.WISHLIST_PRICE_NOTIFICATIONS] = enabled }
+    }
+
     /** Key names are persisted on the device: do not rename them. */
     private object Keys {
         val THEME = stringPreferencesKey("app_theme")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LIBRARY_FORMAT = stringPreferencesKey("library_format")
         val BACKGROUND_REFRESH = booleanPreferencesKey("background_refresh_enabled")
+        val WISHLIST_PRICE_NOTIFICATIONS = booleanPreferencesKey("wishlist_price_notifications_enabled")
     }
 }

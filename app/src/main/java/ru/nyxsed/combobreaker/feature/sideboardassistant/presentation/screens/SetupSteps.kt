@@ -106,7 +106,9 @@ internal fun FormStep(
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         DeckSummary(snapshot)
-        form.revision?.let { Notice(stringResource(R.string.ai_revision_notice, it.comments.size)) }
+        form.revision?.let {
+            Notice(stringResource(R.string.ai_revision_notice, it.comments.size, it.seenInGame2.size))
+        }
         if (isDirect) {
             FormTextField(
                 value = form.opponentName,

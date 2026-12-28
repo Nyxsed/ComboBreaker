@@ -178,6 +178,7 @@ private fun contentsText(contents: BackupContents): String = listOf(
     pluralStringResource(R.plurals.backup_analyses, contents.analyses, contents.analyses),
     stringResource(R.string.backup_metagames, contents.metagames),
     pluralStringResource(R.plurals.backup_wishlist, contents.wishlist, contents.wishlist),
+    pluralStringResource(R.plurals.backup_games, contents.games, contents.games),
 ).joinToString(", ")
 
 @Composable

@@ -50,6 +50,7 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.ObserveP
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindDeckMatchupUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.FindSameNameMatchupsUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LoadMatchupRevisionUseCase
+import ru.nyxsed.combobreaker.testutil.FakeMatchGameRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.GenerateAiAnswerUseCase
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.LLMProviders
@@ -140,7 +141,13 @@ class ApiAssistantViewModelTest {
             side.runner,
             ObserveApiTargetUseCase(settings, keys),
             TestData.CLOCK,
-            LoadMatchupRevisionUseCase(matchups, FakeMatchupCommentRepository(), ai, TestData.CLOCK),
+            LoadMatchupRevisionUseCase(
+                matchups,
+                FakeMatchupCommentRepository(),
+                FakeMatchGameRepository(),
+                ai,
+                TestData.CLOCK,
+            ),
             FakeMetagameRepository(),
             ObservePreparedOpponentsUseCase(matchups),
         )

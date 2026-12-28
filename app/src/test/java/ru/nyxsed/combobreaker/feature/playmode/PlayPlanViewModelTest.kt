@@ -15,11 +15,14 @@ import ru.nyxsed.combobreaker.core.data.image.ScryfallCardImageSource
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.ObservePlayPlanUseCase
+import ru.nyxsed.combobreaker.core.model.GameResult
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.playmode.navigation.PlayPlanRoute
 import ru.nyxsed.combobreaker.feature.playmode.plan.PlayPlanContent
 import ru.nyxsed.combobreaker.feature.playmode.plan.PlayPlanViewModel
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
+import ru.nyxsed.combobreaker.testutil.FakeMatchGameRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupCommentRepository
 import ru.nyxsed.combobreaker.testutil.FakeMatchupRepository
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
@@ -36,6 +39,7 @@ class PlayPlanViewModelTest {
     private val matchups = FakeMatchupRepository()
 
     private val comments = FakeMatchupCommentRepository()
+    private val games = FakeMatchGameRepository()
 
     private fun createViewModel(
         matchupId: Long = 7,
@@ -45,6 +49,7 @@ class PlayPlanViewModelTest {
         decks,
         ObservePlayPlanUseCase(decks, ObserveMatchupOverviewsUseCase(decks, matchups), ScryfallCardImageSource()),
         comments,
+        games,
     )
 
     @Test
@@ -97,5 +102,45 @@ class PlayPlanViewModelTest {
         createViewModel(matchupId = 99).uiState.test {
             assertEquals(UiState.Error(AppError.NotFound), awaitItem())
         }
+    }
+
+    @Test
+    fun `a game is added with parsed seen cards and can be deleted`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onAddGame(
+            gameNumber = 2,
+            result = GameResult.WIN,
+            playOrder = PlayOrder.ON_THE_DRAW,
+            seenCardsText = "  Relic of Progenitus \n\nrelic of progenitus\nBojuka Bog",
+        )
+
+        assertEquals(1, games.games.value.size)
+        val game = games.games.value.single()
+        assertEquals(2, game.gameNumber)
+        assertEquals(listOf("Relic of Progenitus", "Bojuka Bog"), game.seenCards)
+        assertTrue(viewModel.gameForm.value.isSaved)
+        viewModel.onGameMessageShown()
+        assertFalse(viewModel.gameForm.value.isSaved)
+
+        viewModel.onDeleteGame(game.id)
+        assertTrue(games.games.value.isEmpty())
+        assertTrue(viewModel.gameForm.value.isDeleted)
+    }
+
+    @Test
+    fun `a game that cannot be saved is reported`() = runTest {
+        val viewModel = createViewModel()
+        games.writeFailure = AppError.Storage
+
+        viewModel.onAddGame(
+            gameNumber = 1,
+            result = GameResult.LOSS,
+            playOrder = PlayOrder.ON_THE_PLAY,
+            seenCardsText = "",
+        )
+
+        assertEquals(AppError.Storage, viewModel.gameForm.value.error)
+        assertTrue(games.games.value.isEmpty())
     }
 }

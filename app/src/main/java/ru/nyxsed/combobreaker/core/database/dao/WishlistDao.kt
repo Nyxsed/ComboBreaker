@@ -16,6 +16,13 @@ interface WishlistDao {
     @Query("SELECT * FROM wishlist_items ORDER BY id")
     fun observeAll(): Flow<List<WishlistItemEntity>>
 
+    @Query("SELECT card_name FROM wishlist_items")
+    suspend fun allCardNames(): List<String>
+
+    /** Case-insensitive thanks to the NOCASE collation of the column. */
+    @Query("SELECT EXISTS(SELECT 1 FROM wishlist_items WHERE card_name = :cardName)")
+    suspend fun existsByName(cardName: String): Boolean
+
     @Query("SELECT * FROM wishlist_source_items ORDER BY id")
     fun observeSourceItems(): Flow<List<WishlistSourceItemEntity>>
 

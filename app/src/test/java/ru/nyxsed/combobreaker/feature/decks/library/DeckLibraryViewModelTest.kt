@@ -3,6 +3,8 @@ package ru.nyxsed.combobreaker.feature.decks.library
 import app.cash.turbine.test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -11,6 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
 import ru.nyxsed.combobreaker.core.domain.error.AppError
+import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletionManager
 import ru.nyxsed.combobreaker.core.domain.usecase.FindNewDeckLinkUseCase
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.model.AppThemeSettings
@@ -22,6 +26,7 @@ import ru.nyxsed.combobreaker.testutil.FakeLinkImportSource
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DeckLibraryViewModelTest {
 
     @get:Rule
@@ -29,12 +34,17 @@ class DeckLibraryViewModelTest {
 
     private val repository = FakeDeckRepository()
     private val settings = FakeSettings()
+    private lateinit var deletions: PendingDeletionManager
 
-    private fun createViewModel() = DeckLibraryViewModel(
-        repository,
-        FindNewDeckLinkUseCase(setOf(FakeLinkImportSource()), repository),
-        settings,
-    )
+    private fun TestScope.createViewModel(): DeckLibraryViewModel {
+        deletions = PendingDeletionManager(backgroundScope)
+        return DeckLibraryViewModel(
+            repository,
+            FindNewDeckLinkUseCase(setOf(FakeLinkImportSource()), repository),
+            settings,
+            deletions,
+        )
+    }
 
     private fun DeckLibraryUiState.deckIds() = ((content as UiState.Success).data.decks).map { it.deck.id }
 
@@ -72,10 +82,11 @@ class DeckLibraryViewModelTest {
     }
 
     @Test
-    fun `delete asks for confirmation first`() = runTest {
+    fun `delete asks for confirmation, hides the deck and deletes after the undo window`() = runTest {
         val deck = TestData.summary(1)
         repository.summaries.value = listOf(deck)
         val viewModel = createViewModel()
+        val scheduler = testScheduler
 
         viewModel.uiState.test {
             awaitItem()
@@ -84,24 +95,84 @@ class DeckLibraryViewModelTest {
             assertEquals(emptyList<Long>(), repository.deleted)
 
             viewModel.onDeleteConfirm()
+            val pending = expectMostRecentItem()
+            assertNull(pending.deckPendingDeletion)
+            assertEquals(emptyList<Long>(), pending.deckIds())
+            assertEquals(1L, pending.undoDeletion?.deckId)
+            assertEquals(emptyList<Long>(), repository.deleted)
+
+            scheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            scheduler.runCurrent()
             assertEquals(listOf(1L), repository.deleted)
-            val settled = expectMostRecentItem()
-            assertNull(settled.deckPendingDeletion)
-            assertEquals(UiState.Empty, settled.content)
+            assertNull(expectMostRecentItem().undoDeletion)
         }
     }
 
     @Test
-    fun `delete failure is reported`() = runTest {
+    fun `undo keeps the deck and nothing is deleted`() = runTest {
+        val deck = TestData.summary(1)
+        repository.summaries.value = listOf(deck)
+        val viewModel = createViewModel()
+        val scheduler = testScheduler
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.onDeleteRequest(deck)
+            viewModel.onDeleteConfirm()
+            val pending = expectMostRecentItem()
+            assertEquals(1L, pending.undoDeletion?.deckId)
+            assertEquals(emptyList<Long>(), pending.deckIds())
+
+            viewModel.onDeleteUndo(pending.undoDeletion!!.id)
+            val restored = expectMostRecentItem()
+            assertEquals(listOf(1L), restored.deckIds())
+            assertNull(restored.undoDeletion)
+
+            scheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            scheduler.runCurrent()
+            assertEquals(emptyList<Long>(), repository.deleted)
+            assertEquals(listOf(1L), viewModel.uiState.value.deckIds())
+        }
+    }
+
+    @Test
+    fun `delete failure is reported and the deck returns`() = runTest {
         repository.summaries.value = listOf(TestData.summary(1))
         repository.writeFailure = AppError.Storage
         val viewModel = createViewModel()
+        val scheduler = testScheduler
 
         viewModel.uiState.test {
             awaitItem()
             viewModel.onDeleteRequest(TestData.summary(1))
             viewModel.onDeleteConfirm()
-            assertEquals(AppError.Storage, expectMostRecentItem().actionError)
+            assertEquals(emptyList<Long>(), expectMostRecentItem().deckIds())
+
+            scheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            scheduler.runCurrent()
+            val settled = expectMostRecentItem()
+            assertEquals(AppError.Storage, settled.actionError)
+            assertEquals(listOf(1L), settled.deckIds())
+            assertNull(settled.undoDeletion)
+        }
+    }
+
+    @Test
+    fun `matchup deletion is neither shown nor hidden in the library`() = runTest {
+        repository.summaries.value = listOf(TestData.summary(1))
+        val viewModel = createViewModel()
+        deletions.scheduleMatchup(1, 5, "Tron") { AppResult.Success(Unit) }
+
+        viewModel.uiState.test {
+            val state = awaitItem()
+            assertEquals(listOf(1L), state.deckIds())
+            assertNull(state.undoDeletion)
+
+            testScheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            testScheduler.runCurrent()
+            assertEquals(listOf(1L), viewModel.uiState.value.deckIds())
+            assertNull(viewModel.uiState.value.undoDeletion)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -166,6 +237,7 @@ class DeckLibraryViewModelTest {
         val format = MutableStateFlow<DeckFormat?>(null)
         override val libraryFormat = format
         override val backgroundRefreshEnabled = MutableStateFlow(true)
+        override val wishlistPriceNotificationsEnabled = MutableStateFlow(true)
 
         override suspend fun setTheme(theme: AppTheme) = Unit
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
@@ -174,6 +246,9 @@ class DeckLibraryViewModelTest {
         }
         override suspend fun setBackgroundRefreshEnabled(enabled: Boolean) {
             backgroundRefreshEnabled.value = enabled
+        }
+        override suspend fun setWishlistPriceNotificationsEnabled(enabled: Boolean) {
+            wishlistPriceNotificationsEnabled.value = enabled
         }
     }
 }

@@ -57,6 +57,12 @@ interface DeckRepository {
     suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit>
 
     /**
+     * Sets the deck's face card by hand in one transaction; `null` chooses it again by the usual
+     * rules. The card must belong to the deck and not be a token. The deck's date does not change.
+     */
+    suspend fun setFaceCard(deckId: Long, cardId: Long?): AppResult<Unit>
+
+    /**
      * Chooses face cards for decks that have none (decks saved before face cards existed).
      * Stored choices are not touched. Saving a deck chooses its face by itself.
      */

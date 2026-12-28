@@ -12,6 +12,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchGameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
@@ -20,8 +21,12 @@ import ru.nyxsed.combobreaker.core.database.entity.PrintingEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
+import ru.nyxsed.combobreaker.core.domain.matchup.formatSeenCards
+import ru.nyxsed.combobreaker.core.domain.matchup.parseSeenCards
 import ru.nyxsed.combobreaker.core.model.DeckCard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
+import ru.nyxsed.combobreaker.core.model.GameResult
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupContents
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupPreview
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupProblem
@@ -92,6 +97,7 @@ class RoomBackupRepository @Inject constructor(
         val changes = dao.sideboardChanges().groupBy { it.matchupId }
         val ai = dao.matchupAiInfo().associateBy { it.matchupId }
         val comments = dao.matchupComments().groupBy { it.matchupId }
+        val games = dao.matchGames().groupBy { it.matchupId }
         val analyses = dao.coachReports().groupBy { it.deckId }
         val decks = dao.decks().map { deck ->
             BackupDeck(
@@ -125,6 +131,15 @@ class RoomBackupRepository @Inject constructor(
                             .map { BackupChange(it.cardId, it.action, it.quantity, it.playOrder) },
                         ai = ai[matchup.id]?.let { BackupAiInfo(it.deckFingerprint, it.generatedAt, it.payload) },
                         comments = comments[matchup.id].orEmpty().map { BackupComment(it.text, it.createdAt) },
+                        games = games[matchup.id].orEmpty().map { game ->
+                            BackupGame(
+                                gameNumber = game.gameNumber,
+                                result = GameResult.valueOf(game.result),
+                                playOrder = PlayOrder.valueOf(game.playOrder),
+                                seenCards = parseSeenCards(game.seenCards),
+                                playedAt = game.playedAt,
+                            )
+                        },
                     )
                 },
                 analyses = analyses[deck.id].orEmpty()
@@ -232,6 +247,7 @@ class RoomBackupRepository @Inject constructor(
                 analyses = decks.sumOf { it.analyses.size },
                 metagames = metagames.size,
                 wishlist = wishlist.size,
+                games = decks.sumOf { deck -> deck.matchups.sumOf { matchup -> matchup.games.size } },
             ),
             skippedDecks = skipped.size,
             skippedMetagames = file.metagames.size - metagames.size,
@@ -270,6 +286,19 @@ class RoomBackupRepository @Inject constructor(
         dao.insertMatchupComments(
             matchup.comments.map {
                 MatchupCommentEntity(matchupId = matchupId, text = it.text, createdAt = it.createdAt)
+            },
+        )
+        dao.insertMatchGames(
+            matchup.games.map {
+                MatchGameEntity(
+                    deckId = deckId,
+                    matchupId = matchupId,
+                    gameNumber = it.gameNumber,
+                    result = it.result.name,
+                    playOrder = it.playOrder.name,
+                    seenCards = formatSeenCards(parseSeenCards(it.seenCards.joinToString("\n"))),
+                    playedAt = it.playedAt,
+                )
             },
         )
         matchup.ai?.let {

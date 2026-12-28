@@ -114,10 +114,12 @@ data class MatchupRevision(
     val matchupId: Long,
     val currentPlan: List<CurrentPlanCase> = emptyList(),
     val comments: List<MatchComment> = emptyList(),
+    /** Opponent cards the player logged as seen in game 2; added in prompt version 9. */
+    val seenInGame2: List<String> = emptyList(),
 ) {
-    /** `false` for a matchup without a plan and comments: it is simply asked for. */
+    /** `false` for a matchup without a plan, comments or sightings: it is simply asked for. */
     val hasContent: Boolean
-        get() = comments.isNotEmpty() ||
+        get() = comments.isNotEmpty() || seenInGame2.isNotEmpty() ||
             currentPlan.any { it.cardsIn.isNotEmpty() || it.cardsOut.isNotEmpty() || it.advice.isNotBlank() }
 }
 

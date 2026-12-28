@@ -10,6 +10,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.model.ActiveAuctionLot
 import ru.nyxsed.combobreaker.core.model.PriceListing
 import ru.nyxsed.combobreaker.core.network.topdeck.TopdeckApi
 import java.time.LocalDate
@@ -36,6 +37,10 @@ class TopdeckPriceSource @Inject constructor(
     override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> = priceCall {
         val html = api.singles(searchText(cardName)).text()
         TopdeckPages.parseOffers(html, cardName)
+    }
+
+    override suspend fun findActiveAuctions(): AppResult<List<ActiveAuctionLot>> = priceCall {
+        TopdeckPages.parseActiveAuctions(api.activeAuctions().text())
     }
 
     override suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult> = priceCall {

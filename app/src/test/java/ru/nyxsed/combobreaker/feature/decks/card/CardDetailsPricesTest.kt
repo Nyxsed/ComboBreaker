@@ -18,6 +18,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceOffer
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.price.PriceRange
 import ru.nyxsed.combobreaker.core.domain.usecase.FindCardPricesUseCase
@@ -109,7 +110,10 @@ class CardDetailsPricesTest {
         viewModel.onFindPrices()
         shop.offers.complete(AppResult.Success(listOf(PriceListing(1200, "M20"), PriceListing(1400, "m20"))))
 
-        assertEquals(CardPriceRanges(PriceRange(1300, 1300), null), cache.saved.last().second)
+        assertEquals(
+            CardPriceRanges(PriceRange(1300, 1300), null, CardPriceOffer(1200)),
+            cache.saved.last().second,
+        )
         assertEquals(cache.saved.last().second, viewModel.cachedRanges.value)
     }
 

@@ -142,6 +142,67 @@ class DeckFaceRepositoryTest {
     }
 
     @Test
+    fun manualFaceIsStoredAndKeptAfterReimportAndRestart() = runTest {
+        val deckId = create(tiedDeck())
+        val chosen = decks.observeDeckCards(deckId).first().first { it.card.name == "Tied 5" }
+
+        assertTrue(decks.setFaceCard(deckId, chosen.card.id) is AppResult.Success)
+        assertEquals(listOf("Tied 5"), faceNames(deckId))
+        assertEquals("print-Tied 5-MAIN", summary(deckId).faceCards.single().printing.printingId)
+
+        // Another card now has more copies, but the chosen one is still in the deck.
+        decks.updateDeckContent(deckId, content(entry("Tied 5", 1), entry("Tied 1", 4)))
+        assertEquals(listOf("Tied 5"), faceNames(deckId))
+
+        db.close()
+        open(seed = 7)
+        decks.assignMissingFaceCards()
+        assertEquals(listOf("Tied 5"), faceNames(deckId))
+    }
+
+    @Test
+    fun automaticChoiceCanBeRestoredAfterAManualOne() = runTest {
+        val deckId = create(content(entry("Commander", 1, DeckBoard.COMMANDER), entry("Choice", 4)))
+        assertEquals(listOf("Commander"), faceNames(deckId))
+        val choice = decks.observeDeckCards(deckId).first().first { it.card.name == "Choice" }
+
+        decks.setFaceCard(deckId, choice.card.id)
+        assertEquals(listOf("Choice"), faceNames(deckId))
+
+        decks.setFaceCard(deckId, null)
+        assertEquals(listOf("Commander"), faceNames(deckId))
+    }
+
+    @Test
+    fun manualFaceMustBeADeckCardThatIsNotAToken() = runTest {
+        val deckId = create(content(entry("Choice", 4), entry("Token", 1, DeckBoard.TOKENS)))
+        val cards = decks.observeDeckCards(deckId).first()
+        val token = cards.first { it.card.name == "Token" }
+        val choice = cards.first { it.card.name == "Choice" }
+        val initial = faceNames(deckId)
+
+        assertTrue(decks.setFaceCard(deckId, token.card.id) is AppResult.Failure)
+        assertTrue(decks.setFaceCard(deckId, 999_999L) is AppResult.Failure)
+        assertEquals(initial, faceNames(deckId))
+
+        decks.setFaceCard(deckId, choice.card.id)
+        assertEquals(listOf("Choice"), faceNames(deckId))
+    }
+
+    @Test
+    fun manualChoiceDoesNotChangeTheDeckDate() = runTest {
+        val deckId = create(tiedDeck())
+        val before = decks.observeDeck(deckId).first()!!
+        val chosen = decks.observeDeckCards(deckId).first().first { it.card.name == "Tied 5" }
+
+        decks.setFaceCard(deckId, chosen.card.id)
+
+        val after = decks.observeDeck(deckId).first()!!
+        assertEquals(before.updatedAt, after.updatedAt)
+        assertEquals(listOf(chosen.card.id), after.faceCardIds)
+    }
+
+    @Test
     fun decksSavedWithoutAFaceGetOneOnce() = runTest {
         val deckId = create(tiedDeck())
         val emptyDeck = create(content(entry("Forest", 10, type = "Basic Land — Forest")))

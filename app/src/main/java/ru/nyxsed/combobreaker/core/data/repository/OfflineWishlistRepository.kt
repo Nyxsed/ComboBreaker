@@ -10,6 +10,7 @@ import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceItemEntity
+import ru.nyxsed.combobreaker.core.domain.card.CardNames
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
 import ru.nyxsed.combobreaker.core.domain.wishlist.WishlistDiff
@@ -76,12 +77,21 @@ class OfflineWishlistRepository @Inject constructor(
     override suspend fun setQuantity(cardName: String, quantity: Int): AppResult<Unit> = localCall<Unit> {
         val name = cardName.trim()
         if (name.isNotEmpty()) {
-            if (quantity <= 0) dao.delete(name) else dao.setQuantity(name, quantity)
+            if (quantity <= 0) {
+                db.withTransaction {
+                    val existing = dao.byName(name)
+                    dao.delete(name)
+                    if (existing != null) deletePriceHistory(listOf(CardNames.identityKey(existing.cardName)))
+                }
+            } else {
+                dao.setQuantity(name, quantity)
+            }
         }
     }
 
     override suspend fun replaceAll(items: List<WishlistItem>): AppResult<Unit> = localCall<Unit> {
         db.withTransaction {
+            val before = dao.allCardNames()
             dao.deleteAll()
             items.forEach {
                 dao.insert(
@@ -93,6 +103,7 @@ class OfflineWishlistRepository @Inject constructor(
                     ),
                 )
             }
+            deletePriceHistoryOfRemoved(before)
         }
     }
 
@@ -104,6 +115,7 @@ class OfflineWishlistRepository @Inject constructor(
         localCall<Unit> {
             db.withTransaction {
                 if (expectedSource != null && dao.source()?.toModel() != expectedSource) return@withTransaction
+                val before = dao.allCardNames()
                 dao.insertSource(source.toEntity())
                 dao.deleteSourceItems()
                 items.forEach { remote ->
@@ -132,12 +144,14 @@ class OfflineWishlistRepository @Inject constructor(
                         }
                     }
                 }
+                deletePriceHistoryOfRemoved(before)
             }
         }
 
     override suspend fun overwriteFromSource(source: WishlistSource, items: List<WishlistItem>): AppResult<Unit> =
         localCall<Unit> {
             db.withTransaction {
+                val before = dao.allCardNames()
                 dao.deleteAll()
                 dao.deleteSourceItems()
                 dao.insertSource(source.toEntity())
@@ -154,6 +168,7 @@ class OfflineWishlistRepository @Inject constructor(
                         ),
                     )
                 }
+                deletePriceHistoryOfRemoved(before)
             }
         }
 
@@ -170,6 +185,24 @@ class OfflineWishlistRepository @Inject constructor(
             if (dao.source()?.toModel() != expectedSource) return@withTransaction false
             dao.setSourceAttempt(at)
             true
+        }
+    }
+
+    /**
+     * Deletes the price history of cards that are no longer in the wish list. Must be called
+     * inside the transaction that changed the list.
+     */
+    private suspend fun deletePriceHistoryOfRemoved(previousNames: List<String>) {
+        val remaining = dao.allCardNames().mapTo(mutableSetOf()) { CardNames.identityKey(it) }
+        val removed = previousNames.map { CardNames.identityKey(it) }.filterNot { it in remaining }
+        deletePriceHistory(removed)
+    }
+
+    private suspend fun deletePriceHistory(keys: Collection<String>) {
+        if (keys.isNotEmpty()) {
+            val list = keys.toList()
+            db.cardPriceDao().deleteHistory(list)
+            db.wishlistSeenAuctionDao().deleteByCardKeys(list)
         }
     }
 

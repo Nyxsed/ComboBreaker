@@ -12,6 +12,8 @@ data class BackupContents(
     val metagames: Int = 0,
     /** Cards of the wish list. */
     val wishlist: Int = 0,
+    /** Recorded games of matchups. */
+    val games: Int = 0,
 )
 
 /** A backup written as text, ready to be saved to a file. */

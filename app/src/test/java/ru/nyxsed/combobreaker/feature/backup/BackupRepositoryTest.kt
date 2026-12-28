@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.data.repository.OfflineDeckRepository
+import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchGameRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMatchupRepository
 import ru.nyxsed.combobreaker.core.data.repository.OfflineMetagameRepository
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
@@ -28,6 +29,7 @@ import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSource
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.GameResult
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.data.repository.OfflineWishlistRepository
@@ -253,6 +255,35 @@ class BackupRepositoryTest {
         // What the device had is as it was.
         assertEquals("Keep", target.decks.observeDeck(own).first()!!.notes)
         assertEquals(60, target.decks.observeDeckCards(own).first().single().quantity)
+    }
+
+    @Test
+    fun `the game log travels with the file and is added to the imported matchup`() = runBlocking {
+        val deckId = fill(source)
+        val matchupId = source.matchups.observeDeckMatchups(deckId).first().single().matchup.id
+        val sourceGames = OfflineMatchGameRepository(source.db, TestData.CLOCK)
+        sourceGames.addGame(
+            deckId,
+            matchupId,
+            2,
+            GameResult.WIN,
+            PlayOrder.ON_THE_DRAW,
+            listOf("Relic of Progenitus", "Bojuka Bog"),
+        ).value()
+
+        val created = source.backup.create().success()
+        assertEquals(1, created.contents.games)
+        val report = target.backup.import(created.text, DuplicateDecks.SKIP).success()
+        assertEquals(1, report.added.games)
+
+        val targetDeck = target.decks.observeDeckSummaries().first().single().deck.id
+        val targetMatchup = target.matchups.observeDeckMatchups(targetDeck).first().single().matchup.id
+        val games = OfflineMatchGameRepository(target.db, TestData.CLOCK).observeGames(targetMatchup).first()
+        assertEquals(1, games.size)
+        assertEquals(2, games.single().gameNumber)
+        assertEquals(GameResult.WIN, games.single().result)
+        assertEquals(PlayOrder.ON_THE_DRAW, games.single().playOrder)
+        assertEquals(listOf("Relic of Progenitus", "Bojuka Bog"), games.single().seenCards)
     }
 
     @Test

@@ -16,6 +16,9 @@ interface SettingsDataSource {
     /** Whether prices and card data are refreshed in the background about once a day. */
     val backgroundRefreshEnabled: Flow<Boolean>
 
+    /** Whether a new lowest price of a wish list card is reported as a notification. */
+    val wishlistPriceNotificationsEnabled: Flow<Boolean>
+
     suspend fun setTheme(theme: AppTheme)
 
     suspend fun setThemeMode(mode: ThemeMode)
@@ -23,4 +26,6 @@ interface SettingsDataSource {
     suspend fun setLibraryFormat(format: DeckFormat?)
 
     suspend fun setBackgroundRefreshEnabled(enabled: Boolean)
+
+    suspend fun setWishlistPriceNotificationsEnabled(enabled: Boolean)
 }

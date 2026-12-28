@@ -13,6 +13,7 @@ import ru.nyxsed.combobreaker.core.model.CardFinish
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSourceType
+import ru.nyxsed.combobreaker.core.model.GameResult
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.feature.backup.domain.model.BackupContents
@@ -44,6 +45,7 @@ data class BackupFile(
         analyses = decks.sumOf { it.analyses.size },
         metagames = metagames.size,
         wishlist = wishlist.size,
+        games = decks.sumOf { deck -> deck.matchups.sumOf { it.games.size } },
     )
 }
 
@@ -130,10 +132,21 @@ data class BackupMatchup(
     val ai: BackupAiInfo? = null,
     /** Comments about played matches; absent in files written before them. */
     val comments: List<BackupComment> = emptyList(),
+    /** Recorded games of the matchup; absent in files written before them. */
+    val games: List<BackupGame> = emptyList(),
 )
 
 @Serializable
 data class BackupComment(val text: String, val createdAt: Long)
+
+@Serializable
+data class BackupGame(
+    val gameNumber: Int,
+    val result: GameResult,
+    val playOrder: PlayOrder,
+    val seenCards: List<String> = emptyList(),
+    val playedAt: Long,
+)
 
 @Serializable
 data class BackupChange(
@@ -249,6 +262,9 @@ object BackupFormat {
                 deck.matchups.all { matchup ->
                     matchup.opponentName.isNotBlank() &&
                         matchup.comments.all { it.text.isNotBlank() } &&
+                        matchup.games.all { game ->
+                            game.gameNumber in 1..3 && game.seenCards.all { it.isNotBlank() }
+                        } &&
                         matchup.changes.all { it.cardId in ids && it.quantity > 0 } &&
                         matchup.changes.map { Triple(it.playOrder, it.cardId, it.action) }.toSet().size ==
                             matchup.changes.size

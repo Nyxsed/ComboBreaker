@@ -15,7 +15,13 @@ import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
 import ru.nyxsed.combobreaker.core.domain.repository.CardFinderSettingsRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
+import ru.nyxsed.combobreaker.core.domain.repository.MatchGameRepository
+import ru.nyxsed.combobreaker.core.domain.repository.SeenAuctionMatch
+import ru.nyxsed.combobreaker.core.domain.repository.WishlistAuctionRepository
+import ru.nyxsed.combobreaker.core.model.GameResult
+import ru.nyxsed.combobreaker.core.model.MatchGame
 import ru.nyxsed.combobreaker.core.model.MatchupComment
+import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.AppThemeRepository
@@ -88,6 +94,17 @@ class FakeDeckRepository : DeckRepository {
     }
 
     override suspend fun assignMissingFaceCards(): AppResult<Unit> = write { }
+
+    val faceCardChanges = mutableListOf<Pair<Long, Long?>>()
+
+    override suspend fun setFaceCard(deckId: Long, cardId: Long?): AppResult<Unit> = write {
+        faceCardChanges += deckId to cardId
+        decks.update { map ->
+            map[deckId]?.let { deck ->
+                map + (deckId to deck.copy(faceCardIds = listOfNotNull(cardId)))
+            } ?: map
+        }
+    }
 
     override suspend fun updateNotes(deckId: Long, notes: String?): AppResult<Unit> = write {
         decks.update { map -> map[deckId]?.let { map + (deckId to it.copy(notes = notes)) } ?: map }
@@ -170,6 +187,71 @@ class FakeMatchupCommentRepository : MatchupCommentRepository {
     private fun write(block: () -> Unit): AppResult<Unit> {
         writeFailure?.let { return AppResult.Failure(it) }
         block()
+        return AppResult.Success(Unit)
+    }
+}
+
+class FakeMatchGameRepository : MatchGameRepository {
+    val games = MutableStateFlow<List<MatchGame>>(emptyList())
+    var writeFailure: AppError? = null
+    private var nextId = 1L
+
+    override fun observeGames(matchupId: Long): Flow<List<MatchGame>> =
+        games.map { list ->
+            list.filter { it.matchupId == matchupId }
+                .sortedWith(compareByDescending<MatchGame> { it.playedAt }.thenByDescending { it.id })
+        }
+
+    override suspend fun addGame(
+        deckId: Long,
+        matchupId: Long,
+        gameNumber: Int,
+        result: GameResult,
+        playOrder: PlayOrder,
+        seenCards: List<String>,
+    ): AppResult<Unit> = write {
+        val id = nextId++
+        games.update {
+            it + MatchGame(
+                id = id,
+                deckId = deckId,
+                matchupId = matchupId,
+                gameNumber = gameNumber,
+                result = result,
+                playOrder = playOrder,
+                seenCards = seenCards,
+                playedAt = TestData.CLOCK.instant().plusMillis(id),
+            )
+        }
+    }
+
+    override suspend fun deleteGame(gameId: Long): AppResult<Unit> = write {
+        games.update { list -> list.filterNot { it.id == gameId } }
+    }
+
+    override suspend fun seenCardsInGame2(matchupId: Long): AppResult<List<String>> = AppResult.Success(
+        games.value.filter { it.matchupId == matchupId && it.gameNumber == 2 }
+            .sortedByDescending { it.id }
+            .flatMap { it.seenCards }
+            .distinctBy { ru.nyxsed.combobreaker.core.domain.card.CardNames.identityKey(it) },
+    )
+
+    private fun write(block: () -> Unit): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        block()
+        return AppResult.Success(Unit)
+    }
+}
+
+class FakeWishlistAuctionRepository : WishlistAuctionRepository {
+    var stored = mutableListOf<SeenAuctionMatch>()
+    var writeFailure: AppError? = null
+
+    override suspend fun seen(): AppResult<List<SeenAuctionMatch>> = AppResult.Success(stored.toList())
+
+    override suspend fun replaceSeen(matches: List<SeenAuctionMatch>): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        stored = matches.toMutableList()
         return AppResult.Success(Unit)
     }
 }

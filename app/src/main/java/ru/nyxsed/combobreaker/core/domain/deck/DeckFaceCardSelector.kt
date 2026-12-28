@@ -28,7 +28,7 @@ class DeckFaceCardSelector(private val random: Random) {
      * @return card ids of the face: empty, one, or two for a pair of commanders.
      */
     fun select(cards: List<DeckCard>, current: List<Long> = emptyList()): List<Long> {
-        val present = cards.filter { it.board in DECK_BOARDS && it.quantity > 0 }
+        val present = cards.filter { isCandidate(it) }
         if (current.isNotEmpty() && current.all { id -> present.any { it.card.id == id } }) return current
 
         val commanders = present.filter { it.board == DeckBoard.COMMANDER }
@@ -48,13 +48,16 @@ class DeckFaceCardSelector(private val random: Random) {
     companion object {
         const val MAX_FACE_CARDS = 2
 
-        /** Sections that belong to the deck; a face card that only remains elsewhere is replaced. */
-        private val DECK_BOARDS = setOf(
+        /** Sections whose cards can be a face card; tokens and extra sections do not count. */
+        val FACE_CARD_BOARDS = setOf(
             DeckBoard.COMMANDER,
             DeckBoard.COMPANION,
             DeckBoard.SIGNATURE_SPELLS,
             DeckBoard.MAIN,
             DeckBoard.SIDEBOARD,
         )
+
+        /** Whether the entry can represent the deck: a card of its sections, not a token. */
+        fun isCandidate(card: DeckCard): Boolean = card.board in FACE_CARD_BOARDS && card.quantity > 0
     }
 }

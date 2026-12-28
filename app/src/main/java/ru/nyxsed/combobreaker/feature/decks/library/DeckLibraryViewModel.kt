@@ -15,9 +15,9 @@ import kotlinx.coroutines.launch
 import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
 import ru.nyxsed.combobreaker.core.domain.deck.DeckLibraryFilter
 import ru.nyxsed.combobreaker.core.domain.error.AppError
-import ru.nyxsed.combobreaker.core.domain.error.AppResult
-import ru.nyxsed.combobreaker.core.domain.error.onFailure
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletion
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletionManager
 import ru.nyxsed.combobreaker.core.domain.usecase.FindNewDeckLinkUseCase
 import ru.nyxsed.combobreaker.core.model.DeckFormat
 import ru.nyxsed.combobreaker.core.model.DeckSummary
@@ -40,6 +40,8 @@ data class DeckLibraryUiState(
     val query: String = "",
     val formatFilter: DeckFormat? = null,
     val deckPendingDeletion: DeckSummary? = null,
+    /** Deletion waiting for undo; the deck is hidden from the list until it ends. */
+    val undoDeletion: PendingDeletion? = null,
     val actionError: AppError? = null,
     /** The import screen should be opened. */
     val addDeck: AddDeckRequest? = null,
@@ -53,6 +55,7 @@ class DeckLibraryViewModel @Inject constructor(
     private val deckRepository: DeckRepository,
     private val findNewDeckLink: FindNewDeckLinkUseCase,
     private val settings: SettingsDataSource,
+    private val pendingDeletions: PendingDeletionManager,
 ) : ViewModel() {
 
     private val retryTrigger = RetryTrigger()
@@ -60,7 +63,6 @@ class DeckLibraryViewModel @Inject constructor(
     private val formatFilter = MutableStateFlow<DeckFormat?>(null)
     private var formatFilterChosen = false
     private val pendingDeletion = MutableStateFlow<DeckSummary?>(null)
-    private val actionError = MutableStateFlow<AppError?>(null)
     private val addDeck = MutableStateFlow<AddDeckRequest?>(null)
     private var addDeckJob: Job? = null
 
@@ -68,14 +70,34 @@ class DeckLibraryViewModel @Inject constructor(
         deckRepository.observeDeckSummaries().asUiState(isEmpty = List<DeckSummary>::isEmpty)
     }
 
+    private data class Extra(
+        val error: AppError?,
+        val deckDeletion: PendingDeletion?,
+        val hiddenDeckIds: Set<Long>,
+    )
+
+    private val extra = combine(
+        pendingDeletions.lastError,
+        pendingDeletions.deletions,
+    ) { error, deletions ->
+        val deckDeletions = deletions.filter { it.kind == PendingDeletion.Kind.DECK }
+        Extra(
+            error = error,
+            // Only the latest offer can be undone; earlier ones are already being deleted.
+            deckDeletion = deckDeletions.firstOrNull { !it.isDeleting },
+            hiddenDeckIds = deckDeletions.mapNotNullTo(mutableSetOf()) { it.deckId },
+        )
+    }
+
     private val library =
-        combine(decks, query, formatFilter, pendingDeletion, actionError) { decks, query, format, pending, error ->
+        combine(decks, query, formatFilter, pendingDeletion, extra) { decks, query, format, pending, extra ->
             DeckLibraryUiState(
-                content = decks.toContent(query, format),
+                content = decks.toContent(query, format, extra.hiddenDeckIds),
                 query = query,
                 formatFilter = format,
                 deckPendingDeletion = pending,
-                actionError = error,
+                undoDeletion = extra.deckDeletion,
+                actionError = extra.error,
             )
         }
 
@@ -119,24 +141,35 @@ class DeckLibraryViewModel @Inject constructor(
     fun onDeleteConfirm() {
         val deck = pendingDeletion.value ?: return
         pendingDeletion.update { null }
-        launchAction { deckRepository.deleteDeck(deck.deck.id) }
+        pendingDeletions.scheduleDeck(deck.deck.id, deck.deck.name) {
+            deckRepository.deleteDeck(deck.deck.id)
+        }
     }
 
-    fun onActionErrorShown() = actionError.update { null }
+    fun onDeleteUndo(id: Long) {
+        pendingDeletions.undo(id)
+    }
+
+    fun onDeleteDismiss(id: Long) {
+        pendingDeletions.dismiss(id)
+    }
+
+    fun onActionErrorShown() = pendingDeletions.clearError()
 
     fun onRetry() = retryTrigger.retry()
 
-    private fun launchAction(action: suspend () -> AppResult<Unit>) {
-        viewModelScope.launch { action().onFailure { error -> actionError.update { error } } }
-    }
-
-    private fun UiState<List<DeckSummary>>.toContent(query: String, format: DeckFormat?): UiState<DeckLibraryContent> =
+    private fun UiState<List<DeckSummary>>.toContent(
+        query: String,
+        format: DeckFormat?,
+        hiddenDeckIds: Set<Long>,
+    ): UiState<DeckLibraryContent> =
         when (this) {
             is UiState.Success -> {
+                val remaining = if (hiddenDeckIds.isEmpty()) data else data.filterNot { it.deck.id in hiddenDeckIds }
                 // A format filter for a format no longer present would hide everything; ignore it.
-                val available = DeckLibraryFilter.availableFormats(data)
+                val available = DeckLibraryFilter.availableFormats(remaining)
                 val effectiveFormat = format?.takeIf { it in available }
-                UiState.Success(DeckLibraryContent(DeckLibraryFilter.apply(data, query, effectiveFormat), available))
+                UiState.Success(DeckLibraryContent(DeckLibraryFilter.apply(remaining, query, effectiveFormat), available))
             }
             UiState.Loading -> UiState.Loading
             UiState.Empty -> UiState.Empty

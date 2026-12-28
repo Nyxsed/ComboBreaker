@@ -92,6 +92,16 @@ class PreferencesSettingsDataSourceTest {
     }
 
     @Test
+    fun `price notifications are on by default and can be turned off`() = testScope.runTest {
+        val dataStore = createDataStore()
+        val dataSource = PreferencesSettingsDataSource(dataStore)
+        assertEquals(true, dataSource.wishlistPriceNotificationsEnabled.first())
+
+        dataSource.setWishlistPriceNotificationsEnabled(false)
+        assertEquals(false, PreferencesSettingsDataSource(dataStore).wishlistPriceNotificationsEnabled.first())
+    }
+
+    @Test
     fun `settings of the previous version are read, the wallpaper option is ignored`() = testScope.runTest {
         val dataStore = createDataStore()
         dataStore.edit {

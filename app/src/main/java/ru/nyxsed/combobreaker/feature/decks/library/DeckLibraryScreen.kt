@@ -57,6 +57,7 @@ import ru.nyxsed.combobreaker.core.ui.DeckTile
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.clipboardText
+import ru.nyxsed.combobreaker.core.ui.UndoDeletionEffect
 import ru.nyxsed.combobreaker.core.ui.labelRes
 import ru.nyxsed.combobreaker.core.ui.messageRes
 
@@ -102,6 +103,8 @@ fun DeckLibraryScreen(
             onDeleteRequest = viewModel::onDeleteRequest,
             onDeleteConfirm = viewModel::onDeleteConfirm,
             onDeleteDismiss = viewModel::onDeleteDismiss,
+            onDeleteUndo = viewModel::onDeleteUndo,
+            onDeleteUndoDismiss = viewModel::onDeleteDismiss,
             onActionErrorShown = viewModel::onActionErrorShown,
             onRetry = viewModel::onRetry,
         ),
@@ -120,6 +123,8 @@ data class DeckLibraryActions(
     val onDeleteRequest: (DeckSummary) -> Unit = {},
     val onDeleteConfirm: () -> Unit = {},
     val onDeleteDismiss: () -> Unit = {},
+    val onDeleteUndo: (deletionId: Long) -> Unit = {},
+    val onDeleteUndoDismiss: (deletionId: Long) -> Unit = {},
     val onActionErrorShown: () -> Unit = {},
     val onRetry: () -> Unit = {},
 )
@@ -134,6 +139,12 @@ fun DeckLibraryContent(state: DeckLibraryUiState, actions: DeckLibraryActions) {
             actions.onActionErrorShown()
         }
     }
+    UndoDeletionEffect(
+        deletion = state.undoDeletion,
+        snackbarHostState = snackbarHostState,
+        onUndo = actions.onDeleteUndo,
+        onDismiss = actions.onDeleteUndoDismiss,
+    )
 
     ScreenScaffold(
         title = stringResource(R.string.deck_library_title),

@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.core.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceHistoryPoint
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceInfo
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 
@@ -24,4 +25,13 @@ interface CardPriceCacheRepository {
      * `null` (the shop found no offers) removes what was saved. [source] is the shop's name.
      */
     suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?, source: String? = null): AppResult<Unit>
+
+    /**
+     * Saved price ranges of a card of the wish list, newest first. A card outside the wish list
+     * has no history.
+     */
+    fun observeHistory(cardName: String): Flow<List<CardPriceHistoryPoint>>
+
+    /** The same history as [observeHistory], read once; for price drop checks. */
+    suspend fun history(cardName: String): AppResult<List<CardPriceHistoryPoint>>
 }

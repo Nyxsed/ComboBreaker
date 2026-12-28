@@ -57,6 +57,7 @@ import ru.nyxsed.combobreaker.core.model.AppStorageInfo
 import ru.nyxsed.combobreaker.core.model.AppTheme
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.formatBytes
+import ru.nyxsed.combobreaker.core.ui.rememberNotificationPermissionRequest
 
 object SettingsTestTags {
     const val APPEARANCE = "settings_appearance"
@@ -68,6 +69,7 @@ object SettingsTestTags {
     const val CLEAR_IMAGES = "settings_clear_images"
     const val DATABASE = "settings_database"
     const val BACKGROUND_REFRESH = "settings_background_refresh"
+    const val PRICE_NOTIFICATIONS = "settings_price_notifications"
     const val COFFEE = "settings_coffee"
 }
 
@@ -84,11 +86,14 @@ fun SettingsScreen(
     cardUpdateViewModel: CardUpdateViewModel = hiltViewModel(),
     storageViewModel: StorageViewModel = hiltViewModel(),
     backgroundRefreshViewModel: BackgroundRefreshViewModel = hiltViewModel(),
+    priceNotificationsViewModel: PriceNotificationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cardUpdate by cardUpdateViewModel.uiState.collectAsStateWithLifecycle()
     val storage by storageViewModel.uiState.collectAsStateWithLifecycle()
     val backgroundRefresh by backgroundRefreshViewModel.enabled.collectAsStateWithLifecycle()
+    val priceNotifications by priceNotificationsViewModel.enabled.collectAsStateWithLifecycle()
+    val askNotificationPermission = rememberNotificationPermissionRequest()
     SettingsContent(
         theme = (state.settings as? UiState.Success)?.data?.theme,
         onNavigateBack = onNavigateBack,
@@ -104,6 +109,11 @@ fun SettingsScreen(
         onStorageErrorShown = storageViewModel::onErrorShown,
         backgroundRefresh = backgroundRefresh,
         onBackgroundRefreshChange = backgroundRefreshViewModel::onToggle,
+        priceNotifications = priceNotifications,
+        onPriceNotificationsChange = { enabled ->
+            if (enabled) askNotificationPermission()
+            priceNotificationsViewModel.onToggle(enabled)
+        },
     )
 }
 
@@ -124,6 +134,8 @@ fun SettingsContent(
     onStorageErrorShown: () -> Unit = {},
     backgroundRefresh: Boolean = true,
     onBackgroundRefreshChange: (Boolean) -> Unit = {},
+    priceNotifications: Boolean = true,
+    onPriceNotificationsChange: (Boolean) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val storageError = storage.error
@@ -175,6 +187,7 @@ fun SettingsContent(
                 tag = SettingsTestTags.BACKUP,
             )
             BackgroundRefreshEntry(backgroundRefresh, onBackgroundRefreshChange)
+            PriceNotificationsEntry(priceNotifications, onPriceNotificationsChange)
             CardUpdateEntry(cardUpdate, onUpdateCards, onCancelCardUpdate)
             StorageEntries(storage, onClearImages = { showClearImagesDialog = true })
             SectionHeader(stringResource(R.string.settings_section_about))
@@ -218,6 +231,19 @@ private fun BackgroundRefreshEntry(enabled: Boolean, onChange: (Boolean) -> Unit
         modifier = Modifier
             .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
             .testTag(SettingsTestTags.BACKGROUND_REFRESH),
+    )
+}
+
+/** The switch of notifications about new lowest prices of wish list cards. */
+@Composable
+private fun PriceNotificationsEntry(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_price_notifications_title)) },
+        supportingContent = { Text(stringResource(R.string.settings_price_notifications_description)) },
+        trailingContent = { ThemedSwitch(checked = enabled, onCheckedChange = null) },
+        modifier = Modifier
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
+            .testTag(SettingsTestTags.PRICE_NOTIFICATIONS),
     )
 }
 

@@ -27,6 +27,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupContent
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MetagameRepository
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletionManager
 import ru.nyxsed.combobreaker.core.domain.usecase.SaveMatchupUseCase
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.model.DeckCard
@@ -56,6 +57,7 @@ class MatchupEditorViewModel @Inject constructor(
     private val pendingAiDrafts: PendingAiDraftStore,
     private val commentRepository: MatchupCommentRepository,
     metagameRepository: MetagameRepository,
+    private val pendingDeletions: PendingDeletionManager,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<MatchupEditorRoute>()
@@ -295,15 +297,9 @@ class MatchupEditorViewModel @Inject constructor(
     fun onDeleteConfirm() {
         val id = matchupId ?: return
         controls.update { it.copy(isConfirmingDelete = false) }
-        viewModelScope.launch {
-            val result = matchupRepository.deleteMatchup(id)
-            controls.update {
-                when (result) {
-                    is AppResult.Success -> it.copy(isFinished = true)
-                    is AppResult.Failure -> it.copy(error = result.error)
-                }
-            }
-        }
+        val name = draft.value?.opponentName.orEmpty()
+        pendingDeletions.scheduleMatchup(deckId, id, name) { matchupRepository.deleteMatchup(id) }
+        controls.update { it.copy(isFinished = true) }
     }
 
     /** Back navigation: asks for confirmation if something would be lost. */

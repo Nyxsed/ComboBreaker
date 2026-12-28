@@ -129,6 +129,22 @@ class OfflineDeckRepository @Inject constructor(
         }
     }
 
+    override suspend fun setFaceCard(deckId: Long, cardId: Long?): AppResult<Unit> = localCall {
+        db.withTransaction {
+            deckDao.getDeck(deckId) ?: throw AppException(AppError.NotFound)
+            val cards = deckCardDao.getDeckCards(deckId).map { it.toModel() }
+            if (cardId == null) {
+                val selected = faceCardSelector.select(cards, current = emptyList())
+                deckDao.setFaceCards(deckId, selected.getOrNull(0), selected.getOrNull(1))
+            } else {
+                if (cards.none { it.card.id == cardId && DeckFaceCardSelector.isCandidate(it) }) {
+                    throw AppException(AppError.NotFound)
+                }
+                deckDao.setFaceCards(deckId, cardId, null)
+            }
+        }
+    }
+
     override suspend fun assignMissingFaceCards(): AppResult<Unit> = localCall {
         db.withTransaction {
             deckDao.getDeckIdsWithoutFace().forEach { updateFaceCards(it) }

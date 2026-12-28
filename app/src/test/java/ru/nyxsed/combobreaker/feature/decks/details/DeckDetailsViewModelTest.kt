@@ -2,11 +2,15 @@ package ru.nyxsed.combobreaker.feature.decks.details
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import ru.nyxsed.combobreaker.testutil.testAiJobs
 import ru.nyxsed.combobreaker.core.model.PlayOrder
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.invoke
 import app.cash.turbine.test
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -17,6 +21,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.usecase.ImportDeckUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.ObserveMatchupOverviewsUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshCardDataUseCase
+import ru.nyxsed.combobreaker.core.domain.undo.PendingDeletionManager
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.model.DeckBoard
 import ru.nyxsed.combobreaker.core.ui.UiState
@@ -30,6 +35,7 @@ import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.TestData
 
 /** Robolectric is used because type-safe navigation arguments are decoded via Android Bundle. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DeckDetailsViewModelTest {
 
@@ -38,21 +44,26 @@ class DeckDetailsViewModelTest {
 
     private val deckRepository = FakeDeckRepository()
     private val matchupRepository = FakeMatchupRepository()
+    private lateinit var deletions: PendingDeletionManager
 
-    private fun createViewModel(deckId: Long) = DeckDetailsViewModel(
-        savedStateHandle = SavedStateHandle(route = DeckDetailsRoute(deckId)),
-        deckRepository = deckRepository,
-        matchupRepository = matchupRepository,
-        observeMatchupOverviews = ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
-        aiMatchupRepository = FakeAiMatchupRepository(),
-        jobs = testAiJobs(CoroutineScope(Dispatchers.Unconfined)),
-        importDeck = ImportDeckUseCase(
-            emptySet(),
-            deckRepository,
-            ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
-        ),
-        refreshCardData = RefreshCardDataUseCase(deckRepository, FakeCardRepository(), FakeCardDataSource()),
-    )
+    private fun TestScope.createViewModel(deckId: Long): DeckDetailsViewModel {
+        deletions = PendingDeletionManager(backgroundScope)
+        return DeckDetailsViewModel(
+            savedStateHandle = SavedStateHandle(route = DeckDetailsRoute(deckId)),
+            deckRepository = deckRepository,
+            matchupRepository = matchupRepository,
+            observeMatchupOverviews = ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
+            aiMatchupRepository = FakeAiMatchupRepository(),
+            jobs = testAiJobs(CoroutineScope(Dispatchers.Unconfined)),
+            importDeck = ImportDeckUseCase(
+                emptySet(),
+                deckRepository,
+                ObserveMatchupOverviewsUseCase(deckRepository, matchupRepository),
+            ),
+            refreshCardData = RefreshCardDataUseCase(deckRepository, FakeCardRepository(), FakeCardDataSource()),
+            pendingDeletions = deletions,
+        )
+    }
 
     @Test
     fun `missing deck is reported as NotFound`() = runTest {
@@ -138,10 +149,76 @@ class DeckDetailsViewModelTest {
     }
 
     @Test
-    fun `matchup copy and confirmed delete`() = runTest {
+    fun `sideboard summary uses all matchups regardless of the search`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1))
+        deckRepository.cards.value = mapOf(
+            1L to listOf(
+                TestData.deckCard(1, "Lightning Bolt", 4, DeckBoard.MAIN),
+                TestData.deckCard(2, "Pyroblast", 2, DeckBoard.SIDEBOARD),
+                TestData.deckCard(3, "Hydroblast", 2, DeckBoard.SIDEBOARD),
+            ),
+        )
+        matchupRepository.plans.value = listOf(
+            TestData.plan(
+                id = 5,
+                opponent = "Blue Tron",
+                changes = listOf(
+                    TestData.change(2, "Pyroblast", SideboardAction.IN, 2, matchupId = 5),
+                    TestData.change(1, "Lightning Bolt", SideboardAction.OUT, 2, matchupId = 5),
+                ),
+            ),
+            TestData.plan(id = 6, opponent = "Elves"),
+        )
+        val viewModel = createViewModel(deckId = 1)
+
+        viewModel.uiState.test {
+            val summary = (awaitItem().content as UiState.Success).data.sideboardSummary
+            assertEquals(listOf("Pyroblast" to 1), summary.broughtIn.map { it.name to it.matchupCount })
+            assertEquals(listOf("Lightning Bolt" to 1), summary.takenOut.map { it.name to it.matchupCount })
+            assertEquals(listOf("Hydroblast" to 0), summary.unused.map { it.name to it.matchupCount })
+
+            viewModel.onMatchupQueryChange("Elves")
+            val filtered = (expectMostRecentItem().content as UiState.Success).data.sideboardSummary
+            assertEquals(summary, filtered)
+        }
+    }
+
+    @Test
+    fun `face card picker chooses a card manually and can return to automatic choice`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1).copy(faceCardIds = listOf(2L)))
+        val viewModel = createViewModel(deckId = 1)
+
+        viewModel.uiState.test {
+            assert(!awaitItem().isPickingFaceCard)
+
+            viewModel.onFaceCardRequest()
+            assert(awaitItem().isPickingFaceCard)
+
+            viewModel.onFaceCardDismiss()
+            assert(!awaitItem().isPickingFaceCard)
+
+            viewModel.onFaceCardRequest()
+            assert(awaitItem().isPickingFaceCard)
+            viewModel.onFaceCardChoose(5L)
+            val chosen = expectMostRecentItem()
+            assert(!chosen.isPickingFaceCard)
+            assertEquals(listOf(1L to 5L), deckRepository.faceCardChanges)
+
+            viewModel.onFaceCardRequest()
+            assert(awaitItem().isPickingFaceCard)
+            viewModel.onFaceCardChoose(null)
+            val automatic = expectMostRecentItem()
+            assert(!automatic.isPickingFaceCard)
+            assertEquals(listOf(1L to 5L, 1L to null), deckRepository.faceCardChanges)
+        }
+    }
+
+    @Test
+    fun `matchup copy and confirmed delete waits for undo window`() = runTest {
         deckRepository.decks.value = mapOf(1L to TestData.deck(1))
         matchupRepository.plans.value = listOf(TestData.plan(5, opponent = "Tron"))
         val viewModel = createViewModel(deckId = 1)
+        val scheduler = testScheduler
 
         viewModel.uiState.test {
             val overview = awaitItem().visibleMatchups.single()
@@ -153,15 +230,54 @@ class DeckDetailsViewModelTest {
             assertEquals(overview, expectMostRecentItem().matchupPendingDeletion)
             assertEquals(emptyList<Long>(), matchupRepository.deleted)
             viewModel.onDeleteMatchupConfirm()
+            val pending = expectMostRecentItem()
+            assertEquals(5L, pending.undoDeletion?.matchupId)
+            assertEquals(emptyList<Long>(), pending.visibleMatchups.map { it.id })
+            assertEquals(emptyList<Long>(), matchupRepository.deleted)
+
+            scheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            scheduler.runCurrent()
             assertEquals(listOf(5L), matchupRepository.deleted)
-            assertEquals(emptyList<Long>(), expectMostRecentItem().visibleMatchups.map { it.id })
+            assert(expectMostRecentItem().undoDeletion == null)
         }
     }
 
     @Test
-    fun `confirmed delete closes the screen`() = runTest {
+    fun `matchup deletion can be undone and selected is cleared`() = runTest {
+        deckRepository.decks.value = mapOf(1L to TestData.deck(1))
+        matchupRepository.plans.value = listOf(TestData.plan(5, opponent = "Tron"))
+        val viewModel = createViewModel(deckId = 1)
+        val scheduler = testScheduler
+
+        viewModel.uiState.test {
+            val overview = awaitItem().visibleMatchups.single()
+            viewModel.onMatchupToggleSelect(5)
+            viewModel.onDeleteMatchupConfirm()
+            // Nothing pending yet: the confirm dialog was never opened.
+            assertEquals(emptyList<Long>(), matchupRepository.deleted)
+
+            viewModel.onDeleteMatchupRequest(overview)
+            viewModel.onDeleteMatchupConfirm()
+            val pending = expectMostRecentItem()
+            assertEquals(emptySet<Long>(), pending.selectedMatchups)
+            assertEquals(5L, pending.undoDeletion?.matchupId)
+
+            viewModel.onDeleteMatchupUndo(pending.undoDeletion!!.id)
+            val restored = expectMostRecentItem()
+            assertEquals(listOf(5L), restored.visibleMatchups.map { it.id })
+            assert(restored.undoDeletion == null)
+
+            scheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            scheduler.runCurrent()
+            assertEquals(emptyList<Long>(), matchupRepository.deleted)
+        }
+    }
+
+    @Test
+    fun `confirmed delete closes the screen and schedules the deck deletion`() = runTest {
         deckRepository.decks.value = mapOf(1L to TestData.deck(1))
         val viewModel = createViewModel(deckId = 1)
+        val scheduler = testScheduler
 
         viewModel.uiState.test {
             awaitItem()
@@ -169,6 +285,10 @@ class DeckDetailsViewModelTest {
             assert(awaitItem().isConfirmingDelete)
             viewModel.onDeleteConfirm()
             assert(expectMostRecentItem().isDeleted)
+            assertEquals(emptyList<Long>(), deckRepository.deleted)
+
+            scheduler.advanceTimeBy(PendingDeletionManager.UNDO_WINDOW_MILLIS + 1)
+            scheduler.runCurrent()
             assertEquals(listOf(1L), deckRepository.deleted)
         }
     }

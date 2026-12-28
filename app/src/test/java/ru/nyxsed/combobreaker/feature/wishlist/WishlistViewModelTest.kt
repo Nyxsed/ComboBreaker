@@ -12,14 +12,18 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.repository.MoxfieldWishlistRepository
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
+import ru.nyxsed.combobreaker.core.domain.usecase.NotifyWishlistScanUseCase
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshWishlistPricesUseCase
 import ru.nyxsed.combobreaker.core.model.MoxfieldWishlist
 import ru.nyxsed.combobreaker.core.model.WishlistChanges
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
 import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
+import ru.nyxsed.combobreaker.testutil.FakeSettingsDataSource
+import ru.nyxsed.combobreaker.testutil.FakeWishlistScanNotifier
 import ru.nyxsed.combobreaker.testutil.MainDispatcherRule
 import ru.nyxsed.combobreaker.testutil.NoShop
+import ru.nyxsed.combobreaker.testutil.TestData
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -34,9 +38,34 @@ class WishlistViewModelTest {
     private val moxfield = FakeMoxfieldWishlistRepository()
     private val priceCache = FakeCardPriceCache()
     private val prices = RefreshWishlistPricesUseCase(NoShop, priceCache)
+    private val notifier = FakeWishlistScanNotifier()
+    private val notifyScan = NotifyWishlistScanUseCase(FakeSettingsDataSource(), notifier)
     private val clock = Clock.fixed(Instant.ofEpochMilli(100_000), ZoneOffset.UTC)
 
-    private fun createViewModel() = WishlistViewModel(repository, moxfield, priceCache, prices, clock)
+    private fun createViewModel() =
+        WishlistViewModel(repository, moxfield, priceCache, prices, notifyScan, clock)
+
+    @Test
+    fun `price history of a card is opened and closed`() = runTest {
+        val point = ru.nyxsed.combobreaker.core.domain.price.CardPriceHistoryPoint(
+            TestData.NOW,
+            ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges(
+                ru.nyxsed.combobreaker.core.domain.price.PriceRange(100, 200),
+                null,
+            ),
+            "TOPdeck",
+        )
+        priceCache.seedHistory("Opt", listOf(point))
+        val viewModel = createViewModel()
+
+        viewModel.onShowPriceHistory("Opt")
+        advanceUntilIdle()
+        assertEquals("Opt", viewModel.history.value?.cardName)
+        assertEquals(listOf(point), viewModel.history.value?.points)
+
+        viewModel.onDismissPriceHistory()
+        assertNull(viewModel.history.value)
+    }
 
     @Test
     fun `opening a linked list reads it again`() = runTest {

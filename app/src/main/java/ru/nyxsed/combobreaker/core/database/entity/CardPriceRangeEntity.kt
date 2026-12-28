@@ -28,4 +28,11 @@ data class CardPriceRangeEntity(
     val fetchedAt: Instant? = null,
     /** The shop the ranges came from, e.g. `TOPdeck`. */
     val source: String? = null,
+    /** Cheapest single position of any printing and finish. */
+    @ColumnInfo(name = "best_price")
+    val bestPrice: Int? = null,
+    @ColumnInfo(name = "best_seller")
+    val bestSeller: String? = null,
+    @ColumnInfo(name = "best_url")
+    val bestUrl: String? = null,
 )
