@@ -10,7 +10,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchGameEntity
-import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupAiGenerationEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
@@ -35,8 +35,8 @@ interface BackupDao {
     @Query("SELECT * FROM matchup_sideboard_changes ORDER BY matchup_id, id")
     suspend fun sideboardChanges(): List<MatchupSideboardChangeEntity>
 
-    @Query("SELECT * FROM matchup_ai_info")
-    suspend fun matchupAiInfo(): List<MatchupAiInfoEntity>
+    @Query("SELECT * FROM matchup_ai_generations ORDER BY matchup_id, id")
+    suspend fun matchupAiGenerations(): List<MatchupAiGenerationEntity>
 
     @Query("SELECT * FROM matchup_comments ORDER BY matchup_id, created_at, id")
     suspend fun matchupComments(): List<MatchupCommentEntity>
@@ -106,7 +106,7 @@ interface BackupDao {
     suspend fun insertDeckCards(cards: List<DeckCardEntity>)
 
     @Insert
-    suspend fun insertMatchupAiInfo(info: MatchupAiInfoEntity)
+    suspend fun insertMatchupAiGenerations(generations: List<MatchupAiGenerationEntity>)
 
     @Insert
     suspend fun insertMatchupComments(comments: List<MatchupCommentEntity>)

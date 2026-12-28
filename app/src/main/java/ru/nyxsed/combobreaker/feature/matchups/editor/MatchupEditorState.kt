@@ -18,6 +18,7 @@ import ru.nyxsed.combobreaker.core.model.PlayOrder
 import ru.nyxsed.combobreaker.core.model.SideboardAction
 import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiVersion
 
 /** The editable, not yet saved matchup. Serializable to survive process death. */
 @Serializable
@@ -109,6 +110,8 @@ data class EditorContent(
     val isDirty: Boolean,
     /** For a plan of the AI assistant. */
     val aiInfo: MatchupAiInfo? = null,
+    /** All saved AI generations of this matchup, newest first. */
+    val aiVersions: List<MatchupAiVersion> = emptyList(),
     /** The deck changed since the recommendation was made. */
     val isAiInfoOutdated: Boolean = false,
     /** Protected cards the plan takes out, across both play orders; the plan may still be saved. */

@@ -13,7 +13,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckSourceEmbedded
 import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchGameEntity
-import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupAiGenerationEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
@@ -95,7 +95,7 @@ class RoomBackupRepository @Inject constructor(
         val deckCards = dao.deckCards().groupBy { it.deckId }
         val matchups = dao.matchups().groupBy { it.deckId }
         val changes = dao.sideboardChanges().groupBy { it.matchupId }
-        val ai = dao.matchupAiInfo().associateBy { it.matchupId }
+        val ai = dao.matchupAiGenerations().groupBy { it.matchupId }
         val comments = dao.matchupComments().groupBy { it.matchupId }
         val games = dao.matchGames().groupBy { it.matchupId }
         val analyses = dao.coachReports().groupBy { it.deckId }
@@ -120,6 +120,8 @@ class RoomBackupRepository @Inject constructor(
                 updatedAt = deck.updatedAt.toEpochMilli(),
                 cards = deckCards[deck.id].orEmpty().map { it.toBackup() },
                 matchups = matchups[deck.id].orEmpty().map { matchup ->
+                    val generations = ai[matchup.id].orEmpty()
+                    val active = generations.firstOrNull { it.isActive }
                     BackupMatchup(
                         opponentName = matchup.opponentName,
                         format = matchup.format,
@@ -129,7 +131,10 @@ class RoomBackupRepository @Inject constructor(
                         updatedAt = matchup.updatedAt.toEpochMilli(),
                         changes = changes[matchup.id].orEmpty()
                             .map { BackupChange(it.cardId, it.action, it.quantity, it.playOrder) },
-                        ai = ai[matchup.id]?.let { BackupAiInfo(it.deckFingerprint, it.generatedAt, it.payload) },
+                        ai = active?.let { BackupAiInfo(it.deckFingerprint, it.generatedAt, it.payload) },
+                        aiVersions = generations.map {
+                            BackupAiVersion(it.deckFingerprint, it.generatedAt, it.isActive, it.payload)
+                        },
                         comments = comments[matchup.id].orEmpty().map { BackupComment(it.text, it.createdAt) },
                         games = games[matchup.id].orEmpty().map { game ->
                             BackupGame(
@@ -164,7 +169,9 @@ class RoomBackupRepository @Inject constructor(
         cards.map { it.cardId } +
             listOfNotNull(faceCardId, secondFaceCardId) +
             matchups.flatMap { matchup ->
-                matchup.changes.map { it.cardId } + matchup.ai?.let { StoredPayloads.cardIds(it.payload) }.orEmpty()
+                matchup.changes.map { it.cardId } +
+                    matchup.ai?.let { StoredPayloads.cardIds(it.payload) }.orEmpty() +
+                    matchup.aiVersions.flatMap { StoredPayloads.cardIds(it.payload) }
             } +
             analyses.flatMap { StoredPayloads.cardIds(it.payload) }
 
@@ -301,14 +308,23 @@ class RoomBackupRepository @Inject constructor(
                 )
             },
         )
-        matchup.ai?.let {
-            dao.insertMatchupAiInfo(
-                MatchupAiInfoEntity(
-                    matchupId = matchupId,
-                    deckFingerprint = it.deckFingerprint.mapped(versions),
-                    generatedAt = it.generatedAt,
-                    payload = StoredPayloads.remap(it.payload, cardIds, deckId, versions),
-                ),
+        val generations = matchup.aiVersions.ifEmpty {
+            listOfNotNull(
+                matchup.ai?.let { BackupAiVersion(it.deckFingerprint, it.generatedAt, isActive = true, payload = it.payload) },
+            )
+        }
+        if (generations.isNotEmpty()) {
+            val active = generations.indexOfLast { it.isActive }.takeIf { it >= 0 } ?: generations.lastIndex
+            dao.insertMatchupAiGenerations(
+                generations.mapIndexed { index, generation ->
+                    MatchupAiGenerationEntity(
+                        matchupId = matchupId,
+                        deckFingerprint = generation.deckFingerprint.mapped(versions),
+                        generatedAt = generation.generatedAt,
+                        isActive = index == active,
+                        payload = StoredPayloads.remap(generation.payload, cardIds, deckId, versions),
+                    )
+                },
             )
         }
     }

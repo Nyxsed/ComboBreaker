@@ -856,6 +856,49 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate27To28_turnsAiInfoIntoTiedGenerations() {
+        helper.createDatabase(testDbName, 27).apply {
+            execSQL(
+                "INSERT INTO decks (id, name, format, source_type, created_at, updated_at) " +
+                    "VALUES (1, 'Burn', 'MODERN', 'TEXT', 10, 20)",
+            )
+            execSQL(
+                "INSERT INTO matchups (id, deck_id, opponent_name, format, created_at, updated_at) " +
+                    "VALUES (1, 1, 'Tron', 'MODERN', 10, 20)",
+            )
+            execSQL(
+                "INSERT INTO matchup_ai_info (matchup_id, deck_fingerprint, generated_at, payload) " +
+                    "VALUES (1, 'f', 5, '{\"generation\":{}}')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 28, true, *DatabaseMigrations.ALL)
+
+        db.query(
+            "SELECT matchup_id, deck_fingerprint, generated_at, is_active, payload " +
+                "FROM matchup_ai_generations",
+        ).use {
+            it.moveToFirst()
+            assertEquals(1L, it.getLong(0))
+            assertEquals("f", it.getString(1))
+            assertEquals(5L, it.getLong(2))
+            assertEquals(1, it.getInt(3))
+            assertEquals("{\"generation\":{}}", it.getString(4))
+        }
+        db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'matchup_ai_info'").use {
+            assertTrue(!it.moveToFirst())
+        }
+        // Generations live with their matchup and cannot be deleted apart from it.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("DELETE FROM matchups WHERE id = 1")
+        db.query("SELECT COUNT(*) FROM matchup_ai_generations").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

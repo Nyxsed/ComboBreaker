@@ -56,11 +56,13 @@ class AutoSaveAiMatchupUseCase @Inject constructor(
         } else {
             matchups.filter { it.isAgainst(draft.matchupName) }
         }
-        val empty = rivals.firstOrNull { it.isEmpty }
+        // A new plan belongs to the matchup of the same opponent: the previous plan stays as an
+        // older generation instead of a duplicate matchup being created beside it.
+        val target = rivals.firstOrNull { it.isEmpty } ?: rivals.maxByOrNull { it.matchup.updatedAt }
         saveAiMatchup(
             deckId, draft, parameters, generation,
-            replaceMatchupId = empty?.matchup?.id,
-            isCopy = empty == null && rivals.isNotEmpty(),
+            replaceMatchupId = target?.matchup?.id,
+            isCopy = false,
         )
     }
 

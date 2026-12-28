@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.Json
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.error.map
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardPlanValidator
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
@@ -42,6 +44,7 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
 import ru.nyxsed.combobreaker.feature.matchups.navigation.MatchupEditorRoute
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiInfo
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiVersion
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.repository.AiMatchupRepository
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.DeckSnapshotFactory
 import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.usecase.PendingAiDraftStore
@@ -105,22 +108,34 @@ class MatchupEditorViewModel @Inject constructor(
         val savedPlan: MatchupPlan?,
         val deckCards: List<DeckCard>,
         val aiInfo: MatchupAiInfo?,
+        val aiVersions: List<MatchupAiVersion>,
         val deckFingerprint: String,
     )
+
+    /** The saved state the draft is compared to; replaced when an older AI version is restored. */
+    private val originalDraft = MutableStateFlow<MatchupDraft?>(null)
 
     private val stored = retryTrigger.restartable {
         flow {
             val deck = deckRepository.observeDeck(deckId).first() ?: throw AppException(AppError.NotFound)
             val plan = matchupId?.let { loadPlan(it) }
-            val original = plan?.let(MatchupDraft::of) ?: MatchupDraft.empty(deck.format)
-            draft.compareAndSet(null, original)
+            val saved = plan?.let(MatchupDraft::of) ?: MatchupDraft.empty(deck.format)
+            originalDraft.value = saved
+            draft.compareAndSet(null, saved)
+            val versions = if (matchupId == null) {
+                flowOf(emptyList<MatchupAiVersion>())
+            } else {
+                aiMatchups.observeVersions(matchupId).catch { emit(emptyList()) }
+            }
             emitAll(
                 combine(
                     deckRepository.observeDeck(deckId),
                     deckRepository.observeDeckCards(deckId),
                     // Without it only the information card is missing.
                     aiMatchups.observeDeckInfo(deckId).catch { emit(emptyMap()) },
-                ) { current, cards, aiInfo ->
+                    versions,
+                    originalDraft.filterNotNull(),
+                ) { current, cards, aiInfo, aiVersions, original ->
                     if (current == null) throw AppException(AppError.NotFound)
                     Stored(
                         original = original,
@@ -128,6 +143,11 @@ class MatchupEditorViewModel @Inject constructor(
                         deckCards = cards,
                         // A regenerated draft of a saved matchup brings newer information.
                         aiInfo = pendingAiInfo ?: matchupId?.let(aiInfo::get),
+                        aiVersions = if (pendingAiInfo != null) {
+                            emptyList()
+                        } else {
+                            aiVersions.filter { it.info?.pending == null }
+                        },
                         deckFingerprint = DeckSnapshotFactory.fingerprint(current.format, cards),
                     )
                 },
@@ -227,13 +247,41 @@ class MatchupEditorViewModel @Inject constructor(
             )
             val aiInfo = pendingAiInfo
             val result = if (aiInfo != null) {
-                aiMatchups.saveWithInfo(aiInfo) { saveMatchup(matchupId, content) }
+                aiMatchups.saveWithInfo(aiInfo, replaceMatchupId = matchupId) { saveMatchup(matchupId, content) }
             } else {
                 saveMatchup(matchupId, content)
             }
             controls.update {
                 when (result) {
                     is AppResult.Success -> it.copy(isSaving = false, isFinished = true)
+                    is AppResult.Failure -> it.copy(isSaving = false, error = result.error)
+                }
+            }
+        }
+    }
+
+    /** Makes an older AI generation the current plan; comments and games stay as they are. */
+    fun onRestoreVersion(versionId: Long) {
+        val id = matchupId ?: return
+        if (controls.value.isSaving) return
+        val content = (uiState.value.content as? UiState.Success)?.data ?: return
+        if (content.isDirty) return
+        controls.update { it.copy(isSaving = true, error = null) }
+        viewModelScope.launch {
+            val result = aiMatchups.activateVersion(versionId) { restored ->
+                saveMatchup(id, restored).map { }
+            }
+            if (result is AppResult.Success) {
+                (matchupRepository.getMatchup(id) as? AppResult.Success)?.data?.let { plan ->
+                    val restored = MatchupDraft.of(plan)
+                    originalDraft.value = restored
+                    draft.value = restored
+                    savedStateHandle[KEY_DRAFT] = Json.encodeToString(MatchupDraft.serializer(), restored)
+                }
+            }
+            controls.update {
+                when (result) {
+                    is AppResult.Success -> it.copy(isSaving = false)
                     is AppResult.Failure -> it.copy(isSaving = false, error = result.error)
                 }
             }
@@ -341,6 +389,7 @@ class MatchupEditorViewModel @Inject constructor(
             validation = validation,
             isDirty = draft != original,
             aiInfo = aiInfo,
+            aiVersions = aiVersions,
             isAiInfoOutdated = aiInfo != null && aiInfo.generation.deckFingerprint != deckFingerprint,
             protectedOut = draft.lines
                 .filter { it.action == SideboardAction.OUT && it.quantity > 0 }

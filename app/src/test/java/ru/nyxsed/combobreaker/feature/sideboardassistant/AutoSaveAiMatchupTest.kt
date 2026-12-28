@@ -113,14 +113,24 @@ class AutoSaveAiMatchupTest {
     }
 
     @Test
-    fun `beside a filled matchup of the same opponent a marked copy is made`() = runBlocking {
+    fun `a new plan of a filled manual matchup becomes its AI version and keeps the manual plan`() = runBlocking {
         val own = manual("Mono-Blue")
 
         val saved = save(RequestParameters(opponentName = "mono blue"))
 
-        assertEquals(2, all().size)
-        assertEquals("My own plan", all().single { it.matchup.id == own }.matchup.notes)
-        assertTrue(info().getValue(saved).isCopy)
+        assertEquals(own, saved)
+        assertEquals(1, all().size)
+        val versions = ai.observeVersions(own).first()
+        assertEquals(2, versions.size)
+        val active = versions.first()
+        assertTrue(active.isActive)
+        assertFalse(active.info!!.isCopy)
+        val baseline = versions.last()
+        assertFalse(baseline.isActive)
+        assertEquals(null, baseline.info)
+        assertEquals("My own plan", baseline.plan?.notes)
+        assertEquals("Be patient.", all().single().matchup.notes)
+        assertEquals(4, active.plan!!.entries.size)
     }
 
     @Test
@@ -129,6 +139,7 @@ class AutoSaveAiMatchupTest {
 
         assertEquals(1, all().size)
         assertFalse(info().getValue(saved).isCopy)
+        assertEquals(1, ai.observeVersions(saved).first().size)
     }
 
     @Test
@@ -153,14 +164,33 @@ class AutoSaveAiMatchupTest {
     }
 
     @Test
-    fun `a new plan of a filled matchup leaves it as it was`() = runBlocking {
+    fun `a new plan of a filled matchup replaces its plan and keeps the old generation`() = runBlocking {
         val own = manual("Elves")
 
         val saved = save(RequestParameters(opponentName = "Elves", revision = MatchupRevision(own)))
 
-        assertTrue(saved != own)
-        assertEquals("My own plan", all().single { it.matchup.id == own }.matchup.notes)
-        assertTrue(info().getValue(saved).isCopy)
+        assertEquals(own, saved)
+        assertEquals(1, all().size)
+        assertEquals("Be patient.", all().single().matchup.notes)
+        val versions = ai.observeVersions(own).first()
+        assertEquals(2, versions.size)
+        val active = versions.single { it.isActive }
+        assertFalse(active.info!!.isCopy)
+        assertEquals("My own plan", versions.single { !it.isActive }.plan?.notes)
+    }
+
+    @Test
+    fun `a second AI generation becomes another version of the same matchup`() = runBlocking {
+        val first = save(RequestParameters(opponentName = "Elves"))
+        val second = save(RequestParameters(opponentName = "Elves", revision = MatchupRevision(first)))
+
+        assertEquals(first, second)
+        assertEquals(1, all().size)
+        val versions = ai.observeVersions(first).first()
+        assertEquals(2, versions.size)
+        assertEquals(1, versions.count { it.isActive })
+        assertTrue(versions.first().isActive)
+        assertEquals(setOf("Be patient."), versions.mapNotNull { it.plan?.notes }.toSet())
     }
 
     @Test

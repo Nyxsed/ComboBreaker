@@ -203,7 +203,10 @@ class SaveAiMatchupUseCase @Inject constructor(
         if (!validation.isValid) return SaveDraftResult.Invalid(validation)
         val matchup = DraftToMatchup.convert(deckId, snapshot.format, draft, validation, generation, parameters)
         return when (
-            val result = aiMatchups.saveWithInfo(matchup.info.copy(isCopy = isCopy)) {
+            val result = aiMatchups.saveWithInfo(
+                info = matchup.info.copy(isCopy = isCopy, matchupId = replaceMatchupId ?: 0),
+                replaceMatchupId = replaceMatchupId,
+            ) {
                 saveMatchup(replaceMatchupId, matchup.content)
             }
         ) {

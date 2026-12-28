@@ -20,6 +20,7 @@ import ru.nyxsed.combobreaker.core.data.repository.OfflineMetagameRepository
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.domain.deck.DeckFaceCardSelector
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.error.map
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedCardData
 import ru.nyxsed.combobreaker.core.domain.integration.ImportedDeckCard
 import ru.nyxsed.combobreaker.core.domain.repository.DeckContent
@@ -255,6 +256,55 @@ class BackupRepositoryTest {
         // What the device had is as it was.
         assertEquals("Keep", target.decks.observeDeck(own).first()!!.notes)
         assertEquals(60, target.decks.observeDeckCards(own).first().single().quantity)
+    }
+
+    @Test
+    fun `all AI generations travel with remapped cards and the active one stays active`() = runBlocking {
+        val deckId = fill(source)
+        val matchupId = source.matchups.observeDeckMatchups(deckId).first().single().matchup.id
+        val blast = source.cardId(deckId, "Pyroblast")
+        val spike = source.cardId(deckId, "Lava Spike")
+        val activeInfo = source.ai.observeDeckInfo(deckId).first().getValue(matchupId)
+        val second = activeInfo.copy(
+            generation = activeInfo.generation.copy(generatedAtMillis = 9),
+            explanations = listOf(ChangeExplanation(blast, "Pyroblast", true, 1, "New reason")),
+        )
+        source.ai.saveWithInfo(second, replaceMatchupId = matchupId) {
+            source.matchups.updateMatchup(
+                matchupId,
+                MatchupContent(
+                    deckId, "Mono Blue", DeckFormat.PAUPER, "Be patient",
+                    listOf(
+                        SideboardEntry(blast, SideboardAction.IN, 1),
+                        SideboardEntry(spike, SideboardAction.OUT, 1),
+                    ),
+                    notesOnTheDraw = "Be faster",
+                ),
+            ).map { matchupId }
+        }.value()
+
+        // The other device already has cards, so the imported cards get different ids.
+        target.deck("Own", listOf(ImportedDeckCard("Island", 60, DeckBoard.MAIN)))
+        val created = source.backup.create().success()
+        val report = target.backup.import(created.text, DuplicateDecks.SKIP).success()
+        assertEquals(1, report.added.matchups)
+
+        val importedDeck = target.decks.observeDeckSummaries().first().first { it.deck.name == "Burn" }.deck.id
+        val importedMatchup = target.matchups.observeDeckMatchups(importedDeck).first().single().matchup.id
+        val targetBlast = target.cardId(importedDeck, "Pyroblast")
+        val versions = target.ai.observeVersions(importedMatchup).first()
+        assertEquals(2, versions.size)
+        assertEquals(1, versions.count { it.isActive })
+        fun entry(version: ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.MatchupAiVersion) =
+            version.plan!!.entries.first {
+                it.action == SideboardAction.IN && it.playOrder == PlayOrder.ON_THE_PLAY
+            }
+        assertEquals(1, entry(versions.first()).quantity)
+        assertEquals(2, entry(versions.last()).quantity)
+        assertEquals(targetBlast, versions.first().info!!.explanations.single().cardId)
+        assertEquals(targetBlast, entry(versions.first()).cardId)
+        assertEquals(targetBlast, entry(versions.last()).cardId)
+        assertEquals(1, target.ai.observeDeckInfo(importedDeck).first().getValue(importedMatchup).explanations.single().quantity)
     }
 
     @Test

@@ -133,6 +133,7 @@ data class MatchupEditorActions(
     val onCommentDeleteRequest: (MatchupComment) -> Unit = {},
     val onCommentDeleteConfirm: () -> Unit = {},
     val onCommentDeleteDismiss: () -> Unit = {},
+    val onRestoreVersion: (Long) -> Unit = {},
 )
 
 @Composable
@@ -188,6 +189,7 @@ fun MatchupEditorScreen(
             onCommentDeleteRequest = viewModel::onCommentDeleteRequest,
             onCommentDeleteConfirm = viewModel::onCommentDeleteConfirm,
             onCommentDeleteDismiss = viewModel::onCommentDeleteDismiss,
+            onRestoreVersion = viewModel::onRestoreVersion,
         ),
     )
 }
@@ -225,9 +227,12 @@ fun MatchupEditorContent(state: MatchupEditorUiState, actions: MatchupEditorActi
                 editor.aiInfo?.takeIf { it.pending == null }?.let { info ->
                     item(key = "ai_info") {
                         AiInfoCard(
-                            info,
-                            editor.isAiInfoOutdated,
-                            Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                            info = info,
+                            versions = editor.aiVersions,
+                            isOutdated = editor.isAiInfoOutdated,
+                            isDirty = editor.isDirty,
+                            onRestoreVersion = actions.onRestoreVersion,
+                            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
                         )
                     }
                 }

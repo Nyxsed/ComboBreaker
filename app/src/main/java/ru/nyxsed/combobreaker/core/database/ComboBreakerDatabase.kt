@@ -12,7 +12,7 @@ import ru.nyxsed.combobreaker.core.database.dao.DeckCardDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckCoachDao
 import ru.nyxsed.combobreaker.core.database.dao.DeckDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchGameDao
-import ru.nyxsed.combobreaker.core.database.dao.MatchupAiInfoDao
+import ru.nyxsed.combobreaker.core.database.dao.MatchupAiGenerationDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupCommentDao
 import ru.nyxsed.combobreaker.core.database.dao.MatchupDao
 import ru.nyxsed.combobreaker.core.database.dao.MetagameDao
@@ -28,7 +28,7 @@ import ru.nyxsed.combobreaker.core.database.entity.DeckCoachReportEntity
 import ru.nyxsed.combobreaker.core.database.entity.DeckEntity
 import ru.nyxsed.combobreaker.core.database.entity.FormatMetagameEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchGameEntity
-import ru.nyxsed.combobreaker.core.database.entity.MatchupAiInfoEntity
+import ru.nyxsed.combobreaker.core.database.entity.MatchupAiGenerationEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupCommentEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
@@ -55,7 +55,7 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceItemEntity
         MatchupSideboardChangeEntity::class,
         ComboSearchEntity::class,
         ComboMatchEntity::class,
-        MatchupAiInfoEntity::class,
+        MatchupAiGenerationEntity::class,
         DeckCoachReportEntity::class,
         MatchupCommentEntity::class,
         FormatMetagameEntity::class,
@@ -68,7 +68,7 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceItemEntity
         WishlistPriceHistoryEntity::class,
         WishlistSeenAuctionEntity::class,
     ],
-    version = 27,
+    version = 28,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -128,7 +128,7 @@ abstract class ComboBreakerDatabase : RoomDatabase() {
     abstract fun matchupDao(): MatchupDao
     abstract fun matchupCommentDao(): MatchupCommentDao
     abstract fun comboDao(): ComboDao
-    abstract fun matchupAiInfoDao(): MatchupAiInfoDao
+    abstract fun matchupAiGenerationDao(): MatchupAiGenerationDao
     abstract fun deckCoachDao(): DeckCoachDao
     abstract fun backupDao(): BackupDao
     abstract fun metagameDao(): MetagameDao

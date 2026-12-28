@@ -52,12 +52,16 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedIconButton
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.UiStateContent
 import ru.nyxsed.combobreaker.core.ui.mana.ManaText
+import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.CoachReportDiffCalculator
 import ru.nyxsed.combobreaker.feature.deckcoach.domain.model.SavedDeckCoachReport
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.ChapterListScope
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.ChapterSelector
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.CoachCards
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.CoachChapter
+import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.CoachDiffCard
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.coachReport
+import ru.nyxsed.combobreaker.feature.sideboardassistant.domain.model.AIInteractionMode
+import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.components.displayName
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.components.rememberChapterSelectorState
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachTabUiState
 import ru.nyxsed.combobreaker.feature.deckcoach.presentation.viewmodel.CoachTabViewModel
@@ -146,6 +150,14 @@ private fun CoachTabContent(
     val listState = rememberLazyListState()
     val chapters = remember { mutableListOf<CoachChapter>() }
     val selector = rememberChapterSelectorState()
+    val previous = shown?.let { current ->
+        reports.getOrNull(reports.indexOfFirst { it.id == current.id } + 1)
+    }
+    val diff = if (shown != null && previous != null) {
+        remember(previous.id, shown.id) { CoachReportDiffCalculator.compare(previous.report, shown.report) }
+    } else {
+        null
+    }
     Box(modifier) {
         LazyColumn(
             Modifier
@@ -191,6 +203,7 @@ private fun CoachTabContent(
                         }
                     }
                     if (reports.size > 1) versions(reports, shown.id, onVersionSelected)
+                    if (diff != null) item(key = "diff") { CoachDiffCard(diff) }
                     coachReport(shown.report, cards, ::chapter)
                     // At the very end of the analysis, far from the buttons that are pressed often.
                     item(key = "delete") {
@@ -251,14 +264,20 @@ private fun LazyListScope.versions(
                         selected = saved.id == shownId,
                         onClick = { onSelected(saved.id) },
                         label = {
-                            Text(
-                                DateUtils.formatDateTime(
-                                    context,
-                                    saved.report.generation.createdAtMillis,
-                                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or
-                                        DateUtils.FORMAT_ABBREV_MONTH,
-                                ),
+                            val generation = saved.report.generation
+                            val date = DateUtils.formatDateTime(
+                                context,
+                                generation.createdAtMillis,
+                                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or
+                                    DateUtils.FORMAT_ABBREV_MONTH,
                             )
+                            val how = if (generation.interaction == AIInteractionMode.MANUAL) {
+                                stringResource(R.string.ai_version_manual)
+                            } else {
+                                generation.model?.takeIf { it.isNotBlank() }
+                                    ?: generation.provider?.displayName().orEmpty()
+                            }
+                            Text(listOf(date, how).filter { it.isNotBlank() }.joinToString(" · "))
                         },
                         modifier = Modifier.testTag(CoachTabTestTags.version(saved.id)),
                     )

@@ -129,7 +129,10 @@ data class BackupMatchup(
     val createdAt: Long,
     val updatedAt: Long,
     val changes: List<BackupChange> = emptyList(),
+    /** The active AI generation, kept for older app versions. */
     val ai: BackupAiInfo? = null,
+    /** All AI generations of the matchup, including the active one; absent before versions. */
+    val aiVersions: List<BackupAiVersion> = emptyList(),
     /** Comments about played matches; absent in files written before them. */
     val comments: List<BackupComment> = emptyList(),
     /** Recorded games of the matchup; absent in files written before them. */
@@ -160,6 +163,15 @@ data class BackupChange(
 /** @param payload the stored JSON, as it is. */
 @Serializable
 data class BackupAiInfo(val deckFingerprint: String, val generatedAt: Long, val payload: String)
+
+/** One AI generation of a matchup; @see BackupAiInfo. */
+@Serializable
+data class BackupAiVersion(
+    val deckFingerprint: String,
+    val generatedAt: Long,
+    val isActive: Boolean = false,
+    val payload: String,
+)
 
 @Serializable
 data class BackupAnalysis(val deckFingerprint: String, val createdAt: Long, val payload: String)
@@ -267,7 +279,8 @@ object BackupFormat {
                         } &&
                         matchup.changes.all { it.cardId in ids && it.quantity > 0 } &&
                         matchup.changes.map { Triple(it.playOrder, it.cardId, it.action) }.toSet().size ==
-                            matchup.changes.size
+                            matchup.changes.size &&
+                        matchup.aiVersions.count { it.isActive } <= 1 && matchup.aiVersions.all { it.payload.isNotBlank() }
                 }
         }
     }

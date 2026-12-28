@@ -3,14 +3,15 @@ package ru.nyxsed.combobreaker.core.database.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * How an AI-assisted matchup was produced. At most one row per matchup; deleted with it. The
- * matchup and its plan live in their own tables like any other, so nothing here changes them.
+ * One AI generation of a matchup. Old generations are kept so the plan can be compared and
+ * restored; at most one row per matchup has [isActive]. Deleted with the matchup.
  */
 @Entity(
-    tableName = "matchup_ai_info",
+    tableName = "matchup_ai_generations",
     foreignKeys = [
         ForeignKey(
             entity = MatchupEntity::class,
@@ -19,9 +20,11 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE,
         ),
     ],
+    indices = [Index("matchup_id")],
 )
-data class MatchupAiInfoEntity(
-    @PrimaryKey
+data class MatchupAiGenerationEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
     @ColumnInfo(name = "matchup_id")
     val matchupId: Long,
     /** Version of the deck composition the plan was made for. */
@@ -29,6 +32,8 @@ data class MatchupAiInfoEntity(
     val deckFingerprint: String,
     @ColumnInfo(name = "generated_at")
     val generatedAt: Long,
-    /** JSON of the generation details, explanations, assumptions, warnings and sources. */
+    @ColumnInfo(name = "is_active")
+    val isActive: Boolean,
+    /** JSON of the generation details, plan snapshot, explanations, assumptions, warnings and sources. */
     val payload: String,
 )
