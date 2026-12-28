@@ -8,10 +8,12 @@ import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.CardSetSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceInfo
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.model.CardSet
 import ru.nyxsed.combobreaker.core.model.PriceListing
+import java.time.Instant
 import java.time.LocalDate
 
 /** A shop that knows no offers and no sales; it never touches the network. */
@@ -35,6 +37,8 @@ class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : C
 
     private val ranges = mutableMapOf<String, MutableStateFlow<CardPriceRanges?>>()
     val saved = mutableListOf<Pair<String, CardPriceRanges?>>()
+    var savedSource: String? = null
+    var priceInfo: Map<String, CardPriceInfo> = emptyMap()
 
     init {
         initial.forEach { (name, value) -> flow(name).value = value }
@@ -44,8 +48,11 @@ class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : C
 
     override fun observeAllRanges(): Flow<Map<String, CardPriceRanges>> = flowOf(emptyMap())
 
-    override suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?): AppResult<Unit> {
+    override suspend fun info(): AppResult<Map<String, CardPriceInfo>> = AppResult.Success(priceInfo)
+
+    override suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?, source: String?): AppResult<Unit> {
         saved += cardName to ranges
+        savedSource = source
         flow(cardName).value = ranges
         return AppResult.Success(Unit)
     }

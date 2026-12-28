@@ -31,7 +31,6 @@ import ru.nyxsed.combobreaker.core.ui.UiState
 import ru.nyxsed.combobreaker.core.ui.asUiState
 import ru.nyxsed.combobreaker.feature.decks.navigation.ScryfallCardRoute
 import ru.nyxsed.combobreaker.feature.wishlist.WishlistAddedToast
-import ru.nyxsed.combobreaker.feature.wishlist.WishlistManualPromptHost
 import ru.nyxsed.combobreaker.feature.wishlist.WishlistViewModel
 import javax.inject.Inject
 
@@ -129,7 +128,6 @@ fun ScryfallCardDetailsScreen(
     val cachedRanges by viewModel.cachedRanges.collectAsStateWithLifecycle()
     val wishlistItems by wishlistViewModel.items.collectAsStateWithLifecycle()
     WishlistAddedToast(wishlistViewModel)
-    WishlistManualPromptHost(wishlistViewModel)
     CardDetailsContent(
         state = state,
         onNavigateBack = onNavigateBack,

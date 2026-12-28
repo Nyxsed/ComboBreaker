@@ -81,6 +81,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.work.runtime.ktx)
 
     // DI
     implementation(libs.hilt.android)
@@ -118,6 +119,7 @@ dependencies {
     testImplementation(libs.androidx.junit)
     testImplementation(libs.androidx.navigation.testing)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.androidx.work.testing)
 
     // Instrumented tests
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -3,6 +3,7 @@ package ru.nyxsed.combobreaker.core.database.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.time.Instant
 
 /**
  * The price ranges last read from the shop for one card: the lowest and the highest mean price of
@@ -22,4 +23,9 @@ data class CardPriceRangeEntity(
     val foilMin: Int?,
     @ColumnInfo(name = "foil_max")
     val foilMax: Int?,
+    /** When the ranges were received from the shop; `null` for rows saved before v23. */
+    @ColumnInfo(name = "fetched_at")
+    val fetchedAt: Instant? = null,
+    /** The shop the ranges came from, e.g. `TOPdeck`. */
+    val source: String? = null,
 )

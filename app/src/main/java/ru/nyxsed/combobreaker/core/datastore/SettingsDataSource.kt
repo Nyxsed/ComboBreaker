@@ -13,9 +13,14 @@ interface SettingsDataSource {
     /** The format filter of the deck library, kept between app starts; `null` for all formats. */
     val libraryFormat: Flow<DeckFormat?>
 
+    /** Whether prices and card data are refreshed in the background about once a day. */
+    val backgroundRefreshEnabled: Flow<Boolean>
+
     suspend fun setTheme(theme: AppTheme)
 
     suspend fun setThemeMode(mode: ThemeMode)
 
     suspend fun setLibraryFormat(format: DeckFormat?)
+
+    suspend fun setBackgroundRefreshEnabled(enabled: Boolean)
 }

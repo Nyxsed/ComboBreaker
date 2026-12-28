@@ -14,8 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceInfo
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.price.PriceRange
+import ru.nyxsed.combobreaker.testutil.TestData
 
 /** The saved price ranges of the cards in the local Room database. */
 @RunWith(RobolectricTestRunner::class)
@@ -30,7 +32,7 @@ class RoomCardPriceCacheRepositoryTest {
             ApplicationProvider.getApplicationContext(),
             ComboBreakerDatabase::class.java,
         ).allowMainThreadQueries().build()
-        cache = RoomCardPriceCacheRepository(db)
+        cache = RoomCardPriceCacheRepository(db, TestData.CLOCK)
     }
 
     @After
@@ -74,5 +76,14 @@ class RoomCardPriceCacheRepositoryTest {
         cache.saveRanges("Field of the Dead", CardPriceRanges(PriceRange(1, 2), null))
 
         assertEquals(PriceRange(1, 2), cache.observeRanges("field of the dead").first()?.nonfoil)
+        assertEquals("field of the dead", cache.info().let { (it as AppResult.Success).data.keys.single() })
+    }
+
+    @Test
+    fun `saved prices remember when and from which shop they came`() = runBlocking {
+        cache.saveRanges("Opt", CardPriceRanges(PriceRange(1, 2), null), source = "TOPdeck")
+
+        val info = (cache.info() as AppResult.Success).data
+        assertEquals(CardPriceInfo(TestData.NOW, "TOPdeck"), info["opt"])
     }
 }

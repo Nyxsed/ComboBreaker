@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.core.datastore
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -63,10 +64,21 @@ class PreferencesSettingsDataSource @Inject constructor(
         }
     }
 
+    override val backgroundRefreshEnabled: Flow<Boolean> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { prefs -> prefs[Keys.BACKGROUND_REFRESH] ?: true }
+
+    override suspend fun setBackgroundRefreshEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.BACKGROUND_REFRESH] = enabled }
+    }
+
     /** Key names are persisted on the device: do not rename them. */
     private object Keys {
         val THEME = stringPreferencesKey("app_theme")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LIBRARY_FORMAT = stringPreferencesKey("library_format")
+        val BACKGROUND_REFRESH = booleanPreferencesKey("background_refresh_enabled")
     }
 }

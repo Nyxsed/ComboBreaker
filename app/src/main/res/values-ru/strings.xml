@@ -991,11 +991,19 @@
     <string name="wishlist_link_refresh">Обновить из Moxfield</string>
     <string name="wishlist_link_unlink">Отключить</string>
     <string name="wishlist_link_empty_message">В вишлисте Moxfield пока нет карт.</string>
-    <string name="wishlist_manual_banner">Добавлено в приложении: %1$d. На Moxfield их пока нет.</string>
-    <string name="wishlist_manual_title">Добавить карту в Moxfield?</string>
-    <string name="wishlist_manual_message">«%1$s» изменена в приложении. Проверьте карту в вишлисте на Moxfield: когда количество копий совпадёт, приложение снова начнёт брать его из Moxfield.</string>
-    <string name="wishlist_manual_open">Открыть Moxfield</string>
-    <string name="wishlist_manual_later">Позже</string>
+    <string name="wishlist_manual_banner_added">Добавлено в приложении: %1$d. Обновите Moxfield.</string>
+    <string name="wishlist_manual_banner_removed">Удалено в приложении: %1$d. Обновите Moxfield.</string>
+    <string name="wishlist_manual_banner_both">Добавлено в приложении: %1$d, удалено: %2$d. Обновите Moxfield.</string>
+    <string name="wishlist_changes_title">Изменения в приложении</string>
+    <string name="wishlist_changes_added">Добавлено:</string>
+    <string name="wishlist_changes_removed">Удалено:</string>
+    <string name="wishlist_change_added">%1$s (+%2$d)</string>
+    <string name="wishlist_change_removed">%1$s (−%2$d)</string>
+    <string name="wishlist_changes_copy">Копировать названия</string>
+    <string name="wishlist_changes_copy_label">Изменения списка покупок</string>
+    <string name="wishlist_changes_edit">Редактировать на Moxfield</string>
+    <string name="wishlist_changes_overwrite">Перезаписать из Moxfield</string>
+    <string name="wishlist_changes_close">Закрыть</string>
     <string name="settings_update_cards">Обновить данные всех карт</string>
     <string name="settings_update_cards_description">Данные, легальность и рулинги карт всех колод из Scryfall.</string>
     <string name="settings_storage_card_images">Кэш картинок: %1$s</string>
@@ -1003,6 +1011,8 @@
     <string name="settings_storage_calculating">подсчёт…</string>
     <string name="settings_storage_clear_images_title">Очистить кэш картинок?</string>
     <string name="settings_storage_clear_images_message">Картинки загрузятся снова при следующем показе. Офлайн-картинки пропадут до загрузки.</string>
+    <string name="settings_background_refresh_title">Обновлять цены и данные карт в фоне</string>
+    <string name="settings_background_refresh_description">Примерно раз в сутки, когда есть сеть. Android может отложить запуск и остановить его при энергосбережении или принудительной остановке приложения.</string>
 
     <string name="matchups_selected">Выбрано: %1$d</string>
     <string name="matchups_select_all">Выбрать все</string>

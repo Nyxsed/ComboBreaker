@@ -82,6 +82,16 @@ class PreferencesSettingsDataSourceTest {
     }
 
     @Test
+    fun `background refresh is on by default and can be turned off`() = testScope.runTest {
+        val dataStore = createDataStore()
+        val dataSource = PreferencesSettingsDataSource(dataStore)
+        assertEquals(true, dataSource.backgroundRefreshEnabled.first())
+
+        dataSource.setBackgroundRefreshEnabled(false)
+        assertEquals(false, PreferencesSettingsDataSource(dataStore).backgroundRefreshEnabled.first())
+    }
+
+    @Test
     fun `settings of the previous version are read, the wallpaper option is ignored`() = testScope.runTest {
         val dataStore = createDataStore()
         dataStore.edit {

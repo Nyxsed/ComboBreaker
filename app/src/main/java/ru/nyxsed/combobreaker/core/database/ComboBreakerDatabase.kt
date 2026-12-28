@@ -31,6 +31,7 @@ import ru.nyxsed.combobreaker.core.database.entity.MatchupEntity
 import ru.nyxsed.combobreaker.core.database.entity.MatchupSideboardChangeEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
+import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceItemEntity
 
 /**
  * Local database with all user data.
@@ -56,9 +57,10 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
         CardRulingEntity::class,
         WishlistItemEntity::class,
         WishlistSourceEntity::class,
+        WishlistSourceItemEntity::class,
         CardPriceRangeEntity::class,
     ],
-    version = 22,
+    version = 25,
     exportSchema = true,
     autoMigrations = [
         // v2: deck notes and active flag, card oracle id, printing identifiers of deck cards.
@@ -102,6 +104,8 @@ import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
         AutoMigration(from = 20, to = 21),
         // v22: the last read attempt of the linked wish list, so a failure also waits a day.
         AutoMigration(from = 21, to = 22),
+        // v23: when and from which shop the saved card prices were received.
+        AutoMigration(from = 22, to = 23),
     ],
 )
 @TypeConverters(InstantConverter::class)

@@ -11,6 +11,8 @@ import ru.nyxsed.combobreaker.core.domain.repository.CardRepository
 import ru.nyxsed.combobreaker.core.domain.repository.DeckRepository
 import ru.nyxsed.combobreaker.core.model.Card
 import ru.nyxsed.combobreaker.core.model.DeckBoard
+import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 
 /** Which cards of a deck are asked about, and what is asked. */
@@ -76,6 +78,28 @@ class RefreshCardDataUseCase @Inject constructor(
     /** One card: data, legality and rulings. */
     suspend fun refreshCard(card: Card): AppResult<CardRefreshOutcome> =
         refresh(listOf(card), CardRefreshScope.EVERYTHING, {})
+
+    /**
+     * Cards the library's decks use whose data is missing or older than [ttl] as of [now].
+     * Rulings are not loaded in the background: only the data and legality are refreshed.
+     * Tokens are skipped by [getCardsInDecks].
+     */
+    suspend fun refreshStaleLibrary(
+        now: Instant,
+        ttl: Duration,
+        onProgress: (CardRefreshProgress) -> Unit = {},
+    ): AppResult<CardRefreshOutcome> {
+        val cards = when (val result = cardRepository.getCardsInDecks()) {
+            is AppResult.Failure -> return result
+            is AppResult.Success -> result.data
+        }
+        val cutoff = now.minus(ttl)
+        val stale = cards.filter { card ->
+            val syncedAt = card.scryfallSyncedAt
+            syncedAt == null || syncedAt.isBefore(cutoff)
+        }
+        return refresh(stale, CardRefreshScope.MISSING_DATA, onProgress)
+    }
 
     private suspend fun refresh(
         cards: List<Card>,

@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.core.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.domain.price.CardPriceInfo
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 
 /**
@@ -15,9 +16,12 @@ interface CardPriceCacheRepository {
     /** All saved ranges by normalized card name; one query for a list of cards. */
     fun observeAllRanges(): Flow<Map<String, CardPriceRanges>>
 
+    /** When and from which shop each saved card came, by normalized card name. */
+    suspend fun info(): AppResult<Map<String, CardPriceInfo>>
+
     /**
      * Saves the ranges of the offers of the card. A finish without offers is kept as no range;
-     * `null` (the shop found no offers) removes what was saved.
+     * `null` (the shop found no offers) removes what was saved. [source] is the shop's name.
      */
-    suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?): AppResult<Unit>
+    suspend fun saveRanges(cardName: String, ranges: CardPriceRanges?, source: String? = null): AppResult<Unit>
 }

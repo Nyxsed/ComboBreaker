@@ -681,6 +681,85 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate23To24_addsTheWishlistSourceSnapshot() {
+        helper.createDatabase(testDbName, 23).apply {
+            execSQL(
+                "INSERT INTO wishlist_source (id, public_id, url, name, last_synced_at) " +
+                    "VALUES (1, 'abc', 'https://moxfield.com/decks/abc', 'Wish list', 10)",
+            )
+            execSQL("INSERT INTO wishlist_items (card_name, quantity, is_manual) VALUES ('Opt', 2, 0)")
+            execSQL("INSERT INTO wishlist_items (card_name, quantity, is_manual) VALUES ('Sol Ring', 1, 1)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 24, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_name, quantity FROM wishlist_source_items").use {
+            it.moveToFirst()
+            assertEquals("Opt", it.getString(0))
+            assertEquals(2, it.getInt(1))
+            assertTrue(!it.moveToNext())
+        }
+        db.execSQL("INSERT INTO wishlist_source_items (card_name, quantity) VALUES ('Shock', 1)")
+        db.query("SELECT COUNT(*) FROM wishlist_source_items").use {
+            it.moveToFirst()
+            assertEquals(2, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun migrate24To25_forcesTheNextReadOfTheWishlistSource() {
+        helper.createDatabase(testDbName, 24).apply {
+            execSQL(
+                "INSERT INTO wishlist_source (id, public_id, url, name, last_synced_at, last_attempt_at) " +
+                    "VALUES (1, 'abc', 'https://moxfield.com/decks/abc', 'Wish list', 10, 20)",
+            )
+            execSQL("INSERT INTO wishlist_source_items (card_name, quantity) VALUES ('Opt', 2)")
+            execSQL("INSERT INTO wishlist_items (card_name, quantity, is_manual) VALUES ('Opt', 2, 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 25, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT public_id, last_synced_at, last_attempt_at FROM wishlist_source").use {
+            it.moveToFirst()
+            assertEquals("abc", it.getString(0))
+            assertEquals(10L, it.getLong(1))
+            assertTrue(it.isNull(2))
+        }
+        db.query("SELECT COUNT(*) FROM wishlist_source_items").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+        }
+        db.query("SELECT COUNT(*) FROM wishlist_items").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun migrate22To23_addsWhenAndWherePricesWereFetched() {
+        helper.createDatabase(testDbName, 22).apply {
+            execSQL(
+                "INSERT INTO card_price_ranges (card_key, nonfoil_min, nonfoil_max, foil_min, foil_max) " +
+                    "VALUES ('opt', 100, 200, NULL, NULL)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(testDbName, 23, true, *DatabaseMigrations.ALL)
+
+        db.query("SELECT card_key, nonfoil_min, nonfoil_max, fetched_at, source FROM card_price_ranges").use {
+            it.moveToFirst()
+            assertEquals("opt", it.getString(0))
+            assertEquals(100, it.getInt(1))
+            assertEquals(200, it.getInt(2))
+            assertTrue(it.isNull(3))
+            assertTrue(it.isNull(4))
+        }
+    }
+
     /** The latest exported schema must match the entities, otherwise Room fails on open. */
     @Test
     fun allMigrations_openWithCurrentEntities() {

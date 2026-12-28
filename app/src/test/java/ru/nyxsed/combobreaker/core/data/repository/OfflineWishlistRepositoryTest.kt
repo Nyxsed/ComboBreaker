@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
+import ru.nyxsed.combobreaker.core.model.WishlistChange
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
 import java.time.Instant
@@ -36,6 +37,30 @@ class OfflineWishlistRepositoryTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun `a stale attempt cannot modify a replacement list or restore a removed link`() = runBlocking {
+        val original = WishlistSource("a", "https://moxfield.com/decks/a", lastSyncedAt = Instant.EPOCH)
+        val replacement = original.copy(publicId = "b", url = "https://moxfield.com/decks/b")
+        val at = Instant.ofEpochMilli(1234)
+        val expected = original.copy(lastAttemptAt = at)
+        val remote = listOf(WishlistItem("Opt", 1, manual = false))
+        wishlist.applySource(original, emptyList())
+        assertEquals(AppResult.Success(true), wishlist.markSourceAttempt(at, original))
+        wishlist.applySource(expected, remote, expected)
+        assertEquals(remote, wishlist.items.first())
+
+        wishlist.applySource(replacement, emptyList())
+        assertEquals(AppResult.Success(false), wishlist.markSourceAttempt(at, original))
+        wishlist.applySource(expected, remote, expected)
+        assertEquals(replacement, wishlist.source.first())
+        assertTrue(wishlist.items.first().isEmpty())
+
+        wishlist.unlinkSource()
+        wishlist.applySource(expected, remote, expected)
+        assertEquals(null, wishlist.source.first())
+        assertTrue(wishlist.items.first().isEmpty())
     }
 
     @Test
@@ -168,5 +193,104 @@ class OfflineWishlistRepositoryTest {
 
         assertEquals(null, wishlist.source.first())
         assertEquals(listOf(WishlistItem("Opt", 2)), wishlist.items.first())
+    }
+
+    @Test
+    fun `changes show what was added and removed compared with the source snapshot`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.applySource(
+            source,
+            listOf(WishlistItem("Opt", 2, manual = false), WishlistItem("Shock", 1, manual = false)),
+        )
+        assertTrue(wishlist.changes.first().isEmpty)
+
+        wishlist.add("Sol Ring")
+        wishlist.setQuantity("Opt", 1)
+        wishlist.setQuantity("Shock", 0)
+
+        val changes = wishlist.changes.first()
+        assertEquals(listOf(WishlistChange("Sol Ring", 1)), changes.added)
+        assertEquals(
+            listOf(WishlistChange("Opt", 1), WishlistChange("Shock", 1)),
+            changes.removed,
+        )
+    }
+
+    @Test
+    fun `a refresh keeps an added card in the changes and re-adds a deleted source card`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 2, manual = false)))
+        wishlist.add("Sol Ring")
+        wishlist.setQuantity("Opt", 0)
+
+        wishlist.applySource(
+            source.copy(lastSyncedAt = Instant.ofEpochMilli(20)),
+            listOf(WishlistItem("Opt", 2, manual = false)),
+        )
+
+        val changes = wishlist.changes.first()
+        assertEquals(listOf(WishlistChange("Sol Ring", 1)), changes.added)
+        assertTrue(changes.removed.isEmpty())
+        assertEquals(listOf("Sol Ring", "Opt"), wishlist.items.first().map { it.name })
+    }
+
+    @Test
+    fun `adding one copy to a source card shows a difference of one copy`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.applySource(source, listOf(WishlistItem("Wasteland", 1, manual = false)))
+
+        wishlist.add("Wasteland")
+
+        val changes = wishlist.changes.first()
+        assertEquals(listOf(WishlistChange("Wasteland", 1)), changes.added)
+        assertTrue(changes.removed.isEmpty())
+    }
+
+    @Test
+    fun `overwriting from the source drops app changes and clears the differences`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 2, manual = false)))
+        wishlist.add("Sol Ring")
+        wishlist.setQuantity("Opt", 4)
+
+        val remote = listOf(
+            WishlistItem("Opt", 2, manual = false),
+            WishlistItem("Shock", 1, manual = false),
+        )
+        assertTrue(wishlist.overwriteFromSource(source.copy(lastSyncedAt = Instant.ofEpochMilli(20)), remote) is AppResult.Success)
+
+        assertEquals(remote, wishlist.items.first())
+        assertTrue(wishlist.changes.first().isEmpty)
+    }
+
+    @Test
+    fun `unlinking clears the changes`() = runBlocking {
+        val source = WishlistSource(
+            publicId = "abc",
+            url = "https://moxfield.com/decks/abc",
+            lastSyncedAt = Instant.ofEpochMilli(10),
+        )
+        wishlist.applySource(source, listOf(WishlistItem("Opt", 2, manual = false)))
+        wishlist.add("Sol Ring")
+
+        wishlist.unlinkSource()
+
+        assertTrue(wishlist.changes.first().isEmpty)
     }
 }

@@ -2,14 +2,18 @@ package ru.nyxsed.combobreaker.core.data.repository
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import ru.nyxsed.combobreaker.core.data.error.localCall
 import ru.nyxsed.combobreaker.core.data.error.mapLocalErrors
 import ru.nyxsed.combobreaker.core.database.ComboBreakerDatabase
 import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
+import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceItemEntity
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
+import ru.nyxsed.combobreaker.core.domain.wishlist.WishlistDiff
+import ru.nyxsed.combobreaker.core.model.WishlistChanges
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
 import java.time.Instant
@@ -38,6 +42,29 @@ class OfflineWishlistRepository @Inject constructor(
     override val source: Flow<WishlistSource?> = dao.observeSource()
         .map { it?.toModel() }
         .mapLocalErrors()
+
+    override val changes: Flow<WishlistChanges> = combine(
+        dao.observeAll(),
+        dao.observeSourceItems(),
+        dao.observeSource(),
+    ) { rows, sourceRows, source ->
+        if (source == null) {
+            WishlistChanges()
+        } else {
+            val local = rows.map {
+                WishlistItem(
+                    name = it.cardName,
+                    quantity = it.quantity,
+                    printing = it.printing,
+                    manual = it.isManual,
+                )
+            }
+            val sourceItems = sourceRows.map {
+                WishlistItem(name = it.cardName, quantity = it.quantity, manual = false)
+            }
+            WishlistDiff.between(local, sourceItems)
+        }
+    }.mapLocalErrors()
 
     override suspend fun add(cardName: String): AppResult<Unit> = localCall<Unit> {
         val name = cardName.trim()
@@ -69,12 +96,23 @@ class OfflineWishlistRepository @Inject constructor(
         }
     }
 
-    override suspend fun applySource(source: WishlistSource, items: List<WishlistItem>): AppResult<Unit> =
+    override suspend fun applySource(
+        source: WishlistSource,
+        items: List<WishlistItem>,
+        expectedSource: WishlistSource?,
+    ): AppResult<Unit> =
         localCall<Unit> {
             db.withTransaction {
+                if (expectedSource != null && dao.source()?.toModel() != expectedSource) return@withTransaction
                 dao.insertSource(source.toEntity())
-                // Cards of the old source are replaced; cards added in the app stay.
                 dao.deleteSourceItems()
+                items.forEach { remote ->
+                    dao.insertSourceItem(
+                        WishlistSourceItemEntity(cardName = remote.name, quantity = remote.quantity),
+                    )
+                }
+                // Cards of the old source are replaced; cards added in the app stay.
+                dao.deleteSourceCards()
                 items.forEach { remote ->
                     val existing = dao.byName(remote.name)
                     if (existing == null) {
@@ -97,15 +135,42 @@ class OfflineWishlistRepository @Inject constructor(
             }
         }
 
+    override suspend fun overwriteFromSource(source: WishlistSource, items: List<WishlistItem>): AppResult<Unit> =
+        localCall<Unit> {
+            db.withTransaction {
+                dao.deleteAll()
+                dao.deleteSourceItems()
+                dao.insertSource(source.toEntity())
+                items.forEach { remote ->
+                    dao.insertSourceItem(
+                        WishlistSourceItemEntity(cardName = remote.name, quantity = remote.quantity),
+                    )
+                    dao.insert(
+                        WishlistItemEntity(
+                            cardName = remote.name,
+                            quantity = remote.quantity,
+                            printing = remote.printing,
+                            isManual = false,
+                        ),
+                    )
+                }
+            }
+        }
+
     override suspend fun unlinkSource(): AppResult<Unit> = localCall<Unit> {
         db.withTransaction {
             dao.deleteSource()
+            dao.deleteSourceItems()
             dao.markAllManual()
         }
     }
 
-    override suspend fun markSourceAttempt(at: Instant): AppResult<Unit> = localCall<Unit> {
-        dao.setSourceAttempt(at)
+    override suspend fun markSourceAttempt(at: Instant, expectedSource: WishlistSource): AppResult<Boolean> = localCall {
+        db.withTransaction {
+            if (dao.source()?.toModel() != expectedSource) return@withTransaction false
+            dao.setSourceAttempt(at)
+            true
+        }
     }
 
     /** Adding is inside the caller's transaction: the lookup and the write see the same rows. */

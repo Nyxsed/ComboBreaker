@@ -24,6 +24,7 @@ object TestAppearanceModule {
     fun provideSettingsDataSource(): SettingsDataSource = object : SettingsDataSource {
         override val settings = MutableStateFlow(AppThemeSettings())
         override val libraryFormat = MutableStateFlow<DeckFormat?>(null)
+        override val backgroundRefreshEnabled = MutableStateFlow(true)
 
         override suspend fun setTheme(theme: AppTheme) = settings.update { it.copy(theme = theme) }
 
@@ -31,6 +32,10 @@ object TestAppearanceModule {
 
         override suspend fun setLibraryFormat(format: DeckFormat?) {
             libraryFormat.value = format
+        }
+
+        override suspend fun setBackgroundRefreshEnabled(enabled: Boolean) {
+            backgroundRefreshEnabled.value = enabled
         }
     }
 }

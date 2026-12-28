@@ -70,7 +70,6 @@ import ru.nyxsed.combobreaker.core.ui.rarityLabelRes
 import ru.nyxsed.combobreaker.core.ui.rememberCardImageUrls
 import ru.nyxsed.combobreaker.feature.decks.details.printingLabel
 import ru.nyxsed.combobreaker.feature.wishlist.WishlistAddedToast
-import ru.nyxsed.combobreaker.feature.wishlist.WishlistManualPromptHost
 import ru.nyxsed.combobreaker.feature.wishlist.WishlistViewModel
 
 object CardDetailsTestTags {
@@ -102,7 +101,6 @@ fun CardDetailsScreen(
     val cachedRanges by viewModel.cachedRanges.collectAsStateWithLifecycle()
     val wishlistItems by wishlistViewModel.items.collectAsStateWithLifecycle()
     WishlistAddedToast(wishlistViewModel)
-    WishlistManualPromptHost(wishlistViewModel)
     CardDetailsContent(
         state = state,
         onNavigateBack = onNavigateBack,

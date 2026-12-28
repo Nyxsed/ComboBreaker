@@ -69,6 +69,28 @@ class RefreshWishlistPricesUseCaseTest {
     }
 
     @Test
+    fun `a rate limit stops the run instead of asking the rest of the cards`() = runTest {
+        shop.offers["Opt"] = AppResult.Failure(AppError.RateLimited(60))
+        shop.offers["Shock"] = AppResult.Success(listOf(PriceListing(500, "M20")))
+
+        val update = refresh(listOf("Opt", "Shock"))
+
+        assertEquals(listOf("Opt"), shop.offered)
+        assertEquals(0, update.updated)
+        assertEquals(1, update.failed)
+        assertEquals(AppError.RateLimited(60), update.firstError)
+    }
+
+    @Test
+    fun `the saved prices remember the shop they came from`() = runTest {
+        shop.offers["Opt"] = AppResult.Success(listOf(PriceListing(100, "M20")))
+
+        refresh(listOf("Opt"))
+
+        assertEquals("Shop", cache.savedSource)
+    }
+
+    @Test
     fun `no offers remove the earlier prices`() = runTest {
         shop.offers["Opt"] = AppResult.Success(emptyList())
 

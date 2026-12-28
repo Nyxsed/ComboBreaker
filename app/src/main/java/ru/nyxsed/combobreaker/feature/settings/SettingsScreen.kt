@@ -2,6 +2,7 @@ package ru.nyxsed.combobreaker.feature.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import ru.nyxsed.combobreaker.core.designsystem.component.DestructiveButton
 import ru.nyxsed.combobreaker.core.designsystem.component.ScreenScaffold
 import ru.nyxsed.combobreaker.core.designsystem.component.SectionHeader
 import ru.nyxsed.combobreaker.core.designsystem.component.TertiaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.ThemedSwitch
 import ru.nyxsed.combobreaker.core.designsystem.theme.CoffeePalette
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.ui.message
@@ -65,6 +67,7 @@ object SettingsTestTags {
     const val CARD_IMAGES = "settings_card_images"
     const val CLEAR_IMAGES = "settings_clear_images"
     const val DATABASE = "settings_database"
+    const val BACKGROUND_REFRESH = "settings_background_refresh"
     const val COFFEE = "settings_coffee"
 }
 
@@ -80,10 +83,12 @@ fun SettingsScreen(
     viewModel: AppearanceViewModel = hiltViewModel(),
     cardUpdateViewModel: CardUpdateViewModel = hiltViewModel(),
     storageViewModel: StorageViewModel = hiltViewModel(),
+    backgroundRefreshViewModel: BackgroundRefreshViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cardUpdate by cardUpdateViewModel.uiState.collectAsStateWithLifecycle()
     val storage by storageViewModel.uiState.collectAsStateWithLifecycle()
+    val backgroundRefresh by backgroundRefreshViewModel.enabled.collectAsStateWithLifecycle()
     SettingsContent(
         theme = (state.settings as? UiState.Success)?.data?.theme,
         onNavigateBack = onNavigateBack,
@@ -97,6 +102,8 @@ fun SettingsScreen(
         storage = storage,
         onClearImages = storageViewModel::onClearImages,
         onStorageErrorShown = storageViewModel::onErrorShown,
+        backgroundRefresh = backgroundRefresh,
+        onBackgroundRefreshChange = backgroundRefreshViewModel::onToggle,
     )
 }
 
@@ -115,6 +122,8 @@ fun SettingsContent(
     storage: StorageUiState = StorageUiState(),
     onClearImages: () -> Unit = {},
     onStorageErrorShown: () -> Unit = {},
+    backgroundRefresh: Boolean = true,
+    onBackgroundRefreshChange: (Boolean) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val storageError = storage.error
@@ -165,6 +174,7 @@ fun SettingsContent(
                 onClick = onOpenBackup,
                 tag = SettingsTestTags.BACKUP,
             )
+            BackgroundRefreshEntry(backgroundRefresh, onBackgroundRefreshChange)
             CardUpdateEntry(cardUpdate, onUpdateCards, onCancelCardUpdate)
             StorageEntries(storage, onClearImages = { showClearImagesDialog = true })
             SectionHeader(stringResource(R.string.settings_section_about))
@@ -196,6 +206,19 @@ fun SettingsContent(
             },
         )
     }
+}
+
+/** The switch of the daily background refresh of prices and card data. */
+@Composable
+private fun BackgroundRefreshEntry(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_background_refresh_title)) },
+        supportingContent = { Text(stringResource(R.string.settings_background_refresh_description)) },
+        trailingContent = { ThemedSwitch(checked = enabled, onCheckedChange = null) },
+        modifier = Modifier
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
+            .testTag(SettingsTestTags.BACKGROUND_REFRESH),
+    )
 }
 
 /** Sizes of the card images cache and the database; only the images can be cleared. */

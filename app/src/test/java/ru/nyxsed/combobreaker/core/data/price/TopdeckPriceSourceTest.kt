@@ -80,6 +80,13 @@ class TopdeckPriceSourceTest {
     }
 
     @Test
+    fun `too many requests carries the retry after time`() = runTest {
+        server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "120").build())
+
+        assertEquals(AppResult.Failure(AppError.RateLimited(120)), source().findOffers("Field of the Dead"))
+    }
+
+    @Test
     fun `an unexpected page is an invalid answer`() = runTest {
         respond(body = "<html>Maintenance</html>")
 

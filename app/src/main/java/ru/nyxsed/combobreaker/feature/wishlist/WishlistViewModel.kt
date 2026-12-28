@@ -23,18 +23,13 @@ import ru.nyxsed.combobreaker.core.domain.repository.CardPriceCacheRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MoxfieldWishlistRepository
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshWishlistPricesUseCase
+import ru.nyxsed.combobreaker.core.model.WishlistChanges
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
-
-/** A card added in the app while the list is linked to Moxfield. */
-data class ManualWishlistPrompt(
-    val cardName: String,
-    val editUrl: String,
-)
 
 /** How often a linked Moxfield list is read again without a tap. */
 private val AUTO_REFRESH_INTERVAL: Duration = Duration.ofDays(1)
@@ -55,6 +50,10 @@ class WishlistViewModel @Inject constructor(
     /** The linked Moxfield wish list; `null` for a list kept only as text. */
     val source: StateFlow<WishlistSource?> = wishlist.source
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Cards added or removed in the app compared with the linked Moxfield list. */
+    val changes: StateFlow<WishlistChanges> = wishlist.changes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WishlistChanges())
 
     /** Saved TOPdeck ranges by normalized card name; a card without a row has no price yet. */
     val prices: StateFlow<Map<String, CardPriceRanges>> = priceCache.observeAllRanges()
@@ -81,9 +80,6 @@ class WishlistViewModel @Inject constructor(
 
     private val _linkError = MutableStateFlow<AppError?>(null)
     val linkError: StateFlow<AppError?> = _linkError.asStateFlow()
-
-    private val _manualPrompt = MutableStateFlow<ManualWishlistPrompt?>(null)
-    val manualPrompt: StateFlow<ManualWishlistPrompt?> = _manualPrompt.asStateFlow()
 
     private val _added = Channel<String>(Channel.BUFFERED)
     /** One event with the card's name for every copy that reached the list; the card page toasts it. */
@@ -117,13 +113,24 @@ class WishlistViewModel @Inject constructor(
 
     /** The top bar refresh: the linked list and its changed cards, or only prices in text mode. */
     fun onRefresh() {
-        val current = source.value
-        if (current == null) {
-            onRefreshPrices()
-            return
-        }
         if (refreshJob?.isActive == true) return
-        refreshJob = viewModelScope.launch { refresh(current) }
+        refreshJob = viewModelScope.launch {
+            val current = currentSource()
+            if (current == null) {
+                onRefreshPrices()
+            } else {
+                refresh(current)
+            }
+        }
+    }
+
+    /** Reads the linked list and replaces the local one with it, dropping app-only changes. */
+    fun onOverwriteFromMoxfield() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
+            val current = currentSource() ?: return@launch
+            refresh(current, overwrite = true)
+        }
     }
 
     /** Links a Moxfield wish list by the link from its Share dialog. */
@@ -170,13 +177,7 @@ class WishlistViewModel @Inject constructor(
     fun onAdd(cardName: String) {
         viewModelScope.launch {
             when (val result = wishlist.add(cardName)) {
-                is AppResult.Success -> {
-                    _added.send(cardName)
-                    // A card added in the app cannot reach Moxfield by itself: offer the edit page.
-                    currentSource()?.let { linked ->
-                        _manualPrompt.value = ManualWishlistPrompt(cardName, linked.editUrl)
-                    }
-                }
+                is AppResult.Success -> _added.send(cardName)
                 is AppResult.Failure -> _error.value = result.error
             }
         }
@@ -229,10 +230,6 @@ class WishlistViewModel @Inject constructor(
         _linkError.value = null
     }
 
-    fun onManualPromptShown() {
-        _manualPrompt.value = null
-    }
-
     private suspend fun currentSource(): WishlistSource? = try {
         wishlist.source.firstOrNull()
     } catch (e: AppException) {
@@ -240,15 +237,29 @@ class WishlistViewModel @Inject constructor(
         null
     }
 
-    private suspend fun refresh(current: WishlistSource) {
+    private suspend fun refresh(current: WishlistSource, overwrite: Boolean = false) {
         _refreshing.value = true
         try {
             // A failed attempt also waits a day before the next automatic one.
-            wishlist.markSourceAttempt(clock.instant())
+            val attemptedAt = Instant.ofEpochMilli(clock.millis())
+            when (val marked = wishlist.markSourceAttempt(attemptedAt, current)) {
+                is AppResult.Failure -> {
+                    _error.value = marked.error
+                    return
+                }
+                is AppResult.Success -> if (!marked.data) return
+            }
             val before = wishlist.items.firstOrNull().orEmpty()
             when (val result = moxfield.fetch(current.url)) {
                 is AppResult.Success -> {
-                    when (val applied = wishlist.applySource(result.data.source, result.data.items)) {
+                    val applied = if (overwrite) {
+                        wishlist.overwriteFromSource(result.data.source, result.data.items)
+                    } else {
+                        wishlist.applySource(
+                            result.data.source, result.data.items, current.copy(lastAttemptAt = attemptedAt),
+                        )
+                    }
+                    when (applied) {
                         is AppResult.Success -> {
                             val after = wishlist.items.firstOrNull().orEmpty()
                             startPriceUpdate(changedCards(before, after))
@@ -289,17 +300,11 @@ class WishlistViewModel @Inject constructor(
         }.map { it.name }
     }
 
-    /** A change of the number of copies; the first one on a source card offers the Moxfield page. */
+    /** A change of the number of copies; the list itself keeps the change from the app. */
     private fun changeQuantity(item: WishlistItem, quantity: Int) {
         viewModelScope.launch {
             when (val result = wishlist.setQuantity(item.name, quantity)) {
-                is AppResult.Success -> {
-                    if (!item.manual) {
-                        currentSource()?.let { linked ->
-                            _manualPrompt.value = ManualWishlistPrompt(item.name, linked.editUrl)
-                        }
-                    }
-                }
+                is AppResult.Success -> Unit
                 is AppResult.Failure -> _error.value = result.error
             }
         }

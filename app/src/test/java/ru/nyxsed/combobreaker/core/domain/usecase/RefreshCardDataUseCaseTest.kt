@@ -17,6 +17,7 @@ import ru.nyxsed.combobreaker.testutil.FakeCardDataSource
 import ru.nyxsed.combobreaker.testutil.FakeCardRepository
 import ru.nyxsed.combobreaker.testutil.FakeDeckRepository
 import ru.nyxsed.combobreaker.testutil.TestData
+import java.time.Duration
 
 /** Loading what Scryfall knows about the cards of a deck. */
 class RefreshCardDataUseCaseTest {
@@ -160,6 +161,25 @@ class RefreshCardDataUseCaseTest {
         val outcome = (useCase.refreshLibrary() as AppResult.Success).data
 
         assertEquals(listOf(listOf("Opt", "Duress")), source.lookups)
+        assertEquals(2, outcome.updated)
+    }
+
+    @Test
+    fun `the stale library refresh asks only missing or old cards and loads no rulings`() = runTest {
+        source.add("Fresh")
+        source.add("Old")
+        source.add("New")
+        source.rulingsFailure = AppError.Network
+        cards.inDecks = listOf(
+            Card(1, "Fresh", scryfallSyncedAt = TestData.NOW.minus(Duration.ofHours(1))),
+            Card(2, "Old", scryfallSyncedAt = TestData.NOW.minus(Duration.ofHours(25))),
+            Card(3, "New"),
+        )
+
+        val outcome = (useCase.refreshStaleLibrary(TestData.NOW, Duration.ofHours(24)) as AppResult.Success).data
+
+        assertEquals(listOf(listOf("Old", "New")), source.lookups)
+        assertEquals(setOf(2L, 3L), cards.savedData.keys)
         assertEquals(2, outcome.updated)
     }
 

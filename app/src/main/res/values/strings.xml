@@ -1006,11 +1006,19 @@
     <string name="wishlist_link_refresh">Refresh from Moxfield</string>
     <string name="wishlist_link_unlink">Disconnect</string>
     <string name="wishlist_link_empty_message">The Moxfield wish list has no cards yet.</string>
-    <string name="wishlist_manual_banner">Added in the app: %1$d. They are not in Moxfield yet.</string>
-    <string name="wishlist_manual_title">Add the card to Moxfield?</string>
-    <string name="wishlist_manual_message">“%1$s” was changed in the app. Check it on the Moxfield wish list: when Moxfield has the same number of copies, the app follows Moxfield again.</string>
-    <string name="wishlist_manual_open">Open Moxfield</string>
-    <string name="wishlist_manual_later">Later</string>
+    <string name="wishlist_manual_banner_added">Added in the app: %1$d. Refresh Moxfield.</string>
+    <string name="wishlist_manual_banner_removed">Removed in the app: %1$d. Refresh Moxfield.</string>
+    <string name="wishlist_manual_banner_both">Added in the app: %1$d, removed: %2$d. Refresh Moxfield.</string>
+    <string name="wishlist_changes_title">Changes in the app</string>
+    <string name="wishlist_changes_added">Added:</string>
+    <string name="wishlist_changes_removed">Removed:</string>
+    <string name="wishlist_change_added">%1$s (+%2$d)</string>
+    <string name="wishlist_change_removed">%1$s (−%2$d)</string>
+    <string name="wishlist_changes_copy">Copy names</string>
+    <string name="wishlist_changes_copy_label">Wish list changes</string>
+    <string name="wishlist_changes_edit">Edit on Moxfield</string>
+    <string name="wishlist_changes_overwrite">Overwrite from Moxfield</string>
+    <string name="wishlist_changes_close">Close</string>
     <string name="settings_update_cards">Update data of all cards</string>
     <string name="settings_update_cards_description">Data, legality and rulings of the cards of all decks, from Scryfall.</string>
     <string name="settings_storage_card_images">Card images cache: %1$s</string>
@@ -1018,6 +1026,8 @@
     <string name="settings_storage_calculating">calculating…</string>
     <string name="settings_storage_clear_images_title">Clear the card images cache?</string>
     <string name="settings_storage_clear_images_message">Card images will be downloaded again the next time they are shown. Offline images will be missing until then.</string>
+    <string name="settings_background_refresh_title">Refresh prices and card data in the background</string>
+    <string name="settings_background_refresh_description">About once a day when there is a network connection. Android may put the run off and stop it in battery saving or when the app is force-stopped.</string>
 
     <string name="matchups_selected">Selected: %1$d</string>
     <string name="matchups_select_all">Select all</string>

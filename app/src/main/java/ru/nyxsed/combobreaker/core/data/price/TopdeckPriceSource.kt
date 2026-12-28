@@ -4,7 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.ResponseBody
-import ru.nyxsed.combobreaker.core.data.error.remoteCall
+import retrofit2.HttpException
+import ru.nyxsed.combobreaker.core.data.error.toRemoteAppError
+import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.integration.CardPriceSource
 import ru.nyxsed.combobreaker.core.domain.integration.SalesResult
@@ -31,12 +33,12 @@ class TopdeckPriceSource @Inject constructor(
 
     override fun salesPageUrl(cardName: String): String = pageUrl("apps/toptrade/auctions/search", cardName)
 
-    override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> = remoteCall {
+    override suspend fun findOffers(cardName: String): AppResult<List<PriceListing>> = priceCall {
         val html = api.singles(searchText(cardName)).text()
         TopdeckPages.parseOffers(html, cardName)
     }
 
-    override suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult> = remoteCall {
+    override suspend fun findSales(cardName: String, since: LocalDate): AppResult<SalesResult> = priceCall {
         val query = searchText(cardName)
         val sales = mutableListOf<PriceListing>()
         var page = 1
@@ -50,7 +52,7 @@ class TopdeckPriceSource @Inject constructor(
             } catch (e: Exception) {
                 // A later page failing keeps what was read; the first has nothing to keep.
                 if (page == 1) throw e
-                return@remoteCall SalesResult(sales, isIncomplete = true)
+                return@priceCall SalesResult(sales, isIncomplete = true)
             }
             // A lot without bids is not a sale, but its date still tells how far back the page reaches.
             rows.filter { it.endedOn >= since }
@@ -59,7 +61,7 @@ class TopdeckPriceSource @Inject constructor(
                 }
             // The newest come first: once a page reaches back past the date, the rest is older.
             if (rows.isEmpty() || rows.any { it.endedOn < since }) break
-            if (page == MAX_AUCTION_PAGES) return@remoteCall SalesResult(sales, isIncomplete = true)
+            if (page == MAX_AUCTION_PAGES) return@priceCall SalesResult(sales, isIncomplete = true)
             page++
         }
         SalesResult(sales)
@@ -85,8 +87,32 @@ class TopdeckPriceSource @Inject constructor(
 
     private suspend fun ResponseBody.text(): String = withContext(Dispatchers.IO) { use { string() } }
 
+    /** Like [remoteCall], but HTTP 429 carries the wait the site asked for. */
+    private suspend fun <T> priceCall(block: suspend () -> T): AppResult<T> = try {
+        AppResult.Success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: HttpException) {
+        AppResult.Failure(
+            if (e.code() == HTTP_TOO_MANY_REQUESTS) {
+                AppError.RateLimited(
+                    e.response()?.headers()?.get("Retry-After")?.toLongOrNull() ?: DEFAULT_RETRY_SECONDS,
+                )
+            } else {
+                e.toRemoteAppError()
+            },
+        )
+    } catch (e: Exception) {
+        AppResult.Failure(e.toRemoteAppError())
+    }
+
     private companion object {
         val LOT_COPIES = Regex("""^\s*(\d{1,2})(?:\s*[xXхХ*]|\s)""")
+
+        const val HTTP_TOO_MANY_REQUESTS = 429
+
+        /** When the site asks to slow down without a time, keep calm for a minute. */
+        const val DEFAULT_RETRY_SECONDS = 60L
 
         /** The search of auctions takes no shorter query. */
         const val MIN_AUCTION_QUERY = 4

@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +14,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.MoxfieldWishlistRepository
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistRepository
 import ru.nyxsed.combobreaker.core.domain.usecase.RefreshWishlistPricesUseCase
 import ru.nyxsed.combobreaker.core.model.MoxfieldWishlist
+import ru.nyxsed.combobreaker.core.model.WishlistChanges
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
 import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
@@ -109,21 +109,38 @@ class WishlistViewModelTest {
     }
 
     @Test
-    fun `adding a card offers the Moxfield edit page when linked`() = runTest {
-        val source = source()
+    fun `manual refresh reads the linked list even after a recent attempt`() = runTest {
+        val source = source().copy(lastAttemptAt = Instant.ofEpochMilli(90_000))
         repository.source.value = source
+        moxfield.result = AppResult.Success(
+            MoxfieldWishlist(source.copy(lastSyncedAt = Instant.ofEpochMilli(100_000)), listOf(item("Opt", 2))),
+        )
 
         val viewModel = createViewModel()
-        viewModel.onAdd("Opt")
+        viewModel.onRefresh()
         advanceUntilIdle()
 
-        val prompt = viewModel.manualPrompt.value
-        assertNotNull(prompt)
-        assertEquals("Opt", prompt?.cardName)
-        assertEquals("https://moxfield.com/decks/abc/edit", prompt?.editUrl)
+        assertEquals(1, moxfield.fetchCount)
+        assertEquals(listOf(item("Opt", 2)), repository.items.value)
+    }
 
-        viewModel.onManualPromptShown()
-        assertNull(viewModel.manualPrompt.value)
+    @Test
+    fun `forced refresh replaces the list with the Moxfield cards`() = runTest {
+        val source = source()
+        repository.source.value = source
+        repository.items.value = listOf(WishlistItem("Sol Ring", 1), WishlistItem("Opt", 4, manual = false))
+        val remote = listOf(item("Opt", 2))
+        moxfield.result = AppResult.Success(
+            MoxfieldWishlist(source.copy(lastSyncedAt = Instant.ofEpochMilli(100_000)), remote),
+        )
+
+        val viewModel = createViewModel()
+        viewModel.onOverwriteFromMoxfield()
+        advanceUntilIdle()
+
+        assertEquals(1, moxfield.fetchCount)
+        assertEquals(1, repository.overwrites)
+        assertEquals(remote, repository.items.value)
     }
 
     private fun source() = WishlistSource(
@@ -150,6 +167,8 @@ class WishlistViewModelTest {
     private class FakeWishlistRepository : WishlistRepository {
         override val items = MutableStateFlow<List<WishlistItem>>(emptyList())
         override val source = MutableStateFlow<WishlistSource?>(null)
+        override val changes = MutableStateFlow(WishlistChanges())
+        var overwrites = 0
 
         override suspend fun add(cardName: String): AppResult<Unit> {
             val existing = items.value.firstOrNull { it.name.equals(cardName, ignoreCase = true) }
@@ -177,7 +196,19 @@ class WishlistViewModelTest {
             return AppResult.Success(Unit)
         }
 
-        override suspend fun applySource(source: WishlistSource, items: List<WishlistItem>): AppResult<Unit> {
+        override suspend fun applySource(
+            source: WishlistSource,
+            items: List<WishlistItem>,
+            expectedSource: WishlistSource?,
+        ): AppResult<Unit> {
+            if (expectedSource != null && this.source.value != expectedSource) return AppResult.Success(Unit)
+            this.source.value = source
+            this.items.value = items
+            return AppResult.Success(Unit)
+        }
+
+        override suspend fun overwriteFromSource(source: WishlistSource, items: List<WishlistItem>): AppResult<Unit> {
+            overwrites++
             this.source.value = source
             this.items.value = items
             return AppResult.Success(Unit)
@@ -188,9 +219,10 @@ class WishlistViewModelTest {
             return AppResult.Success(Unit)
         }
 
-        override suspend fun markSourceAttempt(at: Instant): AppResult<Unit> {
+        override suspend fun markSourceAttempt(at: Instant, expectedSource: WishlistSource): AppResult<Boolean> {
+            if (source.value != expectedSource) return AppResult.Success(false)
             source.value = source.value?.copy(lastAttemptAt = at)
-            return AppResult.Success(Unit)
+            return AppResult.Success(true)
         }
     }
 }

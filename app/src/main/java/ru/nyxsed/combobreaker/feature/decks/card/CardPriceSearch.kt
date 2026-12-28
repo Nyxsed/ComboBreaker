@@ -62,6 +62,6 @@ internal class CardPriceSearch(
      */
     private suspend fun remember(cardName: String, prices: CardPrices) {
         val offers = prices.offers as? AppResult.Success ?: return
-        cache.saveRanges(cardName, offers.data.priceRanges())
+        cache.saveRanges(cardName, offers.data.priceRanges(), prices.shopName)
     }
 }

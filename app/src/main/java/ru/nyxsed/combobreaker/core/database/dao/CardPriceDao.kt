@@ -15,6 +15,9 @@ interface CardPriceDao {
     @Query("SELECT * FROM card_price_ranges")
     fun observeAll(): Flow<List<CardPriceRangeEntity>>
 
+    @Query("SELECT * FROM card_price_ranges")
+    suspend fun getAll(): List<CardPriceRangeEntity>
+
     @Upsert
     suspend fun upsert(ranges: CardPriceRangeEntity)
 

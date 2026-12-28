@@ -165,11 +165,15 @@ class DeckLibraryViewModelTest {
         override val settings = MutableStateFlow(AppThemeSettings())
         val format = MutableStateFlow<DeckFormat?>(null)
         override val libraryFormat = format
+        override val backgroundRefreshEnabled = MutableStateFlow(true)
 
         override suspend fun setTheme(theme: AppTheme) = Unit
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
         override suspend fun setLibraryFormat(format: DeckFormat?) {
             this.format.value = format
+        }
+        override suspend fun setBackgroundRefreshEnabled(enabled: Boolean) {
+            backgroundRefreshEnabled.value = enabled
         }
     }
 }

@@ -65,6 +65,8 @@ import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.wishlist.WishlistText
 import ru.nyxsed.combobreaker.core.model.CardPrinting
+import ru.nyxsed.combobreaker.core.model.WishlistChange
+import ru.nyxsed.combobreaker.core.model.WishlistChanges
 import ru.nyxsed.combobreaker.core.model.WishlistItem
 import ru.nyxsed.combobreaker.core.model.WishlistSource
 import ru.nyxsed.combobreaker.core.ui.copyToClipboard
@@ -88,6 +90,11 @@ object WishlistTestTags {
     const val LINK_UNLINK = "wishlist_link_unlink"
     const val PRICES = "wishlist_prices"
     const val MANUAL_BANNER = "wishlist_manual_banner"
+    const val MANUAL_DIALOG = "wishlist_manual_dialog"
+    const val MANUAL_COPY = "wishlist_manual_copy"
+    const val MANUAL_EDIT = "wishlist_manual_edit"
+    const val MANUAL_REFRESH = "wishlist_manual_refresh"
+    const val MANUAL_OVERWRITE = "wishlist_manual_overwrite"
     fun item(name: String) = "wishlist_item_$name"
 }
 
@@ -97,6 +104,7 @@ data class WishlistActions(
     val onQueryChange: (String) -> Unit = {},
     val onReplace: (List<WishlistItem>) -> Unit = {},
     val onRefresh: () -> Unit = {},
+    val onOverwriteFromMoxfield: () -> Unit = {},
     val onRefreshPrices: () -> Unit = {},
     val onStopPrices: () -> Unit = {},
     val onLink: (String) -> Unit = {},
@@ -113,6 +121,7 @@ fun WishlistScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val source by viewModel.source.collectAsStateWithLifecycle()
+    val changes by viewModel.changes.collectAsStateWithLifecycle()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
@@ -121,11 +130,11 @@ fun WishlistScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val linking by viewModel.linking.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.onOpened() }
-    WishlistManualPromptHost(viewModel)
     WishlistContent(
         items = items,
         prices = prices,
         source = source,
+        changes = changes,
         query = query,
         error = error,
         linkError = linkError,
@@ -138,6 +147,7 @@ fun WishlistScreen(
             onQueryChange = viewModel::onQueryChange,
             onReplace = viewModel::onReplace,
             onRefresh = viewModel::onRefresh,
+            onOverwriteFromMoxfield = viewModel::onOverwriteFromMoxfield,
             onRefreshPrices = viewModel::onRefreshPrices,
             onStopPrices = viewModel::onStopPrices,
             onLink = viewModel::onLink,
@@ -160,21 +170,6 @@ fun WishlistAddedToast(viewModel: WishlistViewModel) {
     }
 }
 
-/**
- * A card added in the app while the list is linked to Moxfield: offers the Moxfield edit page.
- * Shown wherever the card can be added (the card page and the wish list itself).
- */
-@Composable
-fun WishlistManualPromptHost(viewModel: WishlistViewModel) {
-    val prompt by viewModel.manualPrompt.collectAsStateWithLifecycle()
-    prompt?.let { current ->
-        ManualWishlistDialog(
-            prompt = current,
-            onDismiss = viewModel::onManualPromptShown,
-        )
-    }
-}
-
 @Composable
 fun WishlistContent(
     items: List<WishlistItem>,
@@ -182,6 +177,7 @@ fun WishlistContent(
     actions: WishlistActions,
     prices: Map<String, CardPriceRanges> = emptyMap(),
     source: WishlistSource? = null,
+    changes: WishlistChanges = WishlistChanges(),
     query: String = "",
     linkError: AppError? = null,
     isUpdatingPrices: Boolean = false,
@@ -212,6 +208,32 @@ fun WishlistContent(
         }
     }
     var isEditShown by rememberSaveable { mutableStateOf(false) }
+    var isChangesShown by rememberSaveable { mutableStateOf(false) }
+    val copyLabel = stringResource(R.string.wishlist_changes_copy_label)
+    if (isChangesShown && source != null && !changes.isEmpty) {
+        WishlistChangesDialog(
+            changes = changes,
+            onCopy = {
+                context.copyToClipboard(
+                    copyLabel,
+                    (changes.added + changes.removed).joinToString("\n") { it.name },
+                )
+            },
+            onEdit = {
+                isChangesShown = false
+                context.openUrl(source.editUrl)
+            },
+            onRefresh = {
+                isChangesShown = false
+                actions.onRefresh()
+            },
+            onOverwrite = {
+                isChangesShown = false
+                actions.onOverwriteFromMoxfield()
+            },
+            onDismiss = { isChangesShown = false },
+        )
+    }
     if (isEditShown) {
         WishlistEditDialog(
             items = items,
@@ -280,11 +302,10 @@ fun WishlistContent(
             ) {
                 if (source != null) {
                     SourceRow(source, isRefreshing)
-                    val manualCount = items.count { it.manual }
-                    if (manualCount > 0) {
+                    if (!changes.isEmpty) {
                         ManualItemsBanner(
-                            count = manualCount,
-                            onOpen = { context.openUrl(source.editUrl) },
+                            changes = changes,
+                            onClick = { isChangesShown = true },
                         )
                     }
                 }
@@ -358,29 +379,125 @@ private fun SourceRow(source: WishlistSource, isRefreshing: Boolean) {
     }
 }
 
-/** Cards that exist only in the app; the user can add them to the linked Moxfield list. */
+/** What the app changed compared with Moxfield; a tap shows the cards and the actions. */
 @Composable
-private fun ManualItemsBanner(count: Int, onOpen: () -> Unit) {
-    Row(
-        Modifier
+private fun ManualItemsBanner(changes: WishlistChanges, onClick: () -> Unit) {
+    val added = changes.added.size
+    val removed = changes.removed.size
+    val text = when {
+        added > 0 && removed > 0 -> stringResource(R.string.wishlist_manual_banner_both, added, removed)
+        added > 0 -> stringResource(R.string.wishlist_manual_banner_added, added)
+        else -> stringResource(R.string.wishlist_manual_banner_removed, removed)
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .clickable(onClick = onClick)
             .padding(horizontal = Spacing.m, vertical = Spacing.xs)
             .testTag(WishlistTestTags.MANUAL_BANNER),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.wishlist_manual_banner, count),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            stringResource(R.string.wishlist_manual_open),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
+    )
+}
+
+/** Lists the cards added to or removed from the linked Moxfield list, with the Moxfield actions. */
+@Composable
+private fun WishlistChangesDialog(
+    changes: WishlistChanges,
+    onCopy: () -> Unit,
+    onEdit: () -> Unit,
+    onRefresh: () -> Unit,
+    onOverwrite: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag(WishlistTestTags.MANUAL_DIALOG),
+        title = { Text(stringResource(R.string.wishlist_changes_title)) },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                if (changes.added.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.wishlist_changes_added),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    changes.added.forEach { change ->
+                        ChangeLine(change, isAdded = true)
+                    }
+                }
+                if (changes.removed.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.wishlist_changes_removed),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    changes.removed.forEach { change ->
+                        ChangeLine(change, isAdded = false)
+                    }
+                }
+                TertiaryButton(
+                    onClick = onCopy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(WishlistTestTags.MANUAL_COPY),
+                ) {
+                    Text(stringResource(R.string.wishlist_changes_copy))
+                }
+                TertiaryButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(WishlistTestTags.MANUAL_EDIT),
+                ) {
+                    Text(stringResource(R.string.wishlist_changes_edit))
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    TertiaryButton(
+                        onClick = onRefresh,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(WishlistTestTags.MANUAL_REFRESH),
+                    ) {
+                        Text(stringResource(R.string.wishlist_link_refresh))
+                    }
+                    TertiaryButton(
+                        onClick = onOverwrite,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(WishlistTestTags.MANUAL_OVERWRITE),
+                    ) {
+                        Text(stringResource(R.string.wishlist_changes_overwrite))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.wishlist_changes_close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ChangeLine(change: WishlistChange, isAdded: Boolean) {
+    val text = if (isAdded) {
+        stringResource(R.string.wishlist_change_added, change.name, change.copies)
+    } else {
+        stringResource(R.string.wishlist_change_removed, change.name, change.copies)
     }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 /** Text or Moxfield, the link of the latter, and the TOPdeck price update. */
@@ -575,30 +692,6 @@ private fun WishlistEditDialog(
 private enum class WishlistEditMode(val labelRes: Int) {
     TEXT(R.string.wishlist_mode_text),
     MOXFIELD(R.string.wishlist_mode_moxfield),
-}
-
-/** Offers the Moxfield edit page for a card that exists only in the app. */
-@Composable
-private fun ManualWishlistDialog(prompt: ManualWishlistPrompt, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.wishlist_manual_title)) },
-        text = { Text(stringResource(R.string.wishlist_manual_message, prompt.cardName)) },
-        confirmButton = {
-            TextButton(onClick = {
-                context.openUrl(prompt.editUrl)
-                onDismiss()
-            }) {
-                Text(stringResource(R.string.wishlist_manual_open))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.wishlist_manual_later))
-            }
-        },
-    )
 }
 
 private fun android.content.Context.openUrl(url: String) {

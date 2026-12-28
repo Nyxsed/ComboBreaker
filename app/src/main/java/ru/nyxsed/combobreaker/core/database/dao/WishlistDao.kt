@@ -7,6 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import ru.nyxsed.combobreaker.core.database.entity.WishlistItemEntity
 import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceEntity
+import ru.nyxsed.combobreaker.core.database.entity.WishlistSourceItemEntity
 import java.time.Instant
 
 @Dao
@@ -14,6 +15,9 @@ interface WishlistDao {
 
     @Query("SELECT * FROM wishlist_items ORDER BY id")
     fun observeAll(): Flow<List<WishlistItemEntity>>
+
+    @Query("SELECT * FROM wishlist_source_items ORDER BY id")
+    fun observeSourceItems(): Flow<List<WishlistSourceItemEntity>>
 
     /** Case-insensitive thanks to the NOCASE collation of the column. */
     @Query("SELECT * FROM wishlist_items WHERE card_name = :cardName")
@@ -39,10 +43,16 @@ interface WishlistDao {
     suspend fun updateFromSource(cardName: String, quantity: Int, printing: String?)
 
     @Query("DELETE FROM wishlist_items WHERE is_manual = 0")
-    suspend fun deleteSourceItems()
+    suspend fun deleteSourceCards()
 
     @Query("UPDATE wishlist_items SET is_manual = 1")
     suspend fun markAllManual()
+
+    @Insert
+    suspend fun insertSourceItem(item: WishlistSourceItemEntity)
+
+    @Query("DELETE FROM wishlist_source_items")
+    suspend fun deleteSourceItems()
 
     @Query("SELECT * FROM wishlist_source WHERE id = 1")
     fun observeSource(): Flow<WishlistSourceEntity?>
