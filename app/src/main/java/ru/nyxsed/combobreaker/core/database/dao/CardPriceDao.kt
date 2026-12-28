@@ -35,6 +35,14 @@ interface CardPriceDao {
     @Insert
     suspend fun insertHistory(row: WishlistPriceHistoryEntity)
 
+    /** Keeps only the newest [keep] points of the card. */
+    @Query(
+        "DELETE FROM wishlist_price_history WHERE card_key = :cardKey AND id NOT IN (" +
+            "SELECT id FROM wishlist_price_history WHERE card_key = :cardKey " +
+            "ORDER BY recorded_at DESC, id DESC LIMIT :keep)",
+    )
+    suspend fun trimHistory(cardKey: String, keep: Int)
+
     @Query("DELETE FROM wishlist_price_history WHERE card_key IN (:cardKeys)")
     suspend fun deleteHistory(cardKeys: List<String>)
 }

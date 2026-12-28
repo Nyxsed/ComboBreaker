@@ -125,6 +125,20 @@ class RoomCardPriceCacheRepositoryTest {
     }
 
     @Test
+    fun `history of a card keeps only the newest 100 points`() = runBlocking {
+        db.wishlistDao().insert(WishlistItemEntity(cardName = "Opt", quantity = 1, isManual = true))
+        repeat(105) { index ->
+            val ranges = CardPriceRanges(PriceRange(200 - index, 200 - index), null, CardPriceOffer(200 - index))
+            cache.saveRanges("Opt", ranges, source = "TOPdeck")
+        }
+
+        val history = cache.observeHistory("Opt").first()
+        assertEquals(100, history.size)
+        assertEquals(96, history.first().ranges.bestOffer?.price)
+        assertEquals(195, history.last().ranges.bestOffer?.price)
+    }
+
+    @Test
     fun `no offers do not add a history point`() = runBlocking {
         db.wishlistDao().insert(WishlistItemEntity(cardName = "Opt", quantity = 1, isManual = true))
         cache.saveRanges("Opt", CardPriceRanges(PriceRange(100, 120), null), source = "TOPdeck")

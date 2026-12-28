@@ -26,6 +26,7 @@ object TestAppearanceModule {
         override val libraryFormat = MutableStateFlow<DeckFormat?>(null)
         override val backgroundRefreshEnabled = MutableStateFlow(true)
         override val wishlistPriceNotificationsEnabled = MutableStateFlow(true)
+        override val wishlistPriceDropThresholdPercent = MutableStateFlow(25)
 
         override suspend fun setTheme(theme: AppTheme) = settings.update { it.copy(theme = theme) }
 
@@ -41,6 +42,10 @@ object TestAppearanceModule {
 
         override suspend fun setWishlistPriceNotificationsEnabled(enabled: Boolean) {
             wishlistPriceNotificationsEnabled.value = enabled
+        }
+
+        override suspend fun setWishlistPriceDropThresholdPercent(percent: Int) {
+            wishlistPriceDropThresholdPercent.value = percent.coerceIn(1, 100)
         }
     }
 }

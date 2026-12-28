@@ -29,7 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,7 +60,6 @@ import ru.nyxsed.combobreaker.core.designsystem.component.ThemedTextField
 import ru.nyxsed.combobreaker.core.designsystem.theme.ComboBreakerTheme
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardIssue
-import ru.nyxsed.combobreaker.core.domain.matchup.nextGameNumber
 import ru.nyxsed.combobreaker.core.domain.matchup.tally
 import ru.nyxsed.combobreaker.core.domain.play.PlayCard
 import ru.nyxsed.combobreaker.core.domain.play.PlayPlan
@@ -92,6 +90,7 @@ object PlayPlanTestTags {
     fun order(order: PlayOrder) = "play_plan_order_$order"
     fun card(action: SideboardAction, cardName: String) = "play_plan_card_${action}_$cardName"
     fun game(gameId: Long) = "play_plan_game_$gameId"
+    fun gameEdit(gameId: Long) = "play_plan_game_edit_$gameId"
     fun gameDelete(gameId: Long) = "play_plan_game_delete_$gameId"
 }
 
@@ -118,6 +117,7 @@ fun PlayPlanScreen(
         games = games,
         gameForm = gameForm,
         onAddGame = viewModel::onAddGame,
+        onUpdateGame = viewModel::onUpdateGame,
         onDeleteGame = viewModel::onDeleteGame,
         onGameMessageShown = viewModel::onGameMessageShown,
     )
@@ -136,7 +136,8 @@ fun PlayPlanScreenContent(
     onCommentMessageShown: () -> Unit = {},
     games: List<MatchGame> = emptyList(),
     gameForm: GameFormState = GameFormState(),
-    onAddGame: (Int, GameResult, PlayOrder, String) -> Unit = { _, _, _, _ -> },
+    onAddGame: (GameResult, PlayOrder, String) -> Unit = { _, _, _ -> },
+    onUpdateGame: (Long, GameResult, PlayOrder, String) -> Unit = { _, _, _, _ -> },
     onDeleteGame: (Long) -> Unit = {},
     onGameMessageShown: () -> Unit = {},
 ) {
@@ -146,6 +147,7 @@ fun PlayPlanScreenContent(
         ?: stringResource(R.string.play_plan_comment_added).takeIf { commentForm.isAdded }
     val gameMessage = gameForm.error?.let { stringResource(it.messageRes()) }
         ?: stringResource(R.string.play_plan_game_saved).takeIf { gameForm.isSaved }
+        ?: stringResource(R.string.play_plan_game_updated).takeIf { gameForm.isUpdated }
         ?: stringResource(R.string.play_plan_game_deleted).takeIf { gameForm.isDeleted }
     val message = commentMessage ?: gameMessage
     LaunchedEffect(message) {
@@ -156,16 +158,26 @@ fun PlayPlanScreenContent(
         }
     }
     var isGameDialogShown by rememberSaveable { mutableStateOf(false) }
+    var gameToEdit by remember { mutableStateOf<MatchGame?>(null) }
     var gameToDelete by remember { mutableStateOf<MatchGame?>(null) }
-    if (isGameDialogShown) {
-        AddGameDialog(
-            defaultGameNumber = nextGameNumber(games.firstOrNull()?.gameNumber),
+    if (isGameDialogShown || gameToEdit != null) {
+        val editing = gameToEdit
+        GameDialog(
+            existing = editing,
             isSaving = gameForm.isSaving,
-            onSave = { gameNumber, result, order, seenCards ->
-                onAddGame(gameNumber, result, order, seenCards)
+            onSave = { result, order, seenCards ->
+                if (editing != null) {
+                    onUpdateGame(editing.id, result, order, seenCards)
+                } else {
+                    onAddGame(result, order, seenCards)
+                }
                 isGameDialogShown = false
+                gameToEdit = null
             },
-            onDismiss = { isGameDialogShown = false },
+            onDismiss = {
+                isGameDialogShown = false
+                gameToEdit = null
+            },
         )
     }
     gameToDelete?.let { game ->
@@ -238,7 +250,11 @@ fun PlayPlanScreenContent(
                     }
                 } else {
                     items(games, key = { "game_${it.id}" }) { game ->
-                        GameRow(game, onDelete = { gameToDelete = game })
+                        GameRow(
+                            game = game,
+                            onEdit = { gameToEdit = game },
+                            onDelete = { gameToDelete = game },
+                        )
                     }
                 }
                 item(key = "comment") {
@@ -479,7 +495,7 @@ private fun GameLogHeader(summary: String, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun GameRow(game: MatchGame, onDelete: () -> Unit) {
+private fun GameRow(game: MatchGame, onEdit: () -> Unit, onDelete: () -> Unit) {
     Column {
         Row(
             Modifier
@@ -492,7 +508,6 @@ private fun GameRow(game: MatchGame, onDelete: () -> Unit) {
                 Text(
                     stringResource(
                         R.string.play_plan_game_row,
-                        game.gameNumber,
                         stringResource(game.result.labelRes()),
                         stringResource(game.playOrder.labelRes()),
                     ),
@@ -510,8 +525,19 @@ private fun GameRow(game: MatchGame, onDelete: () -> Unit) {
                     )
                 }
             }
-            TextButton(onClick = onDelete) {
-                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+            Column {
+                TextButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag(PlayPlanTestTags.gameEdit(game.id)),
+                ) {
+                    Text(stringResource(R.string.play_plan_game_edit))
+                }
+                TextButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag(PlayPlanTestTags.gameDelete(game.id)),
+                ) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
         HorizontalDivider()
@@ -519,20 +545,27 @@ private fun GameRow(game: MatchGame, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun AddGameDialog(
-    defaultGameNumber: Int,
+private fun GameDialog(
+    existing: MatchGame?,
     isSaving: Boolean,
-    onSave: (Int, GameResult, PlayOrder, String) -> Unit,
+    onSave: (GameResult, PlayOrder, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var gameNumber by rememberSaveable { mutableIntStateOf(defaultGameNumber) }
-    var result by rememberSaveable { mutableStateOf(GameResult.WIN) }
-    var order by rememberSaveable { mutableStateOf(PlayOrder.ON_THE_PLAY) }
-    var seenCards by rememberSaveable { mutableStateOf("") }
+    val key = existing?.id
+    var result by rememberSaveable(key) { mutableStateOf(existing?.result ?: GameResult.WIN) }
+    var order by rememberSaveable(key) { mutableStateOf(existing?.playOrder ?: PlayOrder.ON_THE_PLAY) }
+    var seenCards by rememberSaveable(key) { mutableStateOf(existing?.seenCards?.joinToString("\n").orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(PlayPlanTestTags.GAME_DIALOG),
-        title = { Text(stringResource(R.string.play_plan_game_dialog_title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (existing != null) R.string.play_plan_game_edit_dialog_title
+                    else R.string.play_plan_game_dialog_title,
+                ),
+            )
+        },
         text = {
             Column(
                 Modifier
@@ -540,13 +573,6 @@ private fun AddGameDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                Text(stringResource(R.string.play_plan_game_number), style = MaterialTheme.typography.titleSmall)
-                ThemedSegmentedControl(
-                    options = listOf(1, 2, 3),
-                    selected = gameNumber,
-                    label = { it.toString() },
-                    onSelected = { gameNumber = it },
-                )
                 Text(stringResource(R.string.play_plan_game_result), style = MaterialTheme.typography.titleSmall)
                 ThemedSegmentedControl(
                     options = GameResult.entries,
@@ -575,7 +601,7 @@ private fun AddGameDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(gameNumber, result, order, seenCards) },
+                onClick = { onSave(result, order, seenCards) },
                 enabled = !isSaving,
             ) { Text(stringResource(R.string.action_save)) }
         },

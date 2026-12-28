@@ -15,6 +15,7 @@ import ru.nyxsed.combobreaker.core.domain.price.CardPriceRanges
 import ru.nyxsed.combobreaker.core.domain.price.PriceRange
 import ru.nyxsed.combobreaker.core.model.PriceListing
 import ru.nyxsed.combobreaker.testutil.FakeCardPriceCache
+import ru.nyxsed.combobreaker.testutil.FakeSettingsDataSource
 import ru.nyxsed.combobreaker.testutil.TestData
 import java.time.LocalDate
 
@@ -41,7 +42,8 @@ class RefreshWishlistPricesUseCaseTest {
 
     private val shop = FakeShop()
     private val cache = FakeCardPriceCache()
-    private val refresh = RefreshWishlistPricesUseCase(shop, cache)
+    private val settings = FakeSettingsDataSource()
+    private val refresh = RefreshWishlistPricesUseCase(shop, cache, settings)
 
     @Test
     fun `the offers of every card are asked from the shop and saved without Scryfall`() = runTest {
@@ -140,6 +142,49 @@ class RefreshWishlistPricesUseCaseTest {
             listOf(WishlistPriceDrop("Opt", 200, 150, "Cheap seller", "https://shop.test/cheap")),
             update.priceDrops,
         )
+    }
+
+    @Test
+    fun `a drop smaller than the threshold is not reported`() = runTest {
+        val old = CardPriceRanges(PriceRange(200, 200), null, CardPriceOffer(200))
+        cache.seedHistory("Opt", listOf(CardPriceHistoryPoint(TestData.CLOCK.instant(), old, "Shop")))
+        shop.offers["Opt"] = AppResult.Success(listOf(PriceListing(160, "M20")))
+
+        val update = refresh(listOf("Opt"))
+
+        assertTrue(update.priceDrops.isEmpty())
+        assertEquals(1, cache.saved.size)
+    }
+
+    @Test
+    fun `the threshold is compared with the previous sample, not the all-time low`() = runTest {
+        val newest = CardPriceRanges(PriceRange(100, 100), null, CardPriceOffer(100))
+        val older = CardPriceRanges(PriceRange(50, 50), null, CardPriceOffer(50))
+        cache.seedHistory(
+            "Opt",
+            listOf(
+                CardPriceHistoryPoint(TestData.CLOCK.instant(), newest, "Shop"),
+                CardPriceHistoryPoint(TestData.CLOCK.instant(), older, "Shop"),
+            ),
+        )
+        shop.offers["Opt"] = AppResult.Success(listOf(PriceListing(70, "M20")))
+
+        // 70 is 30% below the previous sample of 100 (even though it is above the older 50).
+        val update = refresh(listOf("Opt"))
+
+        assertEquals(listOf(WishlistPriceDrop("Opt", 100, 70)), update.priceDrops)
+    }
+
+    @Test
+    fun `a lower threshold reports a smaller drop`() = runTest {
+        val old = CardPriceRanges(PriceRange(200, 200), null, CardPriceOffer(200))
+        cache.seedHistory("Opt", listOf(CardPriceHistoryPoint(TestData.CLOCK.instant(), old, "Shop")))
+        settings.wishlistPriceDropThresholdPercent.value = 10
+        shop.offers["Opt"] = AppResult.Success(listOf(PriceListing(180, "M20")))
+
+        val update = refresh(listOf("Opt"))
+
+        assertEquals(listOf(WishlistPriceDrop("Opt", 200, 180)), update.priceDrops)
     }
 
     @Test

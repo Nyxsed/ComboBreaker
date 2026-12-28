@@ -31,9 +31,9 @@ fun parseSeenCards(text: String): List<String> = text.lineSequence()
 
 fun formatSeenCards(cards: List<String>): String = cards.joinToString("\n")
 
-/** The next game number after the latest recorded game: 1, 2, 3 and then a new match from 1. */
-fun nextGameNumber(lastGameNumber: Int?): Int = when (lastGameNumber) {
-    1 -> 2
-    2 -> 3
-    else -> 1
-}
+/**
+ * All distinct opponent cards the player saw in any recorded game of the matchup, newest records
+ * first. Game count and match split do not matter: the plan is for the matchup as a whole.
+ */
+fun List<MatchGame>.seenCards(): List<String> = flatMap { it.seenCards }
+    .distinctBy { CardNames.identityKey(it) }

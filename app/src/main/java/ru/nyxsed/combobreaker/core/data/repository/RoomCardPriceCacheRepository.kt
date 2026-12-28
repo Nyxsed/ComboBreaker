@@ -61,6 +61,7 @@ class RoomCardPriceCacheRepository @Inject constructor(
                 // Price history is kept for wish list cards only; leaving the list clears it.
                 if (db.wishlistDao().existsByName(cardName.trim())) {
                     dao.insertHistory(entity.toHistory())
+                    dao.trimHistory(key, HISTORY_POINTS_PER_CARD)
                 }
             }
         }
@@ -124,4 +125,9 @@ class RoomCardPriceCacheRepository @Inject constructor(
         bestSeller = bestSeller,
         bestUrl = bestUrl,
     )
+
+    private companion object {
+        /** Older points are dropped; the history stays small even after years of daily scans. */
+        const val HISTORY_POINTS_PER_CARD = 100
+    }
 }

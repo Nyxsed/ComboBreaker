@@ -13,6 +13,7 @@ import ru.nyxsed.combobreaker.core.domain.error.AppException
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
 import ru.nyxsed.combobreaker.core.domain.matchup.formatSeenCards
 import ru.nyxsed.combobreaker.core.domain.matchup.parseSeenCards
+import ru.nyxsed.combobreaker.core.domain.matchup.seenCards
 import ru.nyxsed.combobreaker.core.domain.repository.MatchGameRepository
 import ru.nyxsed.combobreaker.core.model.GameResult
 import ru.nyxsed.combobreaker.core.model.MatchGame
@@ -62,14 +63,35 @@ class OfflineMatchGameRepository @Inject constructor(
         }
     }
 
+    override suspend fun updateGame(
+        deckId: Long,
+        matchupId: Long,
+        gameId: Long,
+        result: GameResult,
+        playOrder: PlayOrder,
+        seenCards: List<String>,
+    ): AppResult<Unit> = localCall<Unit> {
+        val cards = seenCards.map { it.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { CardNames.identityKey(it) }
+        val changed = dao.update(
+            id = gameId,
+            deckId = deckId,
+            matchupId = matchupId,
+            result = result.name,
+            playOrder = playOrder.name,
+            seenCards = formatSeenCards(cards),
+        )
+        if (changed == 0) throw AppException(AppError.NotFound)
+    }
+
     override suspend fun deleteGame(gameId: Long): AppResult<Unit> = localCall {
         if (dao.delete(gameId) == 0) throw AppException(AppError.NotFound)
     }
 
-    override suspend fun seenCardsInGame2(matchupId: Long): AppResult<List<String>> = localCall {
-        dao.seenCardsInGame2(matchupId)
-            .flatMap { parseSeenCards(it) }
-            .distinctBy { CardNames.identityKey(it) }
+    override suspend fun seenCards(matchupId: Long): AppResult<List<String>> = localCall {
+        dao.gamesForMatchup(matchupId)
+            .map { it.toModel() }
+            .seenCards()
             .take(MAX_SEEN_CARDS)
     }
 

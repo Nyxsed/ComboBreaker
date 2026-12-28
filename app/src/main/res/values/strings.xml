@@ -262,15 +262,17 @@
     <string name="play_plan_games_add">Add a game</string>
     <string name="play_plan_games_empty">No games recorded yet.</string>
     <string name="play_plan_game_dialog_title">New game</string>
-    <string name="play_plan_game_number">Game</string>
+    <string name="play_plan_game_edit_dialog_title">Edit game</string>
+    <string name="play_plan_game_edit">Edit</string>
+    <string name="play_plan_game_updated">Game updated</string>
     <string name="play_plan_game_result">Result</string>
     <string name="play_plan_game_result_win">Win</string>
     <string name="play_plan_game_result_loss">Loss</string>
     <string name="play_plan_game_result_draw">Draw</string>
     <string name="play_plan_game_order">Play order</string>
     <string name="play_plan_game_seen_label">Opponent cards seen</string>
-    <string name="play_plan_game_seen_hint">One card name per line. Especially useful for game 2: they are passed to the AI when the plan is regenerated.</string>
-    <string name="play_plan_game_row">Game %1$d · %2$s · %3$s</string>
+    <string name="play_plan_game_seen_hint">One card name per line. These cards are passed to the AI when the plan is regenerated.</string>
+    <string name="play_plan_game_row">%1$s · %2$s</string>
     <string name="play_plan_game_seen_line">Seen: %1$s</string>
     <string name="play_plan_game_delete_title">Delete this game?</string>
     <string name="play_plan_game_delete_message">The game record will be deleted.</string>
@@ -284,10 +286,10 @@
     <string name="matchup_comment_delete_title">Delete comment?</string>
     <string name="matchup_comment_delete_message">The comment will be deleted. This can\'t be undone.</string>
     <string name="matchup_regenerate">Regenerate plan with AI</string>
-    <string name="matchup_regenerate_info">New sideboard plans and advice. The request includes the current plan, your match comments (%1$d) and the opponent cards seen in game 2.</string>
+    <string name="matchup_regenerate_info">New sideboard plans and advice. The request includes the current plan, your match comments (%1$d) and the opponent cards seen in games against them.</string>
     <string name="matchup_regenerate_needs_save">Save your changes to regenerate the plan.</string>
-    <string name="ai_revision_notice">Regeneration of an existing matchup. The request includes its current plan and advice, your match comments (%1$d) and the opponent cards seen in game 2 (%2$d). Nothing changes until you save the result.</string>
-    <string name="ai_revision_send_data">Sent to the provider: the deck list with card texts, what you entered in the form, the current plan and advice of this matchup, your match comments and the cards seen in game 2. Your API key is sent only to this provider.</string>
+    <string name="ai_revision_notice">Regeneration of an existing matchup. The request includes its current plan and advice, your match comments (%1$d) and the opponent cards seen in games against them (%2$d). Nothing changes until you save the result.</string>
+    <string name="ai_revision_send_data">Sent to the provider: the deck list with card texts, what you entered in the form, the current plan and advice of this matchup, your match comments and the cards seen in games against them. Your API key is sent only to this provider.</string>
     <string name="ai_revision_save_title">Save the new plan</string>
     <string name="ai_revision_save_message">Updating “%1$s” replaces its plan and advice. Your match comments stay.</string>
     <string name="card_image_placeholder">No image</string>
@@ -1082,7 +1084,12 @@
     <string name="settings_background_refresh_title">Refresh prices and card data in the background</string>
     <string name="settings_background_refresh_description">About once a day when there is a network connection. Android may put the run off and stop it in battery saving or when the app is force-stopped.</string>
     <string name="settings_price_notifications_title">Wish list price drops and auctions</string>
-    <string name="settings_price_notifications_description">Notify when a wish list card reaches a new lowest price or appears in an auction. Android 13 and newer needs notification permission.</string>
+    <string name="settings_price_notifications_description">Notify when a wish list card gets cheaper or appears in an auction. Android 13 and newer needs notification permission.</string>
+    <string name="settings_price_threshold_title">Price drop threshold</string>
+    <string name="settings_price_threshold_description">Notify when a card gets at least %1$d%% cheaper than in the previous sample</string>
+    <string name="settings_price_threshold_dialog_title">Price drop threshold</string>
+    <string name="settings_price_threshold_field">Percent</string>
+    <string name="settings_price_threshold_hint">From 1 to 100</string>
 
     <!-- Wish list scan notifications -->
     <string name="price_drop_channel_name">Wish list changes</string>

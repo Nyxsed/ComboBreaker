@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -84,6 +85,16 @@ class PreferencesSettingsDataSource @Inject constructor(
         dataStore.edit { it[Keys.WISHLIST_PRICE_NOTIFICATIONS] = enabled }
     }
 
+    override val wishlistPriceDropThresholdPercent: Flow<Int> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { prefs -> (prefs[Keys.WISHLIST_PRICE_THRESHOLD] ?: DEFAULT_PRICE_DROP_THRESHOLD).coerceIn(1, 100) }
+
+    override suspend fun setWishlistPriceDropThresholdPercent(percent: Int) {
+        dataStore.edit { it[Keys.WISHLIST_PRICE_THRESHOLD] = percent.coerceIn(1, 100) }
+    }
+
     /** Key names are persisted on the device: do not rename them. */
     private object Keys {
         val THEME = stringPreferencesKey("app_theme")
@@ -91,5 +102,10 @@ class PreferencesSettingsDataSource @Inject constructor(
         val LIBRARY_FORMAT = stringPreferencesKey("library_format")
         val BACKGROUND_REFRESH = booleanPreferencesKey("background_refresh_enabled")
         val WISHLIST_PRICE_NOTIFICATIONS = booleanPreferencesKey("wishlist_price_notifications_enabled")
+        val WISHLIST_PRICE_THRESHOLD = intPreferencesKey("wishlist_price_drop_threshold_percent")
+    }
+
+    private companion object {
+        const val DEFAULT_PRICE_DROP_THRESHOLD = 25
     }
 }

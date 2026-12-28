@@ -37,9 +37,10 @@ class WishlistViewModelTest {
     private val repository = FakeWishlistRepository()
     private val moxfield = FakeMoxfieldWishlistRepository()
     private val priceCache = FakeCardPriceCache()
-    private val prices = RefreshWishlistPricesUseCase(NoShop, priceCache)
+    private val settings = FakeSettingsDataSource()
+    private val prices = RefreshWishlistPricesUseCase(NoShop, priceCache, settings)
     private val notifier = FakeWishlistScanNotifier()
-    private val notifyScan = NotifyWishlistScanUseCase(FakeSettingsDataSource(), notifier)
+    private val notifyScan = NotifyWishlistScanUseCase(settings, notifier)
     private val clock = Clock.fixed(Instant.ofEpochMilli(100_000), ZoneOffset.UTC)
 
     private fun createViewModel() =

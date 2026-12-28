@@ -109,7 +109,6 @@ class PlayPlanViewModelTest {
         val viewModel = createViewModel()
 
         viewModel.onAddGame(
-            gameNumber = 2,
             result = GameResult.WIN,
             playOrder = PlayOrder.ON_THE_DRAW,
             seenCardsText = "  Relic of Progenitus \n\nrelic of progenitus\nBojuka Bog",
@@ -117,7 +116,7 @@ class PlayPlanViewModelTest {
 
         assertEquals(1, games.games.value.size)
         val game = games.games.value.single()
-        assertEquals(2, game.gameNumber)
+        assertEquals(1, game.gameNumber)
         assertEquals(listOf("Relic of Progenitus", "Bojuka Bog"), game.seenCards)
         assertTrue(viewModel.gameForm.value.isSaved)
         viewModel.onGameMessageShown()
@@ -129,12 +128,45 @@ class PlayPlanViewModelTest {
     }
 
     @Test
+    fun `a game record is edited in place and reports the update`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.onAddGame(GameResult.WIN, PlayOrder.ON_THE_PLAY, "")
+        viewModel.onGameMessageShown()
+        val game = games.games.value.single()
+
+        viewModel.onUpdateGame(
+            gameId = game.id,
+            result = GameResult.LOSS,
+            playOrder = PlayOrder.ON_THE_DRAW,
+            seenCardsText = "Relic of Progenitus\nBojuka Bog",
+        )
+
+        val edited = games.games.value.single()
+        assertEquals(game.id, edited.id)
+        assertEquals(game.gameNumber, edited.gameNumber)
+        assertEquals(GameResult.LOSS, edited.result)
+        assertEquals(PlayOrder.ON_THE_DRAW, edited.playOrder)
+        assertEquals(listOf("Relic of Progenitus", "Bojuka Bog"), edited.seenCards)
+        assertTrue(viewModel.gameForm.value.isUpdated)
+        viewModel.onGameMessageShown()
+        assertFalse(viewModel.gameForm.value.isUpdated)
+    }
+
+    @Test
+    fun `editing a missing game is reported as an error`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onUpdateGame(99, GameResult.WIN, PlayOrder.ON_THE_PLAY, "")
+
+        assertEquals(AppError.NotFound, viewModel.gameForm.value.error)
+    }
+
+    @Test
     fun `a game that cannot be saved is reported`() = runTest {
         val viewModel = createViewModel()
         games.writeFailure = AppError.Storage
 
         viewModel.onAddGame(
-            gameNumber = 1,
             result = GameResult.LOSS,
             playOrder = PlayOrder.ON_THE_PLAY,
             seenCardsText = "",

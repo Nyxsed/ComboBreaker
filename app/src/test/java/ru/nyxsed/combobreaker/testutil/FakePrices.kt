@@ -59,7 +59,7 @@ class FakeCardPriceCache(initial: Map<String, CardPriceRanges> = emptyMap()) : C
         flow(cardName).value = ranges
         if (ranges != null) {
             val point = CardPriceHistoryPoint(TestData.CLOCK.instant(), ranges, source)
-            historyFlow(cardName).update { listOf(point) + it }
+            historyFlow(cardName).update { (listOf(point) + it).take(100) }
         }
         return AppResult.Success(Unit)
     }

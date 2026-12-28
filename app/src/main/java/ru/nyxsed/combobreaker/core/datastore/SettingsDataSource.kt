@@ -16,8 +16,11 @@ interface SettingsDataSource {
     /** Whether prices and card data are refreshed in the background about once a day. */
     val backgroundRefreshEnabled: Flow<Boolean>
 
-    /** Whether a new lowest price of a wish list card is reported as a notification. */
+    /** Whether price drops and new auctions of the wish list are reported as a notification. */
     val wishlistPriceNotificationsEnabled: Flow<Boolean>
+
+    /** How many percent a card must become cheaper than its previous sample to be reported. */
+    val wishlistPriceDropThresholdPercent: Flow<Int>
 
     suspend fun setTheme(theme: AppTheme)
 
@@ -28,4 +31,6 @@ interface SettingsDataSource {
     suspend fun setBackgroundRefreshEnabled(enabled: Boolean)
 
     suspend fun setWishlistPriceNotificationsEnabled(enabled: Boolean)
+
+    suspend fun setWishlistPriceDropThresholdPercent(percent: Int)
 }

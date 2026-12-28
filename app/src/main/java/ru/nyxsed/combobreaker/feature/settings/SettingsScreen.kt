@@ -19,6 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +29,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,6 +74,9 @@ object SettingsTestTags {
     const val DATABASE = "settings_database"
     const val BACKGROUND_REFRESH = "settings_background_refresh"
     const val PRICE_NOTIFICATIONS = "settings_price_notifications"
+    const val PRICE_THRESHOLD = "settings_price_threshold"
+    const val PRICE_THRESHOLD_FIELD = "settings_price_threshold_field"
+    const val PRICE_THRESHOLD_SAVE = "settings_price_threshold_save"
     const val COFFEE = "settings_coffee"
 }
 
@@ -93,6 +100,7 @@ fun SettingsScreen(
     val storage by storageViewModel.uiState.collectAsStateWithLifecycle()
     val backgroundRefresh by backgroundRefreshViewModel.enabled.collectAsStateWithLifecycle()
     val priceNotifications by priceNotificationsViewModel.enabled.collectAsStateWithLifecycle()
+    val priceThreshold by priceNotificationsViewModel.thresholdPercent.collectAsStateWithLifecycle()
     val askNotificationPermission = rememberNotificationPermissionRequest()
     SettingsContent(
         theme = (state.settings as? UiState.Success)?.data?.theme,
@@ -114,6 +122,8 @@ fun SettingsScreen(
             if (enabled) askNotificationPermission()
             priceNotificationsViewModel.onToggle(enabled)
         },
+        priceThresholdPercent = priceThreshold,
+        onPriceThresholdChange = priceNotificationsViewModel::onThresholdChange,
     )
 }
 
@@ -136,6 +146,8 @@ fun SettingsContent(
     onBackgroundRefreshChange: (Boolean) -> Unit = {},
     priceNotifications: Boolean = true,
     onPriceNotificationsChange: (Boolean) -> Unit = {},
+    priceThresholdPercent: Int = 25,
+    onPriceThresholdChange: (Int) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val storageError = storage.error
@@ -147,6 +159,7 @@ fun SettingsContent(
         }
     }
     var showClearImagesDialog by remember { mutableStateOf(false) }
+    var showThresholdDialog by remember { mutableStateOf(false) }
 
     ScreenScaffold(
         title = stringResource(R.string.settings_title),
@@ -188,6 +201,7 @@ fun SettingsContent(
             )
             BackgroundRefreshEntry(backgroundRefresh, onBackgroundRefreshChange)
             PriceNotificationsEntry(priceNotifications, onPriceNotificationsChange)
+            PriceThresholdEntry(priceThresholdPercent) { showThresholdDialog = true }
             CardUpdateEntry(cardUpdate, onUpdateCards, onCancelCardUpdate)
             StorageEntries(storage, onClearImages = { showClearImagesDialog = true })
             SectionHeader(stringResource(R.string.settings_section_about))
@@ -197,6 +211,17 @@ fun SettingsContent(
             )
             CoffeeButton()
         }
+    }
+
+    if (showThresholdDialog) {
+        PriceThresholdDialog(
+            initialPercent = priceThresholdPercent,
+            onSave = {
+                onPriceThresholdChange(it)
+                showThresholdDialog = false
+            },
+            onDismiss = { showThresholdDialog = false },
+        )
     }
 
     if (showClearImagesDialog) {
@@ -244,6 +269,49 @@ private fun PriceNotificationsEntry(enabled: Boolean, onChange: (Boolean) -> Uni
         modifier = Modifier
             .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
             .testTag(SettingsTestTags.PRICE_NOTIFICATIONS),
+    )
+}
+
+/** The price drop threshold: opens a dialog to change the percent. */
+@Composable
+private fun PriceThresholdEntry(percent: Int, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_price_threshold_title)) },
+        supportingContent = { Text(stringResource(R.string.settings_price_threshold_description, percent)) },
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(SettingsTestTags.PRICE_THRESHOLD),
+    )
+}
+
+@Composable
+private fun PriceThresholdDialog(initialPercent: Int, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initialPercent.toString()) }
+    val value = text.toIntOrNull()?.takeIf { it in 1..100 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_price_threshold_dialog_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(R.string.settings_price_threshold_field)) },
+                supportingText = { Text(stringResource(R.string.settings_price_threshold_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.testTag(SettingsTestTags.PRICE_THRESHOLD_FIELD),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { value?.let(onSave) },
+                enabled = value != null,
+                modifier = Modifier.testTag(SettingsTestTags.PRICE_THRESHOLD_SAVE),
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            TertiaryButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
     )
 }
 

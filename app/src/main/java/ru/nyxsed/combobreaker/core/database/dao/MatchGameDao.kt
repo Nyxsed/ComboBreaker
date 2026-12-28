@@ -13,17 +13,28 @@ interface MatchGameDao {
     @Query("SELECT * FROM match_games WHERE matchup_id = :matchupId ORDER BY played_at DESC, id DESC")
     fun observeForMatchup(matchupId: Long): Flow<List<MatchGameEntity>>
 
-    @Query(
-        "SELECT seen_cards FROM match_games WHERE matchup_id = :matchupId AND game_number = 2 " +
-            "ORDER BY played_at DESC, id DESC",
-    )
-    suspend fun seenCardsInGame2(matchupId: Long): List<String>
+    @Query("SELECT * FROM match_games WHERE matchup_id = :matchupId ORDER BY played_at DESC, id DESC")
+    suspend fun gamesForMatchup(matchupId: Long): List<MatchGameEntity>
 
     @Query("SELECT COUNT(*) FROM match_games WHERE matchup_id = :matchupId")
     suspend fun countForMatchup(matchupId: Long): Int
 
     @Insert
     suspend fun insert(game: MatchGameEntity): Long
+
+    /** Returns the number of changed rows. */
+    @Query(
+        "UPDATE match_games SET result = :result, play_order = :playOrder, " +
+            "seen_cards = :seenCards WHERE id = :id AND deck_id = :deckId AND matchup_id = :matchupId",
+    )
+    suspend fun update(
+        id: Long,
+        deckId: Long,
+        matchupId: Long,
+        result: String,
+        playOrder: String,
+        seenCards: String,
+    ): Int
 
     /** Returns the number of deleted rows. */
     @Query("DELETE FROM match_games WHERE id = :id")

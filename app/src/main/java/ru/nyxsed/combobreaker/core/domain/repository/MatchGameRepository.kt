@@ -24,8 +24,18 @@ interface MatchGameRepository {
         seenCards: List<String>,
     ): AppResult<Unit>
 
+    /** Changes an existing record; the date, match and game number stay. */
+    suspend fun updateGame(
+        deckId: Long,
+        matchupId: Long,
+        gameId: Long,
+        result: GameResult,
+        playOrder: PlayOrder,
+        seenCards: List<String>,
+    ): AppResult<Unit>
+
     suspend fun deleteGame(gameId: Long): AppResult<Unit>
 
-    /** Distinct opponent cards seen in the second games of the matchup, newest first. */
-    suspend fun seenCardsInGame2(matchupId: Long): AppResult<List<String>>
+    /** Distinct opponent cards seen in any recorded game of the matchup, newest records first. */
+    suspend fun seenCards(matchupId: Long): AppResult<List<String>>
 }

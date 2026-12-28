@@ -107,7 +107,7 @@ internal fun FormStep(
     ) {
         DeckSummary(snapshot)
         form.revision?.let {
-            Notice(stringResource(R.string.ai_revision_notice, it.comments.size, it.seenInGame2.size))
+            Notice(stringResource(R.string.ai_revision_notice, it.comments.size, it.seenCards.size))
         }
         if (isDirect) {
             FormTextField(

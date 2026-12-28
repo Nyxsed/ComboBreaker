@@ -102,6 +102,21 @@ class PreferencesSettingsDataSourceTest {
     }
 
     @Test
+    fun `price drop threshold is 25 percent by default and is clamped`() = testScope.runTest {
+        val dataStore = createDataStore()
+        val dataSource = PreferencesSettingsDataSource(dataStore)
+        assertEquals(25, dataSource.wishlistPriceDropThresholdPercent.first())
+
+        dataSource.setWishlistPriceDropThresholdPercent(10)
+        assertEquals(10, PreferencesSettingsDataSource(dataStore).wishlistPriceDropThresholdPercent.first())
+
+        dataSource.setWishlistPriceDropThresholdPercent(500)
+        assertEquals(100, PreferencesSettingsDataSource(dataStore).wishlistPriceDropThresholdPercent.first())
+        dataSource.setWishlistPriceDropThresholdPercent(0)
+        assertEquals(1, PreferencesSettingsDataSource(dataStore).wishlistPriceDropThresholdPercent.first())
+    }
+
+    @Test
     fun `settings of the previous version are read, the wallpaper option is ignored`() = testScope.runTest {
         val dataStore = createDataStore()
         dataStore.edit {

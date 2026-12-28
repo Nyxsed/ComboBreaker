@@ -1,5 +1,6 @@
 package ru.nyxsed.combobreaker
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +11,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
@@ -39,8 +42,11 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var extraSymbolSource: ExtraSymbolSource
 
+    private var openWishlist by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openWishlist = consumeOpenWishlist(intent)
         enableEdgeToEdge()
         setContent {
             // The injected loader (disk cache, rate limit) is the one used by all pictures in the app.
@@ -65,10 +71,29 @@ class MainActivity : ComponentActivity() {
                         LocalCardImageSource provides cardImageSource,
                         LocalExtraSymbolSource provides extraSymbolSource,
                     ) {
-                        ComboBreakerApp()
+                        ComboBreakerApp(
+                            openWishlist = openWishlist,
+                            onOpenWishlistHandled = { openWishlist = false },
+                        )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (consumeOpenWishlist(intent)) openWishlist = true
+    }
+
+    private fun consumeOpenWishlist(intent: Intent?): Boolean {
+        val open = intent?.getBooleanExtra(EXTRA_OPEN_WISHLIST, false) == true
+        if (open) intent.removeExtra(EXTRA_OPEN_WISHLIST)
+        return open
+    }
+
+    companion object {
+        const val EXTRA_OPEN_WISHLIST = "ru.nyxsed.combobreaker.OPEN_WISHLIST"
     }
 }

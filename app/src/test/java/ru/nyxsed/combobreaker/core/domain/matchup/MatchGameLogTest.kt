@@ -34,21 +34,35 @@ class MatchGameLogTest {
     }
 
     @Test
-    fun `the next game number follows the match within three games`() {
-        assertEquals(1, nextGameNumber(null))
-        assertEquals(2, nextGameNumber(1))
-        assertEquals(3, nextGameNumber(2))
-        assertEquals(1, nextGameNumber(3))
+    fun `seen cards come from every game of the matchup without duplicates`() {
+        val games = listOf(
+            game(6, GameResult.LOSS, gameNumber = 3, seen = listOf("Bojuka Bog")),
+            game(5, GameResult.WIN, gameNumber = 2, seen = listOf("Relic of Progenitus")),
+            game(4, GameResult.LOSS, gameNumber = 1, seen = listOf("Old card")),
+            game(3, GameResult.WIN, gameNumber = 3),
+            game(2, GameResult.LOSS, gameNumber = 2, seen = listOf("relic of progenitus")),
+            game(1, GameResult.WIN, gameNumber = 1),
+        )
+
+        assertEquals(
+            listOf("Bojuka Bog", "Relic of Progenitus", "Old card"),
+            games.seenCards(),
+        )
     }
 
-    private fun game(id: Long, result: GameResult) = MatchGame(
+    private fun game(
+        id: Long,
+        result: GameResult,
+        gameNumber: Int = 1,
+        seen: List<String> = emptyList(),
+    ) = MatchGame(
         id = id,
         deckId = 1,
         matchupId = 1,
-        gameNumber = 1,
+        gameNumber = gameNumber,
         result = result,
         playOrder = PlayOrder.ON_THE_PLAY,
-        seenCards = emptyList(),
+        seenCards = seen,
         playedAt = TestData.NOW,
     )
 }

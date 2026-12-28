@@ -222,25 +222,26 @@ class DeckSnapshotAndPromptTest {
         assertTrue("Describing such a card only in \"gamePlan\" is not enough" in normalized)
         assertTrue("never put them into \"in\"" in text)
         assertTrue("Assume also the typical sideboard cards" in text)
-        assertTrue("likely G2 side-ins" in normalized)
-        assertTrue("If the input lists cards the player saw in game 2" in normalized)
+        assertTrue("the cards they are likely to bring in against us after sideboarding" in normalized)
+        assertTrue("If the input lists cards the player saw" in normalized)
         assertTrue("mulligan priorities and timing" in normalized)
         assertTrue("visible permanents from hidden or instant-speed" in normalized)
     }
 
     @Test
-    fun `a revision prompt carries the cards the player saw in game 2`() {
+    fun `a revision prompt carries all cards the player saw in the matchup`() {
         val revision = MatchupRevision(
             matchupId = 1,
-            seenInGame2 = listOf("Relic of Progenitus", "Bojuka Bog"),
+            seenCards = listOf("Relic of Progenitus", "Bojuka Bog"),
         )
         val text = prompts.build(
             AssistantFixtures.request(RequestParameters(opponentName = "X", revision = revision)),
         ).text
 
-        assertTrue("=== OPPONENT CARDS THE PLAYER SAW IN GAME 2" in text)
+        assertTrue("=== OPPONENT CARDS THE PLAYER SAW (from the game log) ===" in text)
         assertTrue("- Relic of Progenitus" in text)
         assertTrue("- Bojuka Bog" in text)
+        assertFalse("IN GAME 2" in text)
     }
 
     @Test

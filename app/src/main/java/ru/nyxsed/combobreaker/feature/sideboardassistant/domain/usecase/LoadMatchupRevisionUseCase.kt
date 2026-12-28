@@ -44,7 +44,7 @@ class LoadMatchupRevisionUseCase @Inject constructor(
         val comments = commentRepository.observeComments(matchupId).first().map {
             MatchComment(it.createdAt.atZone(clock.zone).toLocalDate().toString(), it.text)
         }
-        val seenInGame2 = when (val result = gameRepository.seenCardsInGame2(matchupId)) {
+        val seenCards = when (val result = gameRepository.seenCards(matchupId)) {
             is AppResult.Success -> result.data
             is AppResult.Failure -> throw AppException(result.error)
         }
@@ -56,7 +56,7 @@ class LoadMatchupRevisionUseCase @Inject constructor(
                 matchupId = matchupId,
                 currentPlan = PlayOrder.entries.map { plan.case(it) },
                 comments = comments,
-                seenInGame2 = seenInGame2,
+                seenCards = seenCards,
             ),
         )
     }

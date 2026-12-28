@@ -108,7 +108,8 @@ class RefreshStaleDataUseCaseTest {
     private val moxfield = FakeMoxfield()
     private val shop = Shop()
     private val prices = FakeCardPriceCache()
-    private val refreshPrices = RefreshWishlistPricesUseCase(shop, prices)
+    private val settings = FakeSettingsDataSource()
+    private val refreshPrices = RefreshWishlistPricesUseCase(shop, prices, settings)
     private val decks = FakeDeckRepository()
     private val cards = FakeCardRepository()
     private val cardSource = FakeCardDataSource()
@@ -116,7 +117,7 @@ class RefreshStaleDataUseCaseTest {
     private val seenAuctions = FakeWishlistAuctionRepository()
     private val notifier = FakeWishlistScanNotifier()
     private val scanAuctions = ScanWishlistAuctionsUseCase(shop, wishlist, seenAuctions, TestData.CLOCK)
-    private val notifyScan = NotifyWishlistScanUseCase(FakeSettingsDataSource(), notifier)
+    private val notifyScan = NotifyWishlistScanUseCase(settings, notifier)
     private val useCase = RefreshStaleDataUseCase(
         wishlist, moxfield, refreshPrices, prices, refreshCards, scanAuctions, notifyScan, TestData.CLOCK,
     )

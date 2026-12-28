@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -40,7 +41,15 @@ import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.sideboardA
 fun ComboBreakerApp(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    openWishlist: Boolean = false,
+    onOpenWishlistHandled: () -> Unit = {},
 ) {
+    LaunchedEffect(openWishlist) {
+        if (openWishlist) {
+            navController.navigate(WishlistRoute) { launchSingleTop = true }
+            onOpenWishlistHandled()
+        }
+    }
     // Keeps every screen clear of the system bars.
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         NavHost(

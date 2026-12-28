@@ -1,5 +1,7 @@
 package ru.nyxsed.combobreaker.core.domain.usecase
 
+import kotlinx.coroutines.flow.first
+import ru.nyxsed.combobreaker.core.datastore.SettingsDataSource
 import ru.nyxsed.combobreaker.core.domain.background.WishlistPriceDrop
 import ru.nyxsed.combobreaker.core.domain.error.AppError
 import ru.nyxsed.combobreaker.core.domain.error.AppResult
@@ -26,12 +28,13 @@ data class WishlistPricesUpdate(
  * not asked: without the sets of the cards their codes are guessed from the sellers' texts.
  *
  * Saved ranges of wish list cards also go to their price history. The returned [WishlistPricesUpdate.priceDrops]
- * names the cards whose cheapest seller position of any printing became lower than every position
- * saved before; the caller decides whether to notify about them.
+ * names the cards whose cheapest seller position of any printing became lower than the previous
+ * sample by at least the configured percent; the caller decides whether to notify about them.
  */
 class RefreshWishlistPricesUseCase @Inject constructor(
     private val source: CardPriceSource,
     private val cache: CardPriceCacheRepository,
+    private val settings: SettingsDataSource,
 ) {
     /** The name of the shop the prices come from, kept with the saved ranges. */
     val sourceName: String get() = source.shopName
@@ -42,6 +45,8 @@ class RefreshWishlistPricesUseCase @Inject constructor(
         var firstError: AppError? = null
         var retryError: AppError? = null
         val drops = mutableListOf<WishlistPriceDrop>()
+        val threshold = runCatching { settings.wishlistPriceDropThresholdPercent.first() }
+            .getOrDefault(DEFAULT_THRESHOLD).coerceIn(1, 100)
 
         fun fail(error: AppError) {
             failed++
@@ -62,15 +67,18 @@ class RefreshWishlistPricesUseCase @Inject constructor(
                     val section = groupPrices(offers.data, ListingClassifier.guessing(name))
                     val best = offers.data.cheapestOffer()
                     val ranges = section.priceRanges()?.copy(bestOffer = best)
-                    val lowestBefore = lowestTracked(name)
+                    val previous = previousLowest(name)
                     when (val saved = cache.saveRanges(name, ranges, source.shopName)) {
                         is AppResult.Success -> {
                             updated++
                             val lowestNow = ranges?.lowestPrice()
-                            if (lowestBefore != null && lowestNow != null && lowestNow < lowestBefore) {
+                            if (
+                                previous != null && lowestNow != null &&
+                                lowestNow.toLong() * 100 <= previous.toLong() * (100 - threshold)
+                            ) {
                                 drops += WishlistPriceDrop(
                                     cardName = name,
-                                    oldPrice = lowestBefore,
+                                    oldPrice = previous,
                                     newPrice = lowestNow,
                                     seller = best?.seller,
                                     url = best?.url,
@@ -85,9 +93,13 @@ class RefreshWishlistPricesUseCase @Inject constructor(
         return WishlistPricesUpdate(updated, failed, firstError, retryError, drops)
     }
 
-    /** Lowest cheapest position across the already saved history; `null` when there is none yet. */
-    private suspend fun lowestTracked(cardName: String): Int? {
+    /** Cheapest position of the previous saved sample; `null` while there is none. */
+    private suspend fun previousLowest(cardName: String): Int? {
         val history = (cache.history(cardName) as? AppResult.Success)?.data ?: return null
-        return history.mapNotNull { it.ranges.lowestPrice() }.minOrNull()
+        return history.firstNotNullOfOrNull { it.ranges.lowestPrice() }
+    }
+
+    private companion object {
+        const val DEFAULT_THRESHOLD = 25
     }
 }

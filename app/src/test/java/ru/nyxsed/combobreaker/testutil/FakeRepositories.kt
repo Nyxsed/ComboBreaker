@@ -18,6 +18,7 @@ import ru.nyxsed.combobreaker.core.domain.repository.MatchupCommentRepository
 import ru.nyxsed.combobreaker.core.domain.repository.MatchGameRepository
 import ru.nyxsed.combobreaker.core.domain.repository.SeenAuctionMatch
 import ru.nyxsed.combobreaker.core.domain.repository.WishlistAuctionRepository
+import ru.nyxsed.combobreaker.core.domain.matchup.seenCards
 import ru.nyxsed.combobreaker.core.model.GameResult
 import ru.nyxsed.combobreaker.core.model.MatchGame
 import ru.nyxsed.combobreaker.core.model.MatchupComment
@@ -225,15 +226,41 @@ class FakeMatchGameRepository : MatchGameRepository {
         }
     }
 
+    override suspend fun updateGame(
+        deckId: Long,
+        matchupId: Long,
+        gameId: Long,
+        result: GameResult,
+        playOrder: PlayOrder,
+        seenCards: List<String>,
+    ): AppResult<Unit> {
+        writeFailure?.let { return AppResult.Failure(it) }
+        val exists = games.value.any { it.id == gameId && it.deckId == deckId && it.matchupId == matchupId }
+        if (!exists) return AppResult.Failure(AppError.NotFound)
+        games.update { list ->
+            list.map { game ->
+                if (game.id == gameId) {
+                    game.copy(
+                        result = result,
+                        playOrder = playOrder,
+                        seenCards = seenCards,
+                    )
+                } else {
+                    game
+                }
+            }
+        }
+        return AppResult.Success(Unit)
+    }
+
     override suspend fun deleteGame(gameId: Long): AppResult<Unit> = write {
         games.update { list -> list.filterNot { it.id == gameId } }
     }
 
-    override suspend fun seenCardsInGame2(matchupId: Long): AppResult<List<String>> = AppResult.Success(
-        games.value.filter { it.matchupId == matchupId && it.gameNumber == 2 }
-            .sortedByDescending { it.id }
-            .flatMap { it.seenCards }
-            .distinctBy { ru.nyxsed.combobreaker.core.domain.card.CardNames.identityKey(it) },
+    override suspend fun seenCards(matchupId: Long): AppResult<List<String>> = AppResult.Success(
+        games.value.filter { it.matchupId == matchupId }
+            .sortedWith(compareByDescending<MatchGame> { it.playedAt }.thenByDescending { it.id })
+            .seenCards(),
     )
 
     private fun write(block: () -> Unit): AppResult<Unit> {

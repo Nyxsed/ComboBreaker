@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.nyxsed.combobreaker.MainActivity
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.domain.background.WishlistScanNotice
 import ru.nyxsed.combobreaker.core.domain.background.WishlistScanNotifier
@@ -38,9 +39,16 @@ class SystemWishlistScanNotifier @Inject constructor(
                 NotificationManager.IMPORTANCE_DEFAULT,
             ),
         )
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_OPEN_WISHLIST, true)
         }
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val format = NumberFormat.getIntegerInstance()
         val lines = buildList {
             notice.priceDrops.forEach { drop ->

@@ -49,6 +49,7 @@ data class CommentFormState(
 data class GameFormState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
+    val isUpdated: Boolean = false,
     val isDeleted: Boolean = false,
     val error: AppError? = null,
 )
@@ -123,7 +124,7 @@ class PlayPlanViewModel @Inject constructor(
 
     fun onCommentMessageShown() = form.update { it.copy(isAdded = false, error = null) }
 
-    fun onAddGame(gameNumber: Int, result: GameResult, playOrder: PlayOrder, seenCardsText: String) {
+    fun onAddGame(result: GameResult, playOrder: PlayOrder, seenCardsText: String) {
         if (gameFormState.value.isSaving) return
         val seenCards = parseSeenCards(seenCardsText)
         gameFormState.value = GameFormState(isSaving = true)
@@ -132,7 +133,7 @@ class PlayPlanViewModel @Inject constructor(
                 val added = gameRepository.addGame(
                     deckId = route.deckId,
                     matchupId = route.matchupId,
-                    gameNumber = gameNumber,
+                    gameNumber = 1,
                     result = result,
                     playOrder = playOrder,
                     seenCards = seenCards,
@@ -140,6 +141,32 @@ class PlayPlanViewModel @Inject constructor(
             ) {
                 is AppResult.Success -> GameFormState(isSaved = true)
                 is AppResult.Failure -> GameFormState(error = added.error)
+            }
+        }
+    }
+
+    fun onUpdateGame(
+        gameId: Long,
+        result: GameResult,
+        playOrder: PlayOrder,
+        seenCardsText: String,
+    ) {
+        if (gameFormState.value.isSaving) return
+        val seenCards = parseSeenCards(seenCardsText)
+        gameFormState.value = GameFormState(isSaving = true)
+        viewModelScope.launch {
+            gameFormState.value = when (
+                val updated = gameRepository.updateGame(
+                    deckId = route.deckId,
+                    matchupId = route.matchupId,
+                    gameId = gameId,
+                    result = result,
+                    playOrder = playOrder,
+                    seenCards = seenCards,
+                )
+            ) {
+                is AppResult.Success -> GameFormState(isUpdated = true)
+                is AppResult.Failure -> GameFormState(error = updated.error)
             }
         }
     }
@@ -155,7 +182,9 @@ class PlayPlanViewModel @Inject constructor(
         }
     }
 
-    fun onGameMessageShown() = gameFormState.update { it.copy(isSaved = false, isDeleted = false, error = null) }
+    fun onGameMessageShown() = gameFormState.update {
+        it.copy(isSaved = false, isUpdated = false, isDeleted = false, error = null)
+    }
 
     private companion object {
         const val KEY_COMMENT = "match_comment"

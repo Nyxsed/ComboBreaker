@@ -19,7 +19,14 @@ class PriceNotificationsViewModel @Inject constructor(
     val enabled: StateFlow<Boolean> = settings.wishlistPriceNotificationsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    val thresholdPercent: StateFlow<Int> = settings.wishlistPriceDropThresholdPercent
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 25)
+
     fun onToggle(enabled: Boolean) {
         viewModelScope.launch { settings.setWishlistPriceNotificationsEnabled(enabled) }
+    }
+
+    fun onThresholdChange(percent: Int) {
+        viewModelScope.launch { settings.setWishlistPriceDropThresholdPercent(percent.coerceIn(1, 100)) }
     }
 }

@@ -88,14 +88,14 @@ class OfflineMatchGameRepositoryTest {
     }
 
     @Test
-    fun `seen cards of the second games are returned without duplicates`() = runBlocking {
+    fun `seen cards of all games are returned without duplicates`() = runBlocking {
         games.addGame(deckId, matchupId, 1, GameResult.WIN, PlayOrder.ON_THE_PLAY, listOf("Relic of Progenitus"))
         games.addGame(deckId, matchupId, 2, GameResult.LOSS, PlayOrder.ON_THE_DRAW, listOf("Relic of Progenitus"))
         games.addGame(deckId, matchupId, 2, GameResult.WIN, PlayOrder.ON_THE_PLAY, listOf("Bojuka Bog", "Relic of Progenitus"))
 
         assertEquals(
             listOf("Bojuka Bog", "Relic of Progenitus"),
-            (games.seenCardsInGame2(matchupId) as AppResult.Success).data,
+            (games.seenCards(matchupId) as AppResult.Success).data,
         )
     }
 
@@ -117,6 +117,47 @@ class OfflineMatchGameRepositoryTest {
     }
 
     @Test
+    fun `seen cards come from every game and every match of the matchup`() = runBlocking {
+        games.addGame(deckId, matchupId, 1, GameResult.WIN, PlayOrder.ON_THE_PLAY, emptyList())
+        games.addGame(deckId, matchupId, 2, GameResult.LOSS, PlayOrder.ON_THE_DRAW, listOf("Old card"))
+        games.addGame(deckId, matchupId, 1, GameResult.WIN, PlayOrder.ON_THE_PLAY, emptyList())
+        games.addGame(deckId, matchupId, 2, GameResult.LOSS, PlayOrder.ON_THE_DRAW, listOf("Relic of Progenitus"))
+
+        assertEquals(
+            listOf("Relic of Progenitus", "Old card"),
+            (games.seenCards(matchupId) as AppResult.Success).data,
+        )
+    }
+
+    @Test
+    fun `a game record can be edited and stays in its matchup`() = runBlocking {
+        games.addGame(deckId, matchupId, 1, GameResult.WIN, PlayOrder.ON_THE_PLAY, emptyList())
+        val game = games.observeGames(matchupId).first().single()
+
+        assertTrue(
+            games.updateGame(
+                deckId = deckId,
+                matchupId = matchupId,
+                gameId = game.id,
+                result = GameResult.LOSS,
+                playOrder = PlayOrder.ON_THE_DRAW,
+                seenCards = listOf(" Relic of Progenitus ", "relic of progenitus", "Bojuka Bog"),
+            ) is AppResult.Success,
+        )
+
+        val edited = games.observeGames(matchupId).first().single()
+        assertEquals(game.gameNumber, edited.gameNumber)
+        assertEquals(GameResult.LOSS, edited.result)
+        assertEquals(PlayOrder.ON_THE_DRAW, edited.playOrder)
+        assertEquals(listOf("Relic of Progenitus", "Bojuka Bog"), edited.seenCards)
+        assertEquals(game.playedAt, edited.playedAt)
+        assertEquals(
+            AppResult.Failure(AppError.NotFound),
+            games.updateGame(deckId, matchupId + 1, game.id, GameResult.WIN, PlayOrder.ON_THE_PLAY, emptyList()),
+        )
+    }
+
+    @Test
     fun `a game can be deleted and the log goes with its matchup`() = runBlocking {
         games.addGame(deckId, matchupId, 1, GameResult.WIN, PlayOrder.ON_THE_PLAY, emptyList())
         val id = games.observeGames(matchupId).first().single().id
@@ -127,7 +168,7 @@ class OfflineMatchGameRepositoryTest {
         games.addGame(deckId, matchupId, 1, GameResult.WIN, PlayOrder.ON_THE_PLAY, emptyList())
         db.matchupDao().delete(matchupId)
         assertTrue(games.observeGames(matchupId).first().isEmpty())
-        assertEquals(0, db.matchGameDao().seenCardsInGame2(matchupId).size)
+        assertEquals(0, db.matchGameDao().gamesForMatchup(matchupId).size)
         Unit
     }
 }
