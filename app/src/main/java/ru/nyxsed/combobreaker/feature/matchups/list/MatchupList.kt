@@ -61,6 +61,7 @@ object MatchupListTestTags {
     const val SELECTED = "matchups_selected"
     const val BULK_UPDATE = "matchups_bulk_update"
     const val SUMMARY = "matchups_sideboard_summary"
+    const val ADVICE = "matchups_sideboard_advice"
     fun item(matchupId: Long) = "matchup_item_$matchupId"
     fun aiBadge(matchupId: Long) = "matchup_ai_$matchupId"
     fun brokenBadge(matchupId: Long) = "matchup_broken_$matchupId"
@@ -94,6 +95,8 @@ data class MatchupListActions(
     val onClearSelection: () -> Unit = {},
     /** Asks the AI for new plans of the chosen matchups with the same rules. */
     val onBulkUpdate: () -> Unit = {},
+    /** Opens the AI advice for replacements of unused or rarely used sideboard cards. */
+    val onSideboardAdvice: (() -> Unit)? = null,
 )
 
 /** The one gap between the controls above the matchup list. */
@@ -166,6 +169,7 @@ fun LazyListScope.matchupList(
         item(key = "matchup_summary") {
             SideboardSummaryCard(
                 summary = summary,
+                onAdvice = actions.onSideboardAdvice,
                 modifier = Modifier
                     .padding(horizontal = Spacing.m)
                     .padding(bottom = MatchupControlGap),

@@ -21,7 +21,7 @@ import javax.inject.Singleton
 @Qualifier
 annotation class AiJobScope
 
-enum class AiJobKind { PLAN, DISCOVERY, COACH }
+enum class AiJobKind { PLAN, DISCOVERY, COACH, SIDEBOARD_ADVICE }
 
 sealed interface AiJobState {
     data object Running : AiJobState

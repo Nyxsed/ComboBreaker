@@ -3,8 +3,12 @@ package ru.nyxsed.combobreaker.feature.matchups.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,8 +19,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import ru.nyxsed.combobreaker.R
 import ru.nyxsed.combobreaker.core.designsystem.component.InfoCard
+import ru.nyxsed.combobreaker.core.designsystem.component.SecondaryButton
+import ru.nyxsed.combobreaker.core.designsystem.component.SparklesIcon
 import ru.nyxsed.combobreaker.core.designsystem.theme.Spacing
 import ru.nyxsed.combobreaker.core.designsystem.theme.tokens
 import ru.nyxsed.combobreaker.core.domain.matchup.SideboardSummary
@@ -26,7 +33,11 @@ private const val MAX_TAKEN_OUT_SHOWN = 5
 
 /** Summary of the sideboard use across the deck's matchups, above their list. */
 @Composable
-fun SideboardSummaryCard(summary: SideboardSummary, modifier: Modifier = Modifier) {
+fun SideboardSummaryCard(
+    summary: SideboardSummary,
+    onAdvice: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     InfoCard(
         modifier = modifier
             .fillMaxWidth()
@@ -86,6 +97,18 @@ fun SideboardSummaryCard(summary: SideboardSummary, modifier: Modifier = Modifie
                     if (rest > 0) {
                         SummaryLine(stringResource(R.string.sideboard_summary_out_more, rest))
                     }
+                }
+            }
+            if (summary.hasSideboard && onAdvice != null) {
+                SecondaryButton(
+                    onClick = onAdvice,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(MatchupListTestTags.ADVICE),
+                ) {
+                    Icon(SparklesIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(Spacing.s))
+                    Text(stringResource(R.string.sideboard_advice_action))
                 }
             }
         }

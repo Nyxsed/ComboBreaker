@@ -170,6 +170,48 @@
     <string name="matchup_delete_message">Матчап против «%1$s» будет удалён вместе с планом сайдборда, заметками и комментариями о матчах. Сразу после удаления его можно будет вернуть.</string>
     <string name="matchup_deleted_undo">Матчап против «%1$s» удалён</string>
 
+    <!-- feature/sideboardadvice -->
+    <string name="sideboard_advice_action">Подобрать замены</string>
+    <string name="sideboard_advice_title">Совет по сайду</string>
+    <string name="sideboard_advice_request_title">Совет по сайду</string>
+    <string name="sideboard_advice_form_hint">ИИ посмотрит на колоду, текущий сайдборд и то, как часто каждая карта сайдборда приходит в сохранённых планах матчапов, и предложит конкретные замены для неиспользуемых или редко используемых карт.</string>
+    <string name="sideboard_advice_sideboard_stats">В сайдборде: %1$d карт; не используются в планах матчапов: %2$d.</string>
+    <string name="sideboard_advice_use_meta">Учитывать сохранённую локальную мету формата</string>
+    <string name="sideboard_advice_submit">Получить совет</string>
+    <string name="sideboard_advice_send_data">Провайдеру отправляются: список колоды с текущим сайдбордом и текстами карт, статистика использования сайдборда из сохранённых планов матчапов и введённое в форме. API-ключ отправляется только этому провайдеру.</string>
+    <string name="sideboard_advice_send_data_notes">Провайдеру отправляются: список колоды с текущим сайдбордом и текстами карт, статистика использования сайдборда из сохранённых планов матчапов, ваши заметки о колоде и введённое в форме. API-ключ отправляется только этому провайдеру.</string>
+    <string name="sideboard_advice_preview_hint">Проверьте предложенные замены. Колода при этом не изменяется.</string>
+    <string name="sideboard_advice_summary_title">Итог</string>
+    <string name="sideboard_advice_no_replacements">Замены не предложены: сайдборд выглядит сбалансированным.</string>
+    <string name="sideboard_advice_swap_remove">Убрать: %1$d × %2$s</string>
+    <string name="sideboard_advice_swap_add">Добавить: %1$d × %2$s</string>
+    <string name="sideboard_advice_external_verified">Карта не из колоды · проверена в Scryfall</string>
+    <string name="sideboard_advice_external_unverified">Карта не из колоды · не проверена</string>
+    <string name="sideboard_advice_rejected">Замены не прошли проверку · %1$d</string>
+    <string name="sideboard_advice_rejected_line" translatable="false">%1$s → %2$s: %3$s</string>
+    <string name="sideboard_advice_verifying">Проверяем в Scryfall карты не из колоды…</string>
+    <string name="sideboard_advice_verify_retry">Проверить карты ещё раз</string>
+    <string name="sideboard_advice_warning_unverified">Карты не из колоды не проверены: %1$d.</string>
+    <string name="sideboard_advice_ask_again">Спросить ещё</string>
+    <string name="sideboard_advice_error_version">Неподдерживаемая версия ответа: %1$d.</string>
+    <string name="sideboard_advice_error_fingerprint">Ответ составлен для другой версии колоды (ожидалось %1$s, получено %2$s). Запросите заново с новым промптом.</string>
+    <string name="sideboard_advice_error_format">Ответ для формата «%1$s», а колода — «%2$s».</string>
+    <string name="sideboard_advice_error_summary">В ответе нет итога.</string>
+    <string name="sideboard_advice_issue_unknown_card">В колоде нет карты %1$s.</string>
+    <string name="sideboard_advice_issue_not_in_sideboard">%1$s нет в сайдборде.</string>
+    <string name="sideboard_advice_issue_wrong_section">%1$s нельзя положить в сайдборд.</string>
+    <string name="sideboard_advice_issue_too_many_removed">%1$s: просят убрать %2$d копий, в сайдборде осталось %3$d.</string>
+    <string name="sideboard_advice_issue_same_card">%1$s заменяется само на себя.</string>
+    <string name="sideboard_advice_issue_copy_limit">%1$s: в колоде не может быть больше %2$d копий.</string>
+    <string name="sideboard_advice_issue_card_not_found">Карты %1$s нет в базе карт.</string>
+    <string name="sideboard_advice_issue_not_legal">%1$s не разрешена в этом формате.</string>
+    <string name="sideboard_advice_issue_color_identity">%1$s не входит в цветовую идентичность командира.</string>
+    <string name="sideboard_advice_issue_unclear_card">Добавляемая карта названа неясно.</string>
+    <string name="sideboard_advice_issue_empty_reason">Не указана причина замены.</string>
+    <string name="sideboard_advice_issue_missing_quantity">Количество копий должно быть положительным.</string>
+    <string name="jobs_sideboard_advice_running">Совет по сайду</string>
+    <string name="jobs_sideboard_advice_failed">Совет по сайду: %1$s</string>
+
     <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">Новый матчап</string>
     <string name="matchup_editor_title_edit">Матчап</string>

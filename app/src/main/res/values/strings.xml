@@ -201,6 +201,48 @@
     <string name="matchup_delete_message">The matchup against “%1$s” will be deleted together with its sideboard plan, notes and match comments. You can undo this right after.</string>
     <string name="matchup_deleted_undo">Matchup against “%1$s” deleted</string>
 
+    <!-- feature/sideboardadvice -->
+    <string name="sideboard_advice_action">Suggest replacements</string>
+    <string name="sideboard_advice_title">Sideboard advice</string>
+    <string name="sideboard_advice_request_title">Sideboard advice</string>
+    <string name="sideboard_advice_form_hint">AI will look at your deck, the current sideboard and how often each sideboard card is brought in by your saved matchup plans, then suggest concrete swaps for unused or rarely used cards.</string>
+    <string name="sideboard_advice_sideboard_stats">Sideboard: %1$d cards; unused in matchup plans: %2$d.</string>
+    <string name="sideboard_advice_use_meta">Use the saved local metagame of the format</string>
+    <string name="sideboard_advice_submit">Get advice</string>
+    <string name="sideboard_advice_send_data">Sent to the provider: the deck list with the current sideboard and card texts, the sideboard usage counts from your saved matchup plans, and what you entered in the form. Your API key is sent only to this provider.</string>
+    <string name="sideboard_advice_send_data_notes">Sent to the provider: the deck list with the current sideboard and card texts, the sideboard usage counts from your saved matchup plans, your deck notes and what you entered in the form. Your API key is sent only to this provider.</string>
+    <string name="sideboard_advice_preview_hint">Check the suggested swaps. Nothing in the deck is changed.</string>
+    <string name="sideboard_advice_summary_title">Verdict</string>
+    <string name="sideboard_advice_no_replacements">No replacements suggested: the sideboard looks fine as it is.</string>
+    <string name="sideboard_advice_swap_remove">Remove: %1$d × %2$s</string>
+    <string name="sideboard_advice_swap_add">Add: %1$d × %2$s</string>
+    <string name="sideboard_advice_external_verified">Outside the deck · checked on Scryfall</string>
+    <string name="sideboard_advice_external_unverified">Outside the deck · not checked</string>
+    <string name="sideboard_advice_rejected">Swaps left out · %1$d</string>
+    <string name="sideboard_advice_rejected_line" translatable="false">%1$s → %2$s: %3$s</string>
+    <string name="sideboard_advice_verifying">Checking cards from outside the deck on Scryfall…</string>
+    <string name="sideboard_advice_verify_retry">Check the cards again</string>
+    <string name="sideboard_advice_warning_unverified">Cards outside the deck not checked: %1$d.</string>
+    <string name="sideboard_advice_ask_again">Ask again</string>
+    <string name="sideboard_advice_error_version">Unsupported answer version: %1$d.</string>
+    <string name="sideboard_advice_error_fingerprint">The answer is for another version of the deck (expected %1$s, got %2$s). Ask again with a new prompt.</string>
+    <string name="sideboard_advice_error_format">The answer is for the format “%1$s”, the deck is “%2$s”.</string>
+    <string name="sideboard_advice_error_summary">The answer has no summary.</string>
+    <string name="sideboard_advice_issue_unknown_card">There is no card %1$s in the deck.</string>
+    <string name="sideboard_advice_issue_not_in_sideboard">%1$s is not in the sideboard.</string>
+    <string name="sideboard_advice_issue_wrong_section">%1$s cannot be put into the sideboard.</string>
+    <string name="sideboard_advice_issue_too_many_removed">%1$s: asked to remove %2$d copies, the sideboard has %3$d left.</string>
+    <string name="sideboard_advice_issue_same_card">%1$s is replaced with itself.</string>
+    <string name="sideboard_advice_issue_copy_limit">%1$s: the deck cannot hold more than %2$d copies.</string>
+    <string name="sideboard_advice_issue_card_not_found">%1$s is not in the card database.</string>
+    <string name="sideboard_advice_issue_not_legal">%1$s is not legal in this format.</string>
+    <string name="sideboard_advice_issue_color_identity">%1$s is outside the commander\'s color identity.</string>
+    <string name="sideboard_advice_issue_unclear_card">The added card is not named properly.</string>
+    <string name="sideboard_advice_issue_empty_reason">No reason is given for the swap.</string>
+    <string name="sideboard_advice_issue_missing_quantity">The number of copies must be positive.</string>
+    <string name="jobs_sideboard_advice_running">Sideboard advice</string>
+    <string name="jobs_sideboard_advice_failed">Sideboard advice: %1$s</string>
+
     <!-- feature/matchups: editor -->
     <string name="matchup_editor_title_new">New matchup</string>
     <string name="matchup_editor_title_edit">Matchup</string>

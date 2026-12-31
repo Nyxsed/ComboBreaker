@@ -32,6 +32,8 @@ import ru.nyxsed.combobreaker.feature.playmode.navigation.navigateToPlayMode
 import ru.nyxsed.combobreaker.feature.playmode.navigation.playModeScreens
 import ru.nyxsed.combobreaker.feature.settings.navigateToSettings
 import ru.nyxsed.combobreaker.feature.settings.settingsScreens
+import ru.nyxsed.combobreaker.feature.sideboardadvice.presentation.navigateToSideboardAdvice
+import ru.nyxsed.combobreaker.feature.sideboardadvice.presentation.sideboardAdviceScreen
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.navigateToMatchupRegeneration
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.navigateToSideboardAssistant
 import ru.nyxsed.combobreaker.feature.sideboardassistant.presentation.sideboardAssistantScreen
@@ -70,11 +72,13 @@ fun ComboBreakerApp(
                 onOpenCombo = navController::navigateToComboDetails,
                 onOpenAssistant = navController::navigateToSideboardAssistant,
                 onOpenCoach = navController::navigateToDeckCoach,
+                onOpenSideboardAdvice = navController::navigateToSideboardAdvice,
                 onOpenPlayMode = navController::navigateToPlayMode,
                 onOpenWishlist = { navController.navigate(WishlistRoute) { launchSingleTop = true } },
                 onOpenSettings = navController::navigateToSettings,
                 nestedDestinations = {
                     sideboardAssistantScreen(navController)
+                    sideboardAdviceScreen(navController)
                     deckCoachScreen(navController)
                     matchupEditorScreen(navController, onRegenerate = navController::navigateToMatchupRegeneration)
                     bulkPlansScreen(navController, onOpenAiSettings = { navController.navigate(AiSettingsRoute) { launchSingleTop = true } })

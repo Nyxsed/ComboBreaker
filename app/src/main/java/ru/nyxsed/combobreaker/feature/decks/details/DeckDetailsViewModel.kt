@@ -241,7 +241,10 @@ class DeckDetailsViewModel @Inject constructor(
                 selectedMatchups = controls.selected intersect visible.map { it.id }.toSet(),
                 // A finished one is left only until its screen has taken the result.
                 aiJobs = jobs.filter {
-                    it.deckId == deckId && it.kind != AiJobKind.COACH && it.state !is AiJobState.Done
+                    it.deckId == deckId &&
+                it.kind != AiJobKind.COACH &&
+                it.kind != AiJobKind.SIDEBOARD_ADVICE &&
+                it.state !is AiJobState.Done
                 },
                 busy = pending.busy,
                 comparison = pending.comparison,

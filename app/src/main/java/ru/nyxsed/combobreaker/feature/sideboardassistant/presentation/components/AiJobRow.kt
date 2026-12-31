@@ -35,6 +35,7 @@ fun AiJobRow(job: AiJob, onCancel: () -> Unit, onHide: () -> Unit, modifier: Mod
             AiJobKind.PLAN -> stringResource(R.string.jobs_plan_running, job.title)
             AiJobKind.DISCOVERY -> stringResource(R.string.jobs_discovery_running)
             AiJobKind.COACH -> stringResource(R.string.jobs_coach_running)
+            AiJobKind.SIDEBOARD_ADVICE -> stringResource(R.string.jobs_sideboard_advice_running)
         }
     } else {
         val reason = generationFailureText(failure)
@@ -42,6 +43,7 @@ fun AiJobRow(job: AiJob, onCancel: () -> Unit, onHide: () -> Unit, modifier: Mod
             AiJobKind.PLAN -> stringResource(R.string.jobs_plan_failed, job.title, reason)
             AiJobKind.DISCOVERY -> stringResource(R.string.jobs_discovery_failed, reason)
             AiJobKind.COACH -> stringResource(R.string.jobs_coach_failed, reason)
+            AiJobKind.SIDEBOARD_ADVICE -> stringResource(R.string.jobs_sideboard_advice_failed, reason)
         }
     }
     ContentCard(

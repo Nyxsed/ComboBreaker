@@ -163,6 +163,7 @@ fun DeckDetailsScreen(
     onOpenCombo: (deckId: Long, comboId: String) -> Unit,
     onOpenAssistant: (deckId: Long) -> Unit,
     onOpenCoach: (deckId: Long) -> Unit,
+    onOpenSideboardAdvice: (deckId: Long) -> Unit = {},
     onOpenPlayMode: (deckId: Long) -> Unit,
     onOpenDeck: (deckId: Long) -> Unit,
     viewModel: DeckDetailsViewModel = hiltViewModel(),
@@ -207,6 +208,7 @@ fun DeckDetailsScreen(
                     viewModel.onMatchupClearSelection()
                     onBulkUpdate(deckId, ids)
                 },
+                onSideboardAdvice = { onOpenSideboardAdvice(deckId) },
             ),
             onDeleteMatchupConfirm = viewModel::onDeleteMatchupConfirm,
             onDeleteMatchupDismiss = viewModel::onDeleteMatchupDismiss,
